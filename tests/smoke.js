@@ -159,11 +159,13 @@ console.log('10. Clean-out shortcut + pair arrows');
 const co=run('cleanout set all',`(()=>{
   const sh=farmData.sheds;const before=sh.map(s=>s.cleanoutDate&&iso(s.cleanoutDate));
   const fin=sh.find(s=>finalPickupOf(s));
-  const n=setAllCleanoutDates('2026-12-01');
-  const after=sh.filter(s=>s.placementDate&&!finalPickupOf(s)).every(s=>iso(s.cleanoutDate)==='2026-12-01');
+  // a clean-out date 20 days ahead (a fixed date turned into "the day after tomorrow" and starved the silo tests)
+  const CO=iso(addDays(dateOnly(new Date()),20));
+  const n=setAllCleanoutDates(CO);
+  const after=sh.filter(s=>s.placementDate&&!finalPickupOf(s)).every(s=>iso(s.cleanoutDate)===CO);
   const html=renderCleanoutDashCard();
   const prev=pairStepHtml(1,'shed'),next=pairStepHtml(4,'pred',1);
-  return {n,after,finKept:!fin||iso(fin.cleanoutDate)!=='2026-12-01'||iso(finalPickupOf(fin).date)==='2026-12-01',
+  return {n,after,finKept:!fin||iso(fin.cleanoutDate)!==CO||iso(finalPickupOf(fin).date)===CO,
     hasInputs:/data-field="cleanoutDate"/.test(html),hasSetAll:/dcoSetAllBtn/.test(html)||n<2,
     prevWrap:/data-tab="g4"/.test(prev),nextWrap:/data-predgroup="1"/.test(next)};
 })()`);
