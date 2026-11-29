@@ -1,6 +1,7 @@
 // Plumo: feed off the morning of the catch (2026-10-26, mockup XTdGwJQUBDg5fo6Mg67tFL). Farm manager only.
 // The kill sheet date is the pickup date; birds are caught the evening before, so the feed comes off at 7:00 that
-// morning. Every coming pickup (logged ahead or planned — not the auto-filled forecast) gives one feed-off day per date.
+// morning. Only a shed's LAST pickup (the final pickup, else its clean-out date) gives a feed-off day — thinning
+// pickups don't: the other birds stay and keep eating (2026-11-29). Sheds going out the same day share one day.
 //  • the day before: Plumo's heads-up (morning report, amber line on top of Production)
 //  • the day: a red Plumo banner on top of every Production page and item 1 in his report, until "Feed is off"
 //  • phones: the farm-notify worker sends it at 7:00 (and 11:00 if nobody tapped Feed is off), even in quiet hours
@@ -13,13 +14,15 @@ function foDoneMap(){return (farmData&&farmData.feedOffDone&&typeof farmData.fee
 function foEvents(days){
   if(!farmData)return [];
   const today=mgrToday(),by={},done=foDoneMap();
-  mgrPlaced().filter(s=>!s.closed).forEach(s=>mgrComingPickups(s).forEach(p=>{
-    const off=addDays(p.date,-1),k=iso(off);
+  mgrPlaced().filter(s=>!s.closed).forEach(s=>{
+    let last=null;try{last=typeof finalPickupDate==='function'?finalPickupDate(s):(s.cleanoutDate?dateOnly(s.cleanoutDate):null);}catch(e){}
+    if(!last||dateOnly(last)<=today)return;
+    const off=addDays(last,-1),k=iso(off);
     if(dateOnly(off)<today||mgrDays(today,off)>(days||14))return;
-    const e=by[k]=by[k]||{date:k,kill:iso(p.date),sheds:[],birds:0};
+    const e=by[k]=by[k]||{date:k,kill:iso(last),sheds:[],birds:0};
     if(!e.sheds.includes(Number(s.id)))e.sheds.push(Number(s.id));
-    e.birds+=Number(p.birds)||0;
-  }));
+    e.birds+=mgrComingPickups(s).filter(p=>iso(p.date)===iso(last)).reduce((n,p)=>n+(Number(p.birds)||0),0);
+  });
   return Object.values(by).sort((a,b)=>a.date<b.date?-1:1).map(e=>Object.assign(e,{sheds:e.sheds.sort((a,b)=>a-b),done:!!done[e.date]}));
 }
 function foToday(){const k=iso(mgrToday());return foEvents(2).find(e=>e.date===k)||null;}
