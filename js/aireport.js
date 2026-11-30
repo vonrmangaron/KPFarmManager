@@ -1,0 +1,209 @@
+// ── Farm report for an AI assistant (MUSE) — 2026-11-30 ──
+// One Markdown file with the whole farm on the day, worked out by ProdWise itself (the same numbers as the
+// screens: silo forecast, weights vs the standard, FCR, pickups, tasks). ProdWise sends it to the sync server
+// when it changes (at most every 10 minutes), and the AI read-only link serves it as a .md file.
+// The old JSON stays at the same link with &format=json.
+const AIREP_MIN_GAP_MS=10*60*1000;
+function arT(kg){return ((Number(kg)||0)/1000).toFixed(1)+' t';}
+function arN(n){return (Math.round(Number(n)||0)).toLocaleString('en-US');}
+function arD(d){if(!d)return '—';const x=dateOnly(d);return x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});}
+function arCell(v){return String(v==null||v===''?'—':v).replace(/\|/g,'/').replace(/\s+/g,' ').trim();}
+function arTable(head,rows){if(!rows.length)return '_None._';return ['| '+head.join(' | ')+' |','|'+head.map(()=>'---').join('|')+'|',...rows.map(r=>'| '+r.map(arCell).join(' | ')+' |')].join('\n');}
+function arPlain(html){return String(html||'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();}
+function arTasks(){try{return typeof window.__cwReport==='function'?window.__cwReport():null;}catch(e){return null;}}
+
+function aiReportMd(){
+  if(!farmData||!Array.isArray(farmData.sheds))return '';
+  const today=mgrToday(),T=iso(today),now=new Date(),out=[],safe=(name,f)=>{try{f();}catch(e){out.push(`_(${name}: could not be worked out — ${String(e&&e.message||e).slice(0,80)})_`,'');}};
+  const farm=displayFarmName()||sanitizeUserFarmName(syncFarmName||'')||'Farm';
+  let sec=0;const H=t=>`## ${++sec}. ${t}`;
+  const batch=String((typeof currentBatchKey==='function'&&currentBatchKey())||farmData.batchNumber||'');
+  let d=null;try{d=rsData();}catch(e){}
+  const tk=arTasks();
+
+  out.push(`# ${farm} — farm report, ${today.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`,'');
+  out.push(`- **Batch:** ${batch||'—'}`,`- **Made:** ${T} at ${fmt12(now)} (farm local time) by ProdWise`,
+    `- **Read me:** "today" is ${T}. Feed is in tonnes (t = 1,000 kg), weights in kg, ages in days from placement (day 0). Sheds come in 4 pairs (Sheds 1–2, 3–4, 5–6, 7–8); each pair shares 3 silos of 50 t (cone 10 t + 5 rings of 8 t). Numbers marked "forecast" are ProdWise's projections, everything else is recorded.`,'');
+
+  // 1. Needs attention today
+  safe('Needs attention',()=>{
+    out.push(H('Needs attention today'),'');
+    const f=d&&d.facts||[],tone={r:'🔴 Urgent',a:'🟠 Soon',b:'🔵 Info',g:'🟢 Fine'};
+    if(!f.length)out.push('_Nothing flagged._');
+    else ['Today','Watch','Feed','Changeover & prep'].forEach(g=>{const l=f.filter(x=>x.grp===g);if(!l.length)return;out.push(`**${g}**`,...l.map(x=>`- ${tone[x.tone]||''} — ${x.text}${x.job?' _(job)_':''}`),'');});
+    if(d&&d.trends&&d.trends.length)out.push('**Trends**',...d.trends.map(x=>'- '+x.text),'');
+  });
+
+  // 2. Key numbers
+  safe('Key numbers',()=>{
+    out.push(H('Key numbers'),'');
+    const rows=(d&&d.kpi||[]).map(k=>[k.k,arPlain(k.v),arPlain(k.s)]);
+    const t=computeFarmTotals();
+    if(t&&t.hasData){rows.push(['Average weight (forecast at finish)',Number(t.avgWeight).toFixed(3)+' kg',`at day ${Number(t.weightedAge).toFixed(1)}`]);
+      rows.push(['FCR (forecast at finish)',Number(t.fcr).toFixed(3),'']);rows.push(['Cfcr2.45 (forecast at finish)',Number(t.cfcr).toFixed(3),'']);
+      rows.push(['Livability (forecast)',Number(t.livability).toFixed(2)+'%','']);rows.push(['PEF (forecast)',arN(t.pif),'']);
+      if(Number.isFinite(Number(t.totalFeed)))rows.push(['Total feed eaten (forecast at finish)',arT(t.totalFeed),'']);}
+    try{const m=feedEatenMeasured();rows.push(['Feed eaten so far (measured)',arT(m.eaten),`dockets + carry-over ${arT(m.carry)} − feed in silos at latest readings`]);}catch(e){}
+    try{const sm=farmLoadsSummary();rows.push(['Feed delivered this batch',arT(sm.deliveryKg),`${sm.total} loads${sm.needsActual?`, ${sm.needsActual} still without docket weight`:''}`]);}catch(e){}
+    try{const fo=farmFeedToOrder();if(fo)rows.push(['Feed still to order to the last clean-out',arT(fo.expected),`safe (no more pickups): ${arT(fo.safe)}`]);}catch(e){}
+    out.push(arTable(['Measure','Value','Note'],rows),'');
+    try{const lr=lastHistoryRec(),lk=lr&&historyKpis(lr);if(lk)out.push(`Last batch ${lr.batch||''}: average weight ${Number(lk.alw).toFixed(2)} kg, FCR ${Number(lk.fcr).toFixed(3)}, Cfcr2.45 ${Number(lk.cfcr).toFixed(3)}, livability ${Number(lk.livability).toFixed(1)}%.`,'');}catch(e){}
+  });
+
+  // 3. Sheds
+  safe('Sheds',()=>{
+    out.push(H('Sheds'),'');
+    const rows=[],hist=typeof rsHist==='function'?rsHist():{},ks=Object.keys(hist).filter(k=>k<T).sort();
+    (farmData.sheds||[]).forEach(s=>{
+      const g=Math.ceil(s.id/2),pop=Number(s.initialPopulation)||0,m=Math.max(0,Number(s.mortality)||0);
+      if(!s.placementDate){rows.push([`Shed ${s.id}`,'not placed','','','','','','','','']);return;}
+      const placed=dateOnly(s.placementDate),outD=typeof shedOutDate==='function'?shedOutDate(s):null;
+      if(s.closed){rows.push([`Shed ${s.id}`,'closed',arD(placed),arN(pop),'0',`${arN(m)} (${pop?(m/pop*100).toFixed(2):0}%)`,'','','',`out ${arD(outD)}`]);return;}
+      if(placed>today){rows.push([`Shed ${s.id}`,`placement in ${mgrDays(today,placed)} d`,arD(placed),arN(pop),'','','','','','']);return;}
+      const age=ageInDays(s,today);let pr=null;try{pr=computePredictions(s,g);}catch(e){}
+      const yd=ks.length?hist[ks[ks.length-1]]:null,mDay=yd&&yd.mort&&yd.mort[s.id]!=null?m-yd.mort[s.id]:null;
+      let w='',vs='';try{const f=currentShedWeightEstimate(s,today);if(f&&f.kg!=null){w=f.kg.toFixed(3)+' kg'+(f.isEstimate?' (est.)':'');const dv=daysVsTarget(age,f.kg);vs=`${stdWeightKg(age).toFixed(3)} kg · `+(dv==null?'':Math.abs(dv)<0.5?'on target':dv>0?dv.toFixed(1)+' d ahead':(-dv).toFixed(1)+' d behind');}}catch(e){}
+      rows.push([`Shed ${s.id}`,`day ${age}`,arD(placed),arN(pop),pr?arN(pr.liveNow):'',`${arN(m)} (${pop?(m/pop*100).toFixed(2):0}%)${mDay!=null?`, +${mDay} since yesterday`:''}`,w,vs,
+        pr&&pr.fcr?`FCR ${Number(pr.fcr).toFixed(3)} · Cfcr ${Number(pr.cfcr).toFixed(3)} · day ${Math.round(pr.finalAge||0)} at ${Number(pr.estFinalALW||0).toFixed(2)} kg`:'',
+        `${outD?'last birds out '+arD(outD):''}${s.cleanoutDate?' · clean-out '+arD(s.cleanoutDate):''}`]);
+    });
+    out.push(arTable(['Shed','Status','Placed','Birds placed','Birds now','Mortality','Weight now','Standard','Forecast finish','Out'],rows),'');
+    out.push('Weight "est." comes from the growth curve fitted to that shed\'s own weighings; the standard is '+stdName()+'. Mortality "since yesterday" is the change in the recorded total.','');
+    // Weigh-ins
+    const wi=[];(farmData.sheds||[]).forEach(s=>(s.inYardSamples||[]).filter(x=>x.date&&x.avgWeightKg>0).sort((a,b)=>dateOnly(b.date)-dateOnly(a.date)).slice(0,3).forEach(x=>wi.push([`Shed ${s.id}`,arD(x.date),`day ${sampleAge(s,x)}`,Number(x.avgWeightKg).toFixed(3)+' kg',x.birds?arN(x.birds):'',x.isOfficial?'plant (official)':'in-yard scale'])));
+    if(wi.length)out.push('**Latest weigh-ins (up to 3 per shed)**','',arTable(['Shed','Date','Age','Average','Birds','Source'],wi),'');
+  });
+
+  // 4. Pickups
+  safe('Pickups',()=>{
+    out.push(H('Pickups'),'');
+    const done=[],coming=[];
+    (farmData.sheds||[]).forEach(s=>{if(!s.placementDate||s.closed&&false)return;
+      (s.pickups||[]).filter(p=>p.date&&Number(p.birds)>0&&dateOnly(p.date)<=today).forEach(p=>done.push([dateOnly(p.date),`Shed ${s.id}`,arN(p.birds),p.totalWeightKg&&p.birds?(p.totalWeightKg/p.birds).toFixed(3)+' kg':'',`day ${ageInDays(s,dateOnly(p.date))}`,p.isFinal?'final':'thinning']));
+      mgrComingPickups(s).forEach(p=>coming.push([p.date,`Shed ${s.id}`,arN(p.birds),`day ${ageInDays(s,p.date)}`,p.planned?'forecast (not on a kill sheet yet)':'booked (kill sheet)',(s.pickups||[]).some(x=>x.isFinal&&iso(x.date)===iso(p.date))?'final':'']));});
+    coming.sort((a,b)=>a[0]-b[0]);done.sort((a,b)=>b[0]-a[0]);
+    out.push('**Coming**','',arTable(['Date','Shed','Birds','Age','Source','Final?'],coming.map(r=>[arD(r[0]),...r.slice(1)])),'');
+    out.push('**Done this batch (newest first)**','',arTable(['Date','Shed','Birds','Average weight','Age','Type'],done.map(r=>[arD(r[0]),...r.slice(1)])),'');
+  });
+
+  // 5. Feed and silos
+  safe('Feed and silos',()=>{
+    out.push(H('Feed and silos'),'');
+    const outl={};try{mgrSiloOutlook().forEach(o=>outl[o.g]=o);}catch(e){}
+    [1,2,3,4].forEach(g=>{
+      const sh=shedsForGroup(g).filter(s=>s.placementDate);if(!sh.length)return;
+      out.push(`### ${pairLabel(g)} — Silos ${siloNumber(g,1)}, ${siloNumber(g,2)}, ${siloNumber(g,3)}`,'');
+      if(typeof pairAllClosed==='function'&&pairAllClosed(g)){out.push('Both sheds closed — batch finished in this pair.','');return;}
+      const L=[];const r=latestReading(g);
+      let plan=null;try{plan=siloLevelPlan(g,{until:addDays(today,10)});}catch(e){}
+      if(r){const at=r.at?new Date(r.at):null;L.push(`- **Latest reading:** ${arD(r.date)} ${readingIsMorning(r)?'morning':'evening'}${at?' (saved '+fmt12(at)+')':''}: `+[1,2,3].map(n=>`Silo ${siloNumber(g,n)} ${r['silo'+n+'Rings']==null?'off/empty':r['silo'+n+'Rings']===0?'cone only':r['silo'+n+'Rings']+' ring'+(r['silo'+n+'Rings']===1?'':'s')}`).join(', ')+` = ${arT(readingTotalKg(r))}`+(readingIsMorning(r)?` · that day's delivery counted as ${readingIncludesDayDelivery(r,g)?'already in':'not in yet'}`:''));}
+      else L.push('- **Latest reading:** none this batch');
+      const now=plan?siloPlanOn(plan,today):null;
+      if(now&&now.kg)L.push(`- **In the silos at the end of today (forecast):** `+[0,1,2].map(i=>`Silo ${siloNumber(g,i+1)} ${arT(now.kg[i])}${(now.open||[]).includes(i+1)?' (open)':''}`).join(', ')+` = ${arT(now.total)}`);
+      try{const st=starterSiloOf(g);if(st)L.push(`- **Starter silo:** Silo ${siloNumber(g,st)}`);}catch(e){}
+      L.push(`- **Eating:** ${arT(groupDailyFeedOn(sh,today))} a day`);
+      const o=outl[g];if(o)L.push(o.dep?`- **Runs low:** ${arD(o.dep)} (in ${o.days} days) with the loads booked${o.covered?' — a booked load covers it':''}${o.empty?`; empty ${arD(o.empty)}`:''}`:'- **Runs low:** not within 60 days with the loads booked');
+      try{const f=feedToOrderForGroup(g);if(f)L.push(`- **To clean-out ${arD(f.end)}:** birds need ${arT(f.needExp)} (forecast); in silos ${arT(f.stock)} + booked ${arT(f.booked)} → ${f.expected>0?'order '+arT(f.expected)+' more':'about '+arT(f.leftoverExp)+' left over'}`);}catch(e){}
+      try{const st=starterSiloStatus(g);if(st)L.push(`- **Starter silo for the next batch:** ${({pick:'not chosen yet',ready:'empty and ready',ontrack:'on track to be empty '+arD(st.emptyOn),action:(st.late?'too full — open it now':'open it by '+arD(st.openBy))+' ('+arT(st.kg)+' in it)',noreading:'no reading to check',watch:'empty but other feed is booked into it'})[st.state]||st.state}`);}catch(e){}
+      out.push(...L,'');
+      // day by day
+      const rows=[];for(let i=-2;i<=10;i++){const D=addDays(today,i);let bal=null;try{bal=balanceOnEndOfDay(g,D);}catch(e){}const p=plan?siloPlanOn(plan,D):null;
+        rows.push([arD(D)+(i===0?' (today)':''),arT(deliveriesKgOnAll(g,D)),arT(groupDailyFeedOn(sh,D)),bal==null?'':bal<0?`empty (short ${arT(-bal)})`:arT(bal),p&&p.kg&&dateOnly(p.date).getTime()===D.getTime()?p.kg.map(arT).join(' / '):'',readingOnDate(g,iso(D))?'reading':'']);}
+      out.push('**Day by day (end of day; past days worked back from the latest reading)**','',arTable(['Day','Delivered','Eaten (forecast)','Feed left',`Silo ${siloNumber(g,1)} / ${siloNumber(g,2)} / ${siloNumber(g,3)}`,'Note'],rows),'');
+      const hist=readingsSorted(g).slice(-7).reverse();
+      if(hist.length)out.push('**Last 7 readings**','',arTable(['Date','Time',`Silo ${siloNumber(g,1)}`,`Silo ${siloNumber(g,2)}`,`Silo ${siloNumber(g,3)}`,'Total','Open'],hist.map(x=>[arD(x.date),x.time==='am'?'morning':'evening',...[1,2,3].map(n=>x['silo'+n+'Rings']==null?'off':x['silo'+n+'Rings']===0?'cone':x['silo'+n+'Rings']+' r'),arT(readingTotalKg(x)),(x.open||[]).map(n=>'Silo '+siloNumber(g,n)).join(', ')])),'');
+    });
+    out.push('"Feed left" includes the reading-accuracy setting ('+Math.round(siloConfidence()*100)+'% of what was read). A silo reading counts the highest window that still shows feed as a full ring, so readings are good to about ±4 t.','');
+  });
+
+  // 6. Feed loads
+  safe('Feed loads',()=>{
+    out.push(H('Feed loads (last 14 days and next 21 days)'),'');
+    const from=addDays(today,-14),to=addDays(today,21);
+    const ls=farmLoads.filter(l=>l.date&&dateOnly(l.date)>=from&&dateOnly(l.date)<=to).sort((a,b)=>dateOnly(a.date)-dateOnly(b.date));
+    out.push(arTable(['Date','Feed','Planned','Docket weight','Docket no.','Received','Goes to'],ls.map(l=>[arD(l.date)+(iso(l.date)===T?' (today)':''),feedTypeLabel(l.feedType),arT(l.plannedKg),l.actualKg!=null?arT(l.actualKg):'',l.docket||'',
+      loadReceived(l)?'yes':dateOnly(l.date)<today?'NOT ticked':'not yet',
+      [1,2,3,4].filter(g=>Number(l.splitKg&&l.splitKg[g])>0).map(g=>`${pairLabel(g)} ${arT(l.splitKg[g])}${loadSilosFor(l,g).length?' into Silo '+loadSilosFor(l,g).map(n=>siloNumber(g,n)).join('+'):''}`).join('; ')])),'');
+  });
+
+  // 7. Tasks, crew, reports, prep
+  safe('Tasks',()=>{
+    out.push(H('Tasks and crew'),'');
+    if(!tk){out.push('_Tasks were not loaded on this device when the report was made._','');return;}
+    const row=t=>[t.date?arD(t.date):'',t.time||'',t.name,(t.who||[]).join(', ')||'not assigned',t.done?'done':'open',t.high?'high':''];
+    out.push(`**Overdue (${tk.overdue.length})**`,'',arTable(['Due','Time','Task','Who','Status','Priority'],tk.overdue.map(row)),'');
+    out.push(`**Today (${tk.today.length}, ${tk.today.filter(t=>t.done).length} done)**`,'',arTable(['Date','Time','Task','Who','Status','Priority'],tk.today.map(row)),'');
+    out.push('**Next 14 days**','',arTable(['Date','Time','Task','Who','Status','Priority'],tk.next.map(row)),'');
+    if(tk.doneWeek)out.push(`Jobs done in the last 7 days: ${tk.doneWeek.done} of ${tk.doneWeek.total}.${tk.routineMissed?` Daily routine checks missed: ${tk.routineMissed}.`:''}`,'');
+  });
+  safe('Reports',()=>{
+    if(!tk)return;
+    out.push(H('Problem reports and maintenance'),'');
+    out.push(arTable(['Reported','Problem · place','By','Status','Urgent','Notes'],tk.reports.map(r=>[r.created?arD(r.created):'',r.label,r.by,r.status,r.urgent?'yes':'',[r.notes,r.managerNotes].filter(Boolean).join(' — ')])),'');
+    if(tk.recurring&&tk.recurring.length)out.push('Reported more than once this month: '+tk.recurring.map(r=>`${r.label} (${r.n}×)`).join(', ')+'.','');
+  });
+  safe('Shed prep',()=>{
+    const prep=tk&&tk.prep||[];if(!prep.length)return;
+    out.push(H('Shed prep for the next batch'),'');
+    out.push(arTable(['Shed','Done','Chicks in','Still to do','Notes'],prep.map(p=>[`Shed ${p.shed}`,`${p.done} of ${p.total}`,p.chicks?arD(new Date(p.chicks+'T12:00:00')):'',(p.left||[]).join(', '),(p.notes||[]).join('; ')])),'');
+  });
+
+  // 10. Week ahead and weather
+  safe('Week ahead',()=>{
+    out.push(H('Week ahead'),'');
+    out.push(arTable(['Day','What\'s on'],(d&&d.week||[]).map(w=>[arD(w.date),w.ev.map(e=>e.t).join(', ')||'nothing booked'])),'');
+    const wx=tk&&tk.wx||d&&d.wx||[];
+    if(wx.length)out.push('**Weather**','',arTable(['Day','Max / min','Sky','Rain','Wind','Alerts'],wx.map(w=>[arD(new Date(w.date+'T12:00:00')),`${w.maxT} / ${w.minT}`,w.label,w.rain!=null?Math.round(w.rain)+'%':'',w.wind!=null?Math.round(w.wind)+' km/h':'',(w.alerts||[]).join(', ')])),'');
+  });
+
+  // 11. Batches and history
+  safe('Batches',()=>{
+    out.push(H('Batches and farm history'),'');
+    const list=typeof pwRunningList==='function'?pwRunningList():[];
+    if(list.length)out.push(...list.map(b=>`- **${b.key}**${b.key===batch?' (current)':''}: ${b.placedNow} of ${b.planned} sheds placed${b.firstPlace?', placements '+arD(b.firstPlace)+(b.lastPlace&&+b.lastPlace!==+b.firstPlace?' – '+arD(b.lastPlace):''):''}${b.firstOut?', clean-outs '+arD(b.firstOut)+(b.lastOut&&+b.lastOut!==+b.firstOut?' – '+arD(b.lastOut):''):''}`),'');
+    const h=(typeof farmHistory==='function'?farmHistory():[]).slice().sort((a,b)=>String(b.endDate).localeCompare(String(a.endDate))).slice(0,6);
+    if(h.length)out.push(arTable(['Batch','Ended','Placed','Picked up','Avg weight','FCR','Cfcr2.45','Livability','Avg age'],h.map(r=>{const k=historyKpis(r)||{};return [r.batch,r.endDate,arN(r.placed),arN(r.picked),k.alw?Number(k.alw).toFixed(3)+' kg':'',k.fcr?Number(k.fcr).toFixed(3):'',k.cfcr?Number(k.cfcr).toFixed(3):'',k.livability?Number(k.livability).toFixed(1)+'%':'',r.avgAge?Number(r.avgAge).toFixed(1):''];})),'');
+  });
+
+  out.push('---','_Made by ProdWise for reading only. To change anything, the manager uses the app; this file is replaced when the farm changes._');
+  return out.join('\n');
+}
+
+// ── Send it to the sync server (only when changed, at most every 10 minutes) ──
+let aiRepTimer=null,aiRepBusy=false;
+function aiRepHash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h>>>0);}
+function aiRepStoreKey(){return 'pw-airep-'+String(syncFarmName||'').toLowerCase();}
+function aiRepState(){try{return JSON.parse(localStorage.getItem(aiRepStoreKey())||'{}')||{};}catch(e){return {};}}
+function aiRepSave(x){try{localStorage.setItem(aiRepStoreKey(),JSON.stringify(x));}catch(e){}}
+function scheduleAiReport(ms){clearTimeout(aiRepTimer);aiRepTimer=setTimeout(()=>publishAiReport(false),ms==null?20000:ms);}
+async function publishAiReport(force){
+  if(aiRepBusy||!syncFarmName||!farmData||!navigator.onLine||!window.FarmKey)return null;
+  const st=aiRepState();if(st.off&&st.offDay===iso(mgrToday())&&!force)return null;   // no link on this farm: asked again the next day
+  if(!force&&st.at&&Date.now()-st.at<AIREP_MIN_GAP_MS){scheduleAiReport(AIREP_MIN_GAP_MS-(Date.now()-st.at)+1000);return null;}
+  aiRepBusy=true;
+  try{if(typeof rsTasksReady==='function'&&!rsTasksReady()&&typeof pwEnsureTasksFrame==='function'){pwEnsureTasksFrame(()=>{});await rsWaitTasks(15000);}}catch(e){}
+  aiRepBusy=false;
+  let md='';try{md=aiReportMd();}catch(e){return null;}if(!md)return null;
+  const body=md.replace(/^- \*\*Made:\*\*.*$/m,''),h=aiRepHash(body);
+  if(!force&&st.hash===h&&st.day===iso(mgrToday()))return null;
+  aiRepBusy=true;
+  try{const r=await FarmKey.action('manage',{farm:syncFarmName,op:'aiReport',md,day:iso(mgrToday())});const j=r&&r.j;
+    if(r&&(r.status===401||r.status===403)){aiRepSave({off:true,offDay:iso(mgrToday())});return null;}   // not a signed-in manager device: try again tomorrow
+    if(j&&j.ok){aiRepSave(j.on===false?{off:true,offDay:iso(mgrToday())}:{hash:h,day:iso(mgrToday()),at:Date.now()});return j;}
+    return null;}
+  catch(e){return null;}finally{aiRepBusy=false;}
+}
+// Save the same report to this device (Settings › Sync & cloud › AI read-only link)
+async function downloadAiReport(){
+  try{if(typeof rsTasksReady==='function'&&!rsTasksReady()&&typeof pwEnsureTasksFrame==='function'){showToast('Getting Tasks ready…');pwEnsureTasksFrame(()=>{});await rsWaitTasks(15000);}}catch(e){}
+  const md=aiReportMd();if(!md){showToast('No farm loaded yet.',true);return;}
+  const name=`${sanitizeUserFarmName(syncFarmName||'farm')}-report-${iso(mgrToday())}.md`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);showToast('Report saved: '+name);
+}
+// When: after any farm save (and silo/load saves), on start, and every 15 minutes while open
+if(typeof saveState==='function'){const arSave0=saveState;saveState=function(){const r=arSave0.apply(this,arguments);scheduleAiReport();return r;};}
+if(typeof saveSiloData==='function'){const arSilo0=saveSiloData;saveSiloData=function(){const r=arSilo0.apply(this,arguments);scheduleAiReport();return r;};}
+if(typeof saveFarmLoads==='function'){const arLoads0=saveFarmLoads;saveFarmLoads=function(){const r=arLoads0.apply(this,arguments);scheduleAiReport();return r;};}
+window.addEventListener('load',()=>scheduleAiReport(15000));
+setInterval(()=>{if(document.visibilityState==='visible')scheduleAiReport(1000);},15*60e3);

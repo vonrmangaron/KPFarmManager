@@ -800,8 +800,8 @@ function settingsCloudFolderHtml(){
 // without opening ProdWise (an AI browsing the app saved over the farm's dates on 25 Nov). The sync
 // server makes it and only ever reads with it; Turn off stops it at once. Manager devices only.
 let aiLink={state:'idle',key:null,at:null,err:'',sure:null};
-function aiLinkUrl(full){return aiLink.key?`${SYNC_WORKER_URL}/?export=${encodeURIComponent(sanitizeUserFarmName(syncFarmName))}&key=${aiLink.key}${full?'&full=1':''}`:'';}
-function aiLinkNote(){return `Farm data for ${displayFarmName()||sanitizeUserFarmName(syncFarmName)} is at this link (read-only JSON):\n${aiLinkUrl(false)}\n\n- Fetch it fresh every time I ask about the farm. Don't use an old copy.\n- Never open the ProdWise website or app. Only use this link.\n- Dates are calendar days (YYYY-MM-DD) in my local time; "today" in the reply is today.\n- Weights are kg, feed is kg (1,000 kg = 1 t), birds are counts. The "about" field explains the rest.\n- If you need everything (all tasks, change log, past batches), add &full=1 to the link.`;}
+function aiLinkUrl(full){return aiLink.key?`${SYNC_WORKER_URL}/?export=${encodeURIComponent(sanitizeUserFarmName(syncFarmName))}&key=${aiLink.key}${full==='json'?'&format=json':full?'&full=1':''}`:'';}
+function aiLinkNote(){return `The farm report for ${displayFarmName()||sanitizeUserFarmName(syncFarmName)} is at this link (read-only, a Markdown file):\n${aiLinkUrl(false)}\n\n- Fetch it fresh every time I ask about the farm. Don't use an old copy.\n- Never open the ProdWise website or app. Only use this link.\n- It is the whole farm on the day, worked out by ProdWise: what needs attention, key numbers, every shed (birds, mortality, weight vs the standard, forecast finish), pickups, feed and silos per pair with a day-by-day forecast, feed loads, tasks, crew, problem reports, shed prep, the week ahead, weather and past batches.\n- Its "Made" line says when; if the top says it was made on another day, ProdWise hasn't been opened since.\n- If you need the raw data as JSON, add &format=json to the link; &full=1 gives every file.`;}
 function settingsAiLinkHtml(){
   if(!syncFarmName)return '';
   const a=aiLink,d=a.at?new Date(a.at):null;
@@ -810,16 +810,19 @@ function settingsAiLinkHtml(){
   else if(a.state==='error')body=`<p class="settings-section-desc ai-err">${escapeHtml(a.err)}</p><button type="button" class="set-btn" data-pw-ai="load" title="Ask the sync server again">Try again</button>`;
   else if(!a.key)body=`<button type="button" class="set-btn primary" data-pw-ai="make" title="Make a private read-only link for an AI assistant">Create link</button>`;
   else body=`<label class="ai-link-l" for="pwAiUrl">Link</label><input id="pwAiUrl" class="ai-link-in" readonly value="${escapeAttr(aiLinkUrl(false))}" title="The private read-only link. Treat it like a password.">
-    <p class="settings-section-desc">Made ${d?d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+' '+fmtClock(d):''}. Gives a summary (about 50 KB). The full link gives every file.</p>
+    <p class="settings-section-desc">Made ${d?d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+' '+fmtClock(d):''}. Gives today's farm report (a Markdown file). ${aiRepSentText()}</p>
     <div class="ai-link-btns"><button type="button" class="set-btn primary" data-pw-ai="copy" title="Copy the summary link">Copy link</button>
     <button type="button" class="set-btn" data-pw-ai="note" title="Copy the link with a short note telling the AI how to use it — paste it into the AI once">Copy note for the AI</button>
-    <button type="button" class="set-btn" data-pw-ai="full" title="Copy the link that gives every file in full (bigger)">Copy full link</button>
+    <button type="button" class="set-btn" data-pw-ai="dl" title="Save today's farm report (.md) to this device">Download report</button>
+    <button type="button" class="set-btn" data-pw-ai="json" title="Copy the link that gives the farm as JSON data instead of the report">Copy JSON link</button>
+    <button type="button" class="set-btn" data-pw-ai="full" title="Copy the link that gives every file in full as JSON (bigger)">Copy full link</button>
     <button type="button" class="set-btn${a.sure==='make'?' set-btn-warn':''}" data-pw-ai="make" title="Make a new link. The old one stops working at once.">${a.sure==='make'?'Tap again: old link stops':'New link'}</button>
     <button type="button" class="set-btn set-btn-danger${a.sure==='off'?' on':''}" data-pw-ai="off" title="Stop the link working at once">${a.sure==='off'?'Tap again to turn off':'Turn off'}</button></div>`;
   return `<div class="settings-section" id="pwAiCard"><div class="settings-section-head"><span class="settings-icon">${settingsIcon('key')}</span><div class="settings-section-title-wrap"><h4 class="settings-section-title">AI read-only link</h4></div></div>
-    <p class="settings-section-desc">A private link an AI assistant (like MUSE) can read the whole farm from as JSON — batch, sheds, feed, tasks, maintenance — without opening ProdWise. It can only read; it never changes anything. Anyone with the link can read your farm, so keep it like a password.</p>
+    <p class="settings-section-desc">A private link an AI assistant (like MUSE) reads the farm report from: the whole farm on the day — sheds, feed and silos, pickups, tasks, maintenance — worked out by ProdWise, without opening it. ProdWise updates the report whenever the farm changes. It can only read; it never changes anything. Anyone with the link can read your farm, so keep it like a password.</p>
     <div id="pwAiBody">${body}</div></div>`;
 }
+function aiRepSentText(){try{const st=typeof aiRepState==='function'?aiRepState():{};return st.at?'Report last sent '+fmtClock(st.at)+(iso(new Date(st.at))===iso(new Date())?' today':' on '+new Date(st.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+'.':'Report not sent yet.';}catch(e){return '';}}
 function aiLinkRefresh(){const c=document.getElementById('pwAiCard');if(c)c.outerHTML=settingsAiLinkHtml();}
 async function aiLinkCall(extra){
   if(!navigator.onLine){aiLink.state='error';aiLink.err='You are offline — try again when connected.';aiLinkRefresh();return;}
@@ -839,11 +842,13 @@ async function aiLinkAct(what){
   if(what==='load'){aiLinkLoad();return;}
   if(what==='copy'){aiLinkCopy(aiLinkUrl(false),'Link copied. Paste it into your AI assistant.');return;}
   if(what==='full'){aiLinkCopy(aiLinkUrl(true),'Full link copied.');return;}
+  if(what==='json'){aiLinkCopy(aiLinkUrl('json'),'JSON link copied.');return;}
+  if(what==='dl'){if(typeof downloadAiReport==='function')downloadAiReport();return;}
   if(what==='note'){aiLinkCopy(aiLinkNote(),'Note copied. Paste it into your AI assistant once.');return;}
   if(what==='make'){
     if(aiLink.key&&aiLink.sure!=='make'){aiLink.sure='make';aiLinkRefresh();return;}
     let tz='UTC';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';}catch(e){}
-    if(await aiLinkCall({make:true,tz}))showToast('Link ready. Copy it into your AI assistant.');return;
+    if(await aiLinkCall({make:true,tz})){showToast('Link ready. Copy it into your AI assistant.');if(typeof publishAiReport==='function')publishAiReport(true).then(aiLinkRefresh);}return;
   }
   if(what==='off'){
     if(aiLink.sure!=='off'){aiLink.sure='off';aiLinkRefresh();return;}

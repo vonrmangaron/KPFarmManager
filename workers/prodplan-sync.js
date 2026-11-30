@@ -24,8 +24,10 @@
 //   leave   (with key) this phone signs itself out
 //   manage  (manager key) { op:'status' | 'passwords' | 'revoke' | 'signoutAll' | 'lock' | 'organize' | 'aiLink', … }
 //           aiLink {} → { on, key, at } · { make:true, tz } new link (the old one stops) · { off:true }
+//           aiReport { md, day } → { on } ProdWise's farm report for the link (kept only while a link is on)
 //
-// AI read-only link (2026-11-25): GET ?export=<farm>&key=<key>[&full=1] → the whole farm as one JSON
+// AI read-only link (2026-11-25): GET ?export=<farm>&key=<key> → the farm report (Markdown, made by ProdWise, 2026-11-30);
+//   &format=json → the summary as JSON; &full=1 → every file as JSON. Older: the whole farm as one JSON
 // reply, for an AI assistant to read without opening the apps. It only ever reads. The key is its own
 // (not a phone key, so "sign out all devices" leaves it alone); the manager turns it off in ProdWise.
 //           passwords { managerPassword } other manager devices sign in again;
@@ -362,6 +364,7 @@ const memberKey = n => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase()
 // ── AI read-only link ───────────────────────────────────────
 //   ai:<farm>   { key, at, tz, by }
 const aiKey = farm => `ai:${farm}`;
+const aiRepKey = farm => `airep:${farm}`;   // the day's Markdown report, sent by ProdWise (2026-11-30)
 const validTz = tz => { try { new Intl.DateTimeFormat('en-CA', { timeZone: String(tz) }); return !!tz; } catch (e) { return false; } };
 // Today's date where the manager made the link (their device's local time)
 function localDay(tz, when = new Date()) {
@@ -418,6 +421,18 @@ async function handleExport(url, env, gh) {
   const link = farm && key ? await getJson(env, aiKey(farm)) : null;
   if (!link || !same(link.key, key)) return json({ error: 'This link is turned off or not right. Make a new one in ProdWise › Settings › Sync & cloud.' }, 403);
   const tz = validTz(link.tz) ? link.tz : 'UTC', today = localToday(tz);
+  const fmt = String(url.searchParams.get('format') || '').toLowerCase();
+  if (url.searchParams.get('full') !== '1' && fmt !== 'json') {
+    const rep = await getJson(env, aiRepKey(farm));
+    if (rep && rep.md) {
+      const made = new Date(rep.at);
+      const stale = rep.day && rep.day !== today
+        ? `> **Note:** this report was made on ${rep.day}, not today (${today}): ProdWise hasn't been opened since. Recorded numbers are as of then; for the raw data as it is now, add &format=json to the link.\n\n` : '';
+      return new Response(stale + rep.md, { headers: { ...CORS, 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store',
+        'Content-Disposition': `inline; filename="${farm}-report-${rep.day || today}.md"`, 'Last-Modified': isNaN(made) ? new Date().toUTCString() : made.toUTCString() } });
+    }
+    // no report sent yet: fall through to the JSON summary
+  }
   const listed = await gh.list(`${farm}-feed`);
   const pre = `${farm}-feed-`;
   const batches = (listed.files || []).map(f => f.name.replace(/\.json$/, '')).filter(n => n.startsWith(pre) && !n.endsWith('-file')).map(n => n.slice(pre.length))
@@ -651,9 +666,18 @@ async function handleAction(action, request, env, ctx, gh) {
     return json({ ok: true, moved: out.moved.length, skipped: out.skipped });
   }
 
+  if (b.op === 'aiReport') {
+    if (!(await getJson(env, aiKey(farm)))) return json({ ok: true, on: false });
+    const md = typeof b.md === 'string' ? b.md : '';
+    if (!md || md.length > 900000) return json({ error: 'Report missing or too big' }, 400);
+    const at = Date.now();
+    await putJson(env, aiRepKey(farm), { md, day: /^\d{4}-\d{2}-\d{2}$/.test(String(b.day)) ? String(b.day) : null, at, by: who.deviceId });
+    return json({ ok: true, on: true, at });
+  }
+
   if (b.op === 'aiLink') {
     const k = aiKey(farm);
-    if (b.off) { await env.KEYS.delete(k); return json({ ok: true, on: false }); }
+    if (b.off) { await env.KEYS.delete(k); await env.KEYS.delete(aiRepKey(farm)); return json({ ok: true, on: false }); }
     if (b.make) {
       const tz = validTz(b.tz) ? String(b.tz) : 'UTC';
       const link = { key: randomHex(24), at: Date.now(), tz, by: who.deviceId };

@@ -16410,6 +16410,19 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     return { today: todayT.map(lite), overdue: over.map(lite), yesterday: { done: yt.filter(t=> t.status === 'done').length, total: yt.length }, perDay,
       openReports: openR.length, newReports: newR, recurring, urgent, prep, wx, routineMissed };
   };
+  // The farm report for an AI assistant (ProdWise js/aireport.js, 2026-11-30): fuller lists than Plumo's
+  window.__cwReport = ()=>{
+    const r = window.__cwRoss(), today = dateKey(new Date()), end = addDaysStr(today, 14), wk = addDaysStr(today, -7);
+    const lite = t=> ({ name: t.name, who: (t.assignees || []).slice(), done: t.status === 'done', date: t.date || null, high: t.priority === 'high', time: t.time || '' });
+    const byDate = (a, b)=> String(a.date).localeCompare(String(b.date));
+    const next = tasks.filter(t=> t.date && t.date > today && t.date <= end).sort(byDate).map(lite);
+    const past = tasks.filter(t=> t.date && t.date >= wk && t.date < today);
+    const rep = reports.filter(x=> x.status !== 'Resolved' || (x.resolvedAt && Date.now() - new Date(x.resolvedAt).getTime() < 7 * 864e5))
+      .sort((a, b)=> String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 40)
+      .map(x=> ({ label: rpLabel(x), by: x.createdBy || '', status: x.status, urgent: !!x.urgent, created: x.createdAt ? new Date(x.createdAt) : null,
+        notes: String(x.notes || '').slice(0, 200), managerNotes: String(x.managerNotes || '').slice(0, 200) }));
+    return Object.assign({}, r, { next, doneWeek: { done: past.filter(t=> t.status === 'done').length, total: past.length }, reports: rep });
+  };
   window.__cwOpen = (what)=>{ try{ closeOverlays(); }catch(e){}
     if(what === 'prep') openPrepBoard(null);
     else if(what === 'overdue') openOverdueModal();
