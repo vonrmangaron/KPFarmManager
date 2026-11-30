@@ -509,6 +509,35 @@ pending.push(Promise.all(pending.slice()).then(()=>{
   ok(B.upToDate(),'cluckwise/tasks-inline.css matches Tasks\' styles (else run: node tools/build-tasks-css.js)');
 }
 
+// 29. A morning reading taken before the truck (2026-11-30, Sheds 5–6: 1 ring read, 60 t load ticked Received later → every day ~60 t below zero)
+{
+  console.log('29. Load ticked Received after a morning reading stays out of that reading');
+  const r=run('received after reading',`(()=>{
+    const g=2,today=dateOnly(new Date()),ti=iso(today),past=new Date(Date.now()-3600e3).toISOString();
+    farmLoads=farmLoads.filter(l=>iso(l.date)!==ti);
+    saveLoad({date:today,feedType:'grower',plannedKg:60000,splitKg:{1:0,2:60000,3:0,4:0},note:'',actualKg:60000,docket:'T29'});
+    const ld=farmLoads.find(l=>iso(l.date)===ti&&l.splitKg[2]===60000);ld.received=false;
+    const rd={date:ti,silo1Rings:1,silo2Rings:null,silo3Rings:null,time:'am',at:past};
+    siloData[g].readings=siloData[g].readings.filter(x=>x.date!==ti).concat([rd]);
+    const notIn=()=>!readingIncludesDayDelivery(rd,g);
+    const sCE=typeof confirmExact60==='function'?confirmExact60:null;confirmExact60=()=>true;
+    toggleLoadReceived(ld.id);const tick=ld.received===true&&!!ld.receivedAt&&rd.deliveryIn===undefined&&notIn();
+    rd.deliveryIn=true;const yesSmall=notIn();
+    rd.silo1Rings=5;rd.silo2Rings=4;const yesBig=!notIn();
+    delete rd.deliveryIn;ld.receivedAt=new Date(Date.now()-7200e3).toISOString();const before=!notIn();
+    ld.receivedAt=new Date().toISOString();const after=notIn();
+    toggleLoadReceived(ld.id);const untick=rd.deliveryIn===false&&!ld.receivedAt;
+    if(sCE)confirmExact60=sCE;
+    farmLoads=farmLoads.filter(l=>l!==ld);siloData[g].readings=siloData[g].readings.filter(x=>x!==rd);
+    return {tick,yesSmall,yesBig,before,after,untick};
+  })()`);
+  ok(r&&r.tick,'ticking Received keeps its time and leaves the reading out (truck came after the rings were read)');
+  ok(r&&r.yesSmall,'a 1-ring reading can\'t already hold a 60 t load, even marked Yes');
+  ok(r&&r.yesBig,'a full reading marked Yes keeps the load in (not added twice)');
+  ok(r&&r.before&&r.after,'no answer: received before the reading counts in, after it does not');
+  ok(r&&r.untick,'un-ticking Received sets today\'s reading to not in');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

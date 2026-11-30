@@ -1774,11 +1774,13 @@ function toggleLoadReceived(id){
     return;
   }
   if(on&&loadLooksPlanned(load.actualKg)&&!confirmExact60(load)){flagLoadInputs(id);const a=document.querySelector(`[data-load-actual="${CSS.escape(id)}"]`);if(a){a.focus();a.select&&a.select();}return;}
-  load.received=on;
-  // A load due today: today's morning reading gets the same answer (is it in the silos yet?)
-  if(dateOnly(load.date).getTime()===dateOnly(new Date()).getTime()){
+  load.received=on;if(on)load.receivedAt=new Date().toISOString();else delete load.receivedAt;
+  // A load due today marked NOT received: today's morning reading can't have it in yet.
+  // Ticking it Received leaves the reading alone: the truck usually comes after the reading, and
+  // the reading's own answer says whether it was in when the rings were read (2026-11-30).
+  if(!load.received&&dateOnly(load.date).getTime()===dateOnly(new Date()).getTime()){
     let touched=false;
-    [1,2,3,4].forEach(g=>{if(!(Number(load.splitKg&&load.splitKg[g])>0))return;const r=(siloData[g]&&siloData[g].readings||[]).find(x=>x.date===iso(load.date));if(r&&readingIsMorning(r)){r.deliveryIn=load.received;touched=true;}});
+    [1,2,3,4].forEach(g=>{if(!(Number(load.splitKg&&load.splitKg[g])>0))return;const r=(siloData[g]&&siloData[g].readings||[]).find(x=>x.date===iso(load.date));if(r&&readingIsMorning(r)){r.deliveryIn=false;touched=true;}});
     if(touched){saveSiloData();if(typeof scheduleRender==='function')scheduleRender(60);}
   }
   saveFarmLoads();schedulePush();

@@ -102,9 +102,21 @@ function deliveryTimingEarly(){return predState.deliveryTiming!=='day';}
 // own answer, else the Received tick on that day's loads for the pair, else the farm's usual timing.
 // (Before, the maths skipped the Received tick: a truck not in yet was taken as already in the reading.)
 function pairLoadsOn(g,D){const t=dateOnly(D).getTime();return farmLoads.filter(l=>l.date&&dateOnly(l.date).getTime()===t&&Number(l.splitKg&&l.splitKg[g])>0);}
-function readingIncludesDayDelivery(r,g){if(!readingIsMorning(r))return true;if(r.deliveryIn===true||r.deliveryIn===false)return r.deliveryIn;
-  if(g){const known=pairLoadsOn(g,r.date).filter(l=>typeof l.received==='boolean'||l.actualKg!=null);if(known.length)return known.some(loadReceived);}
+function readingIncludesDayDelivery(r,g){if(!readingIsMorning(r))return true;
+  // A reading can't hold a load that's bigger than what was read (2026-11-30: Sheds 5–6 read 1 ring before a 60 t load,
+  // the load was ticked Received later and the forecast took the 60 t as already in the 1 ring, so every day went ~60 t below zero).
+  // Even a truck at 5 am leaves most of its load in the silo by a morning reading: under (load − 10 t, or a day's feed) it wasn't in yet.
+  if(g&&readingCantHoldDayLoad(r,g))return false;
+  if(r.deliveryIn===true||r.deliveryIn===false)return r.deliveryIn;
+  if(g){const known=pairLoadsOn(g,r.date).filter(l=>typeof l.received==='boolean'||l.actualKg!=null);if(known.length)return known.some(l=>loadReceived(l)&&!receivedAfterReading(l,r));}
   return deliveryTimingEarly();}
+// Ticked Received after the rings were read: it came after the reading (loads ticked before v324 have no time)
+function receivedAfterReading(l,r){const a=Date.parse(l&&l.receivedAt),b=Date.parse(r&&r.at);return Number.isFinite(a)&&Number.isFinite(b)&&a>b;}
+function readingCantHoldDayLoad(r,g){
+  const dayKg=pairLoadsOn(g,r.date).reduce((s,l)=>s+loadKgToPairBefore(l,g),0);if(!(dayKg>0))return false;
+  let eat=0;try{eat=groupDailyFeedOn(shedsForGroup(g),dateOnly(r.date))||0;}catch(e){}
+  return readingTotalKg(r)<dayKg-Math.max(10000,eat);
+}
 // Loads counted into a reading's stock: everything before its day, plus its own day when already in the silo
 function loadBeforeReading(r,ld,g){const D=dateOnly(r.date);return readingIncludesDayDelivery(r,g)?ld<=D:ld<D;}
 // How true are my readings (Adjust): plan as if the silos hold this share of

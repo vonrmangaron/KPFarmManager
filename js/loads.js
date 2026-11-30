@@ -134,7 +134,7 @@ function normalizeLoad(load){
   const rawActual=load.actualKg;
   let actualKg=(rawActual!=null&&Number.isFinite(Number(rawActual))&&Number(rawActual)>0)?Number(rawActual):null;
   if(actualKg!=null&&actualKg>MAX_LOAD_T*1000){actualKg=actualKg/1000;loadUnitRepairs++;}
-  return {id:String(load.id||uid('load')),date:dateObj,feedType:FEED_TYPES.some(f=>f.id===load.feedType)?load.feedType:'',plannedKg,splitKg,actualKg,note:String(load.note||'').slice(0,60),docket:String(load.docket||load.note||'').trim().slice(0,30),migrated:!!load.migrated,createdAt:String(load.createdAt||new Date().toISOString()),siloFor:normSiloFor(load.siloFor),...(typeof load.received==='boolean'?{received:load.received}:{})};
+  return {id:String(load.id||uid('load')),date:dateObj,feedType:FEED_TYPES.some(f=>f.id===load.feedType)?load.feedType:'',plannedKg,splitKg,actualKg,note:String(load.note||'').slice(0,60),docket:String(load.docket||load.note||'').trim().slice(0,30),migrated:!!load.migrated,createdAt:String(load.createdAt||new Date().toISOString()),siloFor:normSiloFor(load.siloFor),...(typeof load.received==='boolean'?{received:load.received}:{}),...(typeof load.receivedAt==='string'&&!isNaN(Date.parse(load.receivedAt))?{receivedAt:load.receivedAt}:{})};
 }
 // Delivered/received tick: set by the manager (needs the docket no. and actual). Older loads with no tick saved count as received once their actual was in.
 function loadReceived(l){return typeof l.received==='boolean'?l.received:(l.actualKg!=null);}
@@ -144,7 +144,7 @@ function loadComplete(l){return !!(l&&String(l.docket||'').trim()&&l.actualKg!=n
 const EXACT_LOAD_KG=60000;
 function loadLooksPlanned(kg){return Math.round(Number(kg))===EXACT_LOAD_KG;}
 function serializeFarmLoads(){
-  return farmLoads.map(l=>({id:l.id,date:l.date?iso(l.date):null,feedType:l.feedType||'',plannedKg:Number(l.plannedKg)||0,splitKg:{...l.splitKg},actualKg:(l.actualKg!=null&&Number.isFinite(Number(l.actualKg)))?Number(l.actualKg):null,note:l.note||'',...(l.docket?{docket:l.docket}:{}),migrated:!!l.migrated,createdAt:l.createdAt||new Date().toISOString(),...(Object.keys(l.siloFor||{}).length?{siloFor:{...l.siloFor}}:{}),...(typeof l.received==='boolean'?{received:l.received}:{})}));
+  return farmLoads.map(l=>({id:l.id,date:l.date?iso(l.date):null,feedType:l.feedType||'',plannedKg:Number(l.plannedKg)||0,splitKg:{...l.splitKg},actualKg:(l.actualKg!=null&&Number.isFinite(Number(l.actualKg)))?Number(l.actualKg):null,note:l.note||'',...(l.docket?{docket:l.docket}:{}),migrated:!!l.migrated,createdAt:l.createdAt||new Date().toISOString(),...(Object.keys(l.siloFor||{}).length?{siloFor:{...l.siloFor}}:{}),...(typeof l.received==='boolean'?{received:l.received}:{}),...(l.receivedAt?{receivedAt:l.receivedAt}:{})}));
 }
 function saveFarmLoads(){try{localStorage.setItem(LOADS_KEY,JSON.stringify(serializeFarmLoads()));}catch(e){}}
 function loadFarmLoads(){try{const raw=localStorage.getItem(LOADS_KEY);if(!raw)return null;const parsed=JSON.parse(raw);if(!Array.isArray(parsed))return null;return parsed.map(normalizeLoad).filter(Boolean);}catch(e){return null;}}
