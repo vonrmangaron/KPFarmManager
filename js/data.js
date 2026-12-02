@@ -107,6 +107,8 @@ function readingIncludesDayDelivery(r,g){if(!readingIsMorning(r))return true;
   // the load was ticked Received later and the forecast took the 60 t as already in the 1 ring, so every day went ~60 t below zero).
   // Even a truck at 5 am leaves most of its load in the silo by a morning reading: under (load − 10 t, or a day's feed) it wasn't in yet.
   if(g&&readingCantHoldDayLoad(r,g))return false;
+  // The silos the load was booked into didn't go up since the last reading: it isn't in, whatever the answer says (2026-12-02)
+  if(g&&readingBookedSilosCantHold(r,g))return false;
   if(r.deliveryIn===true||r.deliveryIn===false)return r.deliveryIn;
   if(g){const known=pairLoadsOn(g,r.date).filter(l=>typeof l.received==='boolean'||l.actualKg!=null);if(known.length)return known.some(l=>loadReceived(l)&&!receivedAfterReading(l,r));}
   return deliveryTimingEarly();}
@@ -117,6 +119,40 @@ function readingCantHoldDayLoad(r,g){
   let eat=0;try{eat=groupDailyFeedOn(shedsForGroup(g),dateOnly(r.date))||0;}catch(e){}
   return readingTotalKg(r)<dayKg-Math.max(10000,eat);
 }
+// 2026-12-02: on 1 Dec Sheds 1–2 read Silo 2 at 2 rings (5 the day before) before a 28.9 t load booked into
+// Silo 2 then 1; an out-of-date app open on another device marked the reading "already in" when the load was
+// ticked Received at 8 PM. The leftover in Silo 3 kept the pair total big enough to pass the check above. Here:
+// had the load been in, its booked silos would hold at least their last reading + the load − what the birds ate since.
+function readingBookedSilosCantHold(r,g){
+  if(!readingIsMorning(r))return false;
+  const loads=pairLoadsOn(g,r.date);if(!loads.length)return false;
+  const booked=new Set();let dayKg=0;
+  for(const l of loads){const sl=loadSilosFor(l,g);if(!sl.length)return false;sl.forEach(n=>booked.add(n));dayKg+=loadKgToPairBefore(l,g);}
+  if(!(dayKg>0))return false;
+  const rs=readingsSorted(g);const i=rs.findIndex(x=>x.date===r.date);const prev=i>0?rs[i-1]:null;if(!prev)return false;
+  const pd=dateOnly(prev.date),D=dateOnly(r.date);const gap=daysBetween(pd,D);if(gap<1||gap>3)return false;
+  // another load in between (or the last reading's own load still to come): can't tell where the feed went
+  if(farmLoads.some(l=>{if(!l.date||!(Number(l.splitKg&&l.splitKg[g])>0))return false;const d=dateOnly(l.date);return d>pd&&d<D;}))return false;
+  if(readingIsMorning(prev)&&pairLoadsOn(g,prev.date).length)return false;
+  const sk=x=>[...booked].reduce((a,n)=>a+ringsToKg(x['silo'+n+'Rings']),0);
+  let eat=0,day=0;const sheds=shedsForGroup(g);
+  try{for(let d=readingIsMorning(prev)?pd:addDays(pd,1);d<D;d=addDays(d,1))eat+=groupDailyFeedOn(sheds,d)||0;day=groupDailyFeedOn(sheds,D)||0;}catch(e){}
+  const ifIn=Math.min(SILO_CAP_KG*booked.size,sk(prev)+dayKg)-eat;
+  return sk(r)<ifIn-Math.max(10000,day);
+}
+// Held silos of a reading: its own Held marks, else carried from the last reading that set them — until the
+// pair's first Finisher load after that (the leftover is opened then) — and only while they still hold feed.
+function heldSilosOf(g,r){
+  if(!r)return [];const rs=readingsSorted(g);const i=rs.findIndex(x=>x.date===r.date);
+  let base=null,from=null;
+  if(Array.isArray(r.held)){base=r.held;from=r.date;}
+  else for(let k=i-1;k>=0;k--){if(Array.isArray(rs[k].held)){base=rs[k].held;from=rs[k].date;break;}}
+  if(!base||!base.length)return [];
+  if(from!==r.date){const fd=dateOnly(from),D=dateOnly(r.date);if(farmLoads.some(l=>l.feedType==='finisher'&&l.date&&Number(l.splitKg&&l.splitKg[g])>0&&dateOnly(l.date)>fd&&dateOnly(l.date)<=D))return [];}
+  return base.map(Number).filter(n=>n>=1&&n<=3&&ringsToKg(r['silo'+n+'Rings'])>0.5).sort();
+}
+// The day a held silo opens by itself: the pair's first Finisher load after the reading
+function heldReleaseDay(g,r){if(!r)return null;const D=dateOnly(r.date);return farmLoads.filter(l=>l.feedType==='finisher'&&l.date&&Number(l.splitKg&&l.splitKg[g])>0&&dateOnly(l.date)>D).map(l=>dateOnly(l.date)).sort((a,b)=>a-b)[0]||null;}
 // Loads counted into a reading's stock: everything before its day, plus its own day when already in the silo
 function loadBeforeReading(r,ld,g){const D=dateOnly(r.date);return readingIncludesDayDelivery(r,g)?ld<=D:ld<D;}
 // How true are my readings (Adjust): plan as if the silos hold this share of
@@ -702,17 +738,20 @@ function siloLevelPlan(g,opts){
   const lastFill=[0,0,0];
   loads.forEach(l=>{const d=dateOnly(l.date);if(loadBeforeReading(r,d,g))loadSilosFor(l,g).forEach(n=>{lastFill[n-1]=Math.max(lastFill[n-1],d.getTime());});});
   const marked=readingOpenField(r).open;
-  let open=marked?marked.map(n=>n-1).filter(i=>kg[i]>0):[];
-  if(!open.length){const c=[0,1,2].filter(i=>kg[i]>0).sort((a,b)=>((a===starter-1)-(b===starter-1))||(kg[a]-kg[b]));if(c.length)open=[c[0]];}
+  // Held silos (last batch's leftover): counted, never drawn, until they open (first Finisher load) — 2026-12-02
+  const held=new Set(heldSilosOf(g,r).map(n=>n-1));const rel=held.size?heldReleaseDay(g,r):null;
+  let open=marked?marked.map(n=>n-1).filter(i=>kg[i]>0&&!held.has(i)):[];
+  if(!open.length){const c=[0,1,2].filter(i=>kg[i]>0&&!held.has(i)).sort((a,b)=>((a===starter-1)-(b===starter-1))||(kg[a]-kg[b]));if(c.length)open=[c[0]];}
   const locked=new Set();// starter silo holding next batch's starter: never drawn
-  let queue=[0,1,2].filter(i=>kg[i]>0&&!open.includes(i)).sort((a,b)=>(lastFill[a]-lastFill[b])||(a-b));
+  let queue=[0,1,2].filter(i=>kg[i]>0&&!open.includes(i)&&!held.has(i)).sort((a,b)=>(lastFill[a]-lastFill[b])||(a-b));
   const pickTarget=(n,amt)=>{
     if(n)return n-1;
     if(open.length&&SILO_CAP_KG-kg[open[0]]>=amt)return open[0];
-    return [0,1,2].filter(i=>i!==starter-1&&!locked.has(i)).sort((a,b)=>kg[a]-kg[b])[0];
+    return [0,1,2].filter(i=>i!==starter-1&&!locked.has(i)&&!held.has(i)).sort((a,b)=>kg[a]-kg[b])[0];
   };
   const step=(D,withDel,eatOn)=>{
     const row={date:D,del:[],overflow:[],sw:[],eat:0,short:0};
+    if(held.size&&rel&&D>=rel){const h=[...held].filter(i=>kg[i]>0.5).sort((a,b)=>a-b);held.clear();queue=[...h,...queue.filter(i=>!h.includes(i))];row.rel=h.map(i=>i+1);}
     if(withDel)loads.filter(l=>iso(l.date)===iso(D)).forEach(l=>{
       const amt=Number(l.splitKg[g])||0;const list=loadSilosFor(l,g);
       const targets=list.length?list.map(n=>n-1):[pickTarget(null,amt)];
@@ -720,10 +759,10 @@ function siloLevelPlan(g,opts){
       targets.forEach(i=>{if(left<=0.5||i==null)return;const room=Math.max(0,SILO_CAP_KG-kg[i]);const put=Math.min(room,left);kg[i]+=put;left-=put;
         row.del.push({silo:i+1,kg:put,feedType:l.feedType,loadId:l.id,set:!!list.length});
         if(i===starter-1&&nb){locked.add(i);open=open.filter(x=>x!==i);queue=queue.filter(x=>x!==i);}
-        else if(!open.includes(i)&&!queue.includes(i)&&!locked.has(i))queue.push(i);});
+        else if(!open.includes(i)&&!queue.includes(i)&&!locked.has(i)&&!held.has(i))queue.push(i);});
       if(left>0.5){const last=targets[targets.length-1];row.overflow.push({silo:last+1,kg:left});
-        const j=[0,1,2].filter(x=>!targets.includes(x)&&x!==starter-1).sort((a,b)=>kg[a]-kg[b])[0];
-        if(j!=null){const put=Math.min(left,Math.max(0,SILO_CAP_KG-kg[j]));kg[j]+=put;row.del.push({silo:j+1,kg:put,feedType:l.feedType,loadId:l.id,set:false,spill:true});if(!open.includes(j)&&!queue.includes(j))queue.push(j);}}
+        const j=[0,1,2].filter(x=>!targets.includes(x)&&x!==starter-1&&!held.has(x)).sort((a,b)=>kg[a]-kg[b])[0];
+        if(j!=null){const put=Math.min(left,Math.max(0,SILO_CAP_KG-kg[j]));kg[j]+=put;row.del.push({silo:j+1,kg:put,feedType:l.feedType,loadId:l.id,set:false,spill:true});if(!open.includes(j)&&!queue.includes(j)&&!held.has(j))queue.push(j);}}
     });
     let rem=eatOn?groupDailyFeedOn(sheds,D):0;row.eat=rem;
     let guard=0;
@@ -733,18 +772,26 @@ function siloLevelPlan(g,opts){
       open.forEach(i=>{const t=Math.min(kg[i],per);kg[i]-=t;rem-=t;});
       open=open.filter(i=>kg[i]>0.5);[0,1,2].forEach(i=>{if(kg[i]<=0.5)kg[i]=0;});
     }
-    row.short=Math.max(0,rem);row.kg=kg.slice();row.open=open.map(i=>i+1);row.next=queue.length?queue[0]+1:null;row.locked=[...locked].map(i=>i+1);
+    row.short=Math.max(0,rem);row.kg=kg.slice();row.open=open.map(i=>i+1);row.next=queue.length?queue[0]+1:null;row.locked=[...locked].map(i=>i+1);row.held=[...held].map(i=>i+1);row.heldKg=[...held].reduce((a,i)=>a+kg[i],0);
     row.total=kg[0]+kg[1]+kg[2];return row;
   };
   const days=[];
-  const start={date:D0,kg:kg.slice(),open:open.map(i=>i+1),marked:!!marked,next:queue.length?queue[0]+1:null,total:kg[0]+kg[1]+kg[2]};
+  const start={date:D0,kg:kg.slice(),open:open.map(i=>i+1),marked:!!marked,next:queue.length?queue[0]+1:null,total:kg[0]+kg[1]+kg[2],held:[...held].map(i=>i+1),heldKg:[...held].reduce((a,i)=>a+kg[i],0)};
   if(readingIsMorning(r)){
     // morning reading: today's delivery (if not in yet) and today's feed still to come
     const inc=readingIncludesDayDelivery(r,g);const row=step(D0,!inc,true);days.push(row);
   }
   const until=dateOnly(o.until||addDays(new Date(),14));
   for(let D=addDays(D0,1);D<=until;D=addDays(D,1))days.push(step(D,true,true));
-  return {g,start,days,starter,win,reading:r};
+  return {g,start,days,starter,win,reading:r,rel};
+}
+// Held silo outlook for a pair: what's held, when it opens by itself, and the day the open silos run out first
+function heldOutlook(g,plan){
+  const p=plan||siloLevelPlan(g,{until:addDays(new Date(),14)});if(!p||!p.start.held||!p.start.held.length)return null;
+  const today=dateOnly(new Date());let runOut=null;
+  for(const row of p.days){if(dateOnly(row.date)<today)continue;if(!row.held||!row.held.length)break;if(row.short>0.5){runOut=dateOnly(row.date);break;}}
+  const now=siloPlanOn(p,today)||p.start;
+  return {g,silos:(now.held||p.start.held),kg:now.held&&now.held.length?now.heldKg:0,release:p.rel,runOut,openSilos:[1,2,3].filter(n=>!(now.held||[]).includes(n)&&now.kg[n-1]>0.5)};
 }
 function siloPlanOn(plan,D){if(!plan)return null;const t=iso(D);for(let i=plan.days.length-1;i>=0;i--)if(iso(plan.days[i].date)<=t)return plan.days[i];return iso(plan.start.date)<=t?plan.start:null;}
 // Is the starter silo empty in time for the next batch?

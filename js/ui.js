@@ -2006,6 +2006,10 @@ function renderLoadModal(){
     // A received load keeps its tick only while it still has its docket and actual
     const keepRcv=typeof prev.received==='boolean'?prev.received:(s.mode==='edit'?loadReceived(prev):false);
     const payload={id:s.mode==='edit'?s.editId:undefined,date:dateObj,feedType:typeEl.value,plannedKg,splitKg,siloFor,note:prev.note||'',docket,actualKg,...(typeof keepRcv==='boolean'?{received:keepRcv}:{})};
+    // Booked into a held silo (last batch's leftover): ask first (2026-12-02)
+    {const hits=[];[1,2,3,4].forEach(g=>{const list=loadSilosFor({siloFor},g);if(!list.length)return;let pl=null;try{pl=siloLevelPlan(g,{until:dateObj,excludeLoadId:s.editId});}catch(e){}
+      const row=pl?(siloPlanOn(pl,addDays(dateObj,-1))||pl.start):null;const h=row&&row.held?row.held:[];list.filter(n=>h.includes(n)).forEach(n=>hits.push(`Silo ${siloNumber(g,n)} (${pairLabel(g)})`));});
+      if(hits.length&&!confirm(`${hits.join(', ')} ${hits.length===1?'is':'are'} held — it holds leftover feed you're keeping back.\n\nBook this load into it anyway?`))return;}
     const result=saveLoad(payload);
     if(!result||result.__error){showToast('Could not save load.',true);return;}
     updateLoadsDot();
@@ -2405,12 +2409,34 @@ function openSilosDisplay(g){
   const m=readingOpenField(r).open;if(m)return {set:m,auto:false};
   const p=siloLevelPlan(g,{until:dateOnly(r.date)});return {set:p?p.start.open:[],auto:true};
 }
-// Desktop card: Closed | Open switch
+// Reading sheet: Open | Closed | Held (2026-12-02). Held = feed kept back (last batch's leftover):
+// counted as stock for ordering, never eaten until it opens (first Finisher load, or tap Open).
 function siloOpenSegHtml(g,n){
   const r=latestReading(g);if(!r)return '<span class="lbl">This silo</span>';
-  const od=openSilosDisplay(g);const on=od.set.includes(n);const auto=on&&od.auto;
-  // one tap flips it; a guessed "Open?" becomes a confirmed Open
-  return `<button type="button" class="silo-open-pill${on?' on':''}${auto?' auto':''}" data-silo-open-set="${g}|${n}|${auto||!on?1:0}" aria-pressed="${on&&!auto}" title="${auto?'Guessed open — tap to confirm':'Tap to switch open / closed (one or two can be open)'}">${auto?'Open?':on?'Open':'Closed'}</button>`;
+  const held=heldSilosOf(g,r).includes(n);
+  const od=openSilosDisplay(g);const on=!held&&od.set.includes(n);const auto=on&&od.auto;
+  const st=held?'held':on?'open':'closed';
+  const b=(k,lbl,tip)=>`<button type="button" class="sos-btn sos-${k}${st===k?' on':''}${k==='open'&&auto?' auto':''}" data-silo-state="${g}|${n}|${k}" aria-pressed="${st===k&&!(k==='open'&&auto)}" title="${escapeAttr(tip)}">${k==='open'&&auto?'Open?':lbl}</button>`;
+  return `<span class="silo-open-seg" role="group" aria-label="Silo ${siloNumber(g,n)}: open, closed or held">${b('open','Open',auto?'Guessed open — tap to confirm':'The birds are eating from this silo (one or two can be open)')}${b('closed','Closed','Has feed, not open yet — opens when the open silo runs out')}${b('held','Held','Feed kept back (e.g. last batch\'s leftover): counted when you order, not eaten until it opens — on the first Finisher load, or tap Open')}</span>`;
+}
+function setSiloState(g,n,k){
+  const r=latestReading(g);if(!r){showToast('Record a silo reading first.',true);return;}
+  const held=heldSilosOf(g,r);
+  if(k==='held'){
+    if(ringsToKg(r['silo'+n+'Rings'])<=0.5){showToast('An empty silo can\'t be held.',true);return;}
+    r.held=[...new Set([...held,n])].sort();
+    if(Array.isArray(r.open)){r.open=r.open.filter(x=>x!==n);if(!r.open.length)delete r.open;}
+    delete siloLevelSel[g];saveSiloData();schedulePush();render();renderSiloModalBody();
+    showToast(`Silo ${siloNumber(g,n)} held: counted as stock, not eaten until it opens.`);return;
+  }
+  if(held.includes(n)){r.held=held.filter(x=>x!==n);saveSiloData();}
+  setSiloOpen(g,n,k==='open');
+  if(held.includes(n)){delete siloLevelSel[g];schedulePush();render();renderSiloModalBody();}
+}
+// What a held silo holds: the feed type of the last load booked into it (else "leftover feed")
+function heldFeedLabel(g,n){
+  const t=dateOnly(new Date());const l=farmLoads.filter(x=>x.date&&dateOnly(x.date)<=t&&Number(x.splitKg&&x.splitKg[g])>0&&loadSilosFor(x,g).includes(n)).sort((a,b)=>dateOnly(b.date)-dateOnly(a.date))[0];
+  return l&&l.feedType?'Leftover '+feedTypeLabel(l.feedType).toLowerCase():'Leftover feed';
 }
 function setSiloOpen(g,n,want){const od=openSilosDisplay(g);const on=od.set.includes(n);if(on===want&&!(want&&od.auto))return;toggleSiloOpen(g,n);}
 // Toggle a silo open/closed on the latest reading (one or two can be open)
@@ -2439,12 +2465,15 @@ function siloRowHtml(g,n){
   const ringBtns=[0,1,2,3,4,5].map(r=>
     `<button type="button" class="sms-ring-btn${r===rings?' active':''}" data-sms-group="${g}" data-sms-silo="${n}" data-sms-ring="${r}" aria-pressed="${r===rings}" aria-label="Silo ${siloNumber(g,n)} at ${r} rings, ${fmtFeed(ringsToKg(r),0)}"><span class="sms-ring-n">${r}</span><span class="sms-ring-t">${fmtFeedCompact(ringsToKg(r))}</span></button>`
   ).join('');
-  return `<div class="sms-silo-row${carried?' carried':''}" id="smsRow-${g}-${n}">
-    <div class="sms-silo-head"><span class="sms-silo-name">Silo ${siloNumber(g,n)}</span>${starterSiloOf(g)===n?'<span class="silo-starter-tag">Starter</span>':''}${fromLbl}<span class="sms-head-right">${isOff?'':siloOpenSegHtml(g,n)}<span class="sms-silo-total${isOff?' off':''}">${totalStr}</span></span></div>
+  const isHeld=!!latest&&!isOff&&heldSilosOf(g,latest).includes(n);
+  const rel=isHeld?heldReleaseDay(g,latest):null;
+  const heldNote=isHeld?`<div class="sms-held-note">Held: counted as stock when you order, but the birds don't eat from it. ${rel?`Opens by itself on ${escapeHtml(fmtShortNoYear(rel))} (first Finisher load), or tap Open.`:'Tap Open when you start using it.'}</div>`:'';
+  return `<div class="sms-silo-row${carried?' carried':''}${isHeld?' held':''}" id="smsRow-${g}-${n}">
+    <div class="sms-silo-head"><span class="sms-silo-name">Silo ${siloNumber(g,n)}</span>${starterSiloOf(g)===n?'<span class="silo-starter-tag">Starter</span>':''}${isHeld?`<span class="silo-held-tag" title="Held silo">${SVG_LOCK}${escapeHtml(heldFeedLabel(g,n))}</span>`:''}${fromLbl}<span class="sms-head-right">${isOff?'':siloOpenSegHtml(g,n)}<span class="sms-silo-total${isOff?' off':''}">${totalStr}</span></span></div>
     <div class="sms-ring-group">
       <button type="button" class="sms-ring-btn sms-ring-off${isOff?' active':''}" data-sms-group="${g}" data-sms-silo="${n}" data-sms-ring="off" aria-pressed="${isOff}" aria-label="Silo ${siloNumber(g,n)} off">Off</button>
       ${ringBtns}
-    </div>
+    </div>${heldNote}
   </div>`;
 }
 function renderSiloModalBody(){
@@ -2687,8 +2716,16 @@ function deliveryInQuestionHtml(g){
   const r=(siloData[g]&&siloData[g].readings||[]).find(x=>x.date===iso(today));
   // Answer: today's reading, else the Received tick on today's loads, else the farm's usual timing
   const tl=todaysLoadsFor(g),known=tl.filter(l=>typeof l.received==='boolean'||l.actualKg!=null);
-  const yes=r&&typeof r.deliveryIn==='boolean'?r.deliveryIn:known.length?known.some(loadReceived):deliveryTimingEarly();
-  return `<div class="sms-delin" role="group" aria-label="Today's delivery"><span class="sms-delin-q">🚛 Today's ${fmtFeed(kg)} delivery already in the silo?</span><span class="ss-seg"><button type="button" class="ss-seg-btn${yes?' active':''}" data-delin="${g}" data-val="1" aria-pressed="${yes}">Yes</button><button type="button" class="ss-seg-btn${yes?'':' active'}" data-delin="${g}" data-val="0" aria-pressed="${!yes}">No</button></span></div>`;
+  const asked=r&&typeof r.deliveryIn==='boolean'?r.deliveryIn:known.length?known.some(loadReceived):deliveryTimingEarly();
+  // The booked silos say it can't be in yet (2026-12-02): No, whatever was tapped
+  const cant=!!r&&(readingCantHoldDayLoad(r,g)||readingBookedSilosCantHold(r,g));
+  const yes=asked&&!cant;
+  const types=[...new Set(tl.map(l=>l.feedType).filter(Boolean))].map(t=>feedTypeLabel(t).toLowerCase()).join(' + ');
+  const silos=[...new Set(tl.flatMap(l=>loadSilosFor(l,g)))];
+  const into=silos.length?` is booked into <b>${silos.map(n=>'Silo '+siloNumber(g,n)).join(', then ')}</b>.`:'.';
+  const noLine=silos.length?`No: the app adds it to ${silos.map(n=>'Silo '+siloNumber(g,n)).join(', then ')} (up to ${fmtFeed(SILO_CAP_KG,0)} each) when the truck comes.`:'No: the app adds it after this reading.';
+  const why=cant?`<div class="sms-delin-why">${silos.length?`Silo ${silos.map(n=>siloNumber(g,n)).join(' + ')} didn't go up since the last reading`:'This reading is lower than the load'}, so the ${fmtFeed(kg)} isn't in yet. The app keeps it out of this reading.</div>`:'';
+  return `<div class="sms-delin" role="group" aria-label="Today's delivery"><span class="sms-delin-ic">${SVG_TRUCK}</span><div class="sms-delin-main"><span class="sms-delin-q">Today's ${fmtFeed(kg)}${types?' '+escapeHtml(types):''}${into} Already in the silo?</span><span class="ss-seg"><button type="button" class="ss-seg-btn${yes?' active':''}" data-delin="${g}" data-val="1" aria-pressed="${yes}" title="The truck came before you read the rings"${cant?' disabled':''}>Yes</button><button type="button" class="ss-seg-btn${yes?'':' active'}" data-delin="${g}" data-val="0" aria-pressed="${!yes}" title="The truck comes after this reading">No, comes later</button></span><div class="sms-delin-hint">${noLine}</div>${why}</div></div>`;
 }
 function setDeliveryIn(g,val){
   const todayIso=iso(new Date());const s=siloData[g]=siloData[g]||{readings:[],deliveries:[]};

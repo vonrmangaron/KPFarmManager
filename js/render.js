@@ -724,6 +724,9 @@ function computeFarmAlerts() {
         if (days <= 2) alerts.push({ kind: 'error', msg: `<strong>${pairLabel(g)}</strong> — Order feed now. Silos run low ${when}${leftTxt}.`, tab: 'g'+g, feedGroup: g });
         else alerts.push({ kind: 'warn', msg: `<strong>${pairLabel(g)}</strong> — Book a feed load. Silos run low ${when}${leftTxt}.`, tab: 'g'+g, feedGroup: g });
       }
+      // Held silo (last batch's leftover): the open silos run out first (2026-12-02)
+      try { const ho = heldOutlook(g); if (ho && ho.runOut && daysBetween(todayD, ho.runOut) <= feedWarnDays()) { const dd = daysBetween(todayD, ho.runOut);
+        alerts.push({ kind: dd <= 1 ? 'error' : 'warn', msg: `<strong>${pairLabel(g)}</strong> — Open Silo ${ho.silos.map(n => siloNumber(g, n)).join(' + ')} (${fmtFeed(ho.kg, 0)} held). The open silos run out ${dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : fmtShortNoYear(ho.runOut)}.`, tab: 'g'+g, feedGroup: g }); } } catch (e) {}
       if (age >= FEED_READING_STALE_DAYS) alerts.push({ kind: 'warn', msg: `<strong>${pairLabel(g)}</strong> — Read the silos. Last reading was ${age} days ago.`, tab: 'g'+g, feedGroup: g });
     });
     // Starter silo for the next batch must be empty by clean-out
@@ -1447,7 +1450,7 @@ function siloLevelCardHtml(g){
   // The days before it: was a reading taken that day? (a read day shows the silos as read; a missed day is just marked)
   const startD=dateOnly(plan.start.date),past=[];
   for(let k=4;k>=1;k--){const d=addDays(startD,-k);const r=readingOnDate(g,iso(d));
-    if(r){const kg=[ringsToKg(r.silo1Rings),ringsToKg(r.silo2Rings),ringsToKg(r.silo3Rings)];past.push({date:d,kg,total:kg[0]+kg[1]+kg[2],isReading:true,isPast:true,reading:r,open:[],del:[],key:'p'+iso(d)});}
+    if(r){const kg=[ringsToKg(r.silo1Rings),ringsToKg(r.silo2Rings),ringsToKg(r.silo3Rings)];past.push({date:d,kg,total:kg[0]+kg[1]+kg[2],isReading:true,isPast:true,reading:r,open:[],held:heldSilosOf(g,r),del:[],key:'p'+iso(d)});}
     else past.push({date:d,missing:true,kg:[0,0,0],total:0,key:'m'+iso(d)});}
   rows.unshift(...past);
   const readToday=iso(plan.start.date)===iso(today);
@@ -1461,6 +1464,8 @@ function siloLevelCardHtml(g){
   const badgeFor=(r,i)=>{
     const n=i+1;const del=(r.del||[]).find(d=>d.silo===n);
     if(r.locked&&r.locked.includes(n))return {kind:'starter',text:'Next batch'};
+    if((r.held||[]).includes(n))return {kind:'held',text:'Held'};
+    if((r.rel||[]).includes(n))return {kind:'next',text:'Opens'};
     if((r.open||[]).includes(n))return {kind:'open',text:'Open'};
     if(del)return {kind:'in',text:`+${fmtFeedCompact(del.kg)} in`};
     if(r.next===n)return {kind:'next',text:'Next'};
@@ -1481,7 +1486,10 @@ function siloLevelCardHtml(g){
     info.push(['Feed lasts',lasts!=null?(lasts>=10?'10+ days':lasts.toFixed(1)+' days'):'—']);
     if(cur.short>0.5)info.push(['Short',fmtFeed(cur.short,0)]);
   }
-  const warns=(cur.overflow||[]).map(o=>`<div class="sl-warn">Silo ${siloNumber(g,o.silo)} overflows by ${fmtFeed(o.kg,0)} — the rest goes into another silo. Pick a silo with room on that load.</div>`).join('');
+  if((cur.held||[]).length)info.push(['Held',cur.held.map(n=>'Silo '+siloNumber(g,n)).join(' + ')+' · '+fmtFeed(cur.heldKg!=null?cur.heldKg:cur.held.reduce((a,n)=>a+cur.kg[n-1],0),0)+' (counted, not eaten)']);
+  const ho=heldOutlook(g,plan);
+  const heldLine=ho?`<div class="sl-held-line">${SVG_LOCK}<span>${ho.runOut?`<b>Open silo${ho.openSilos.length===1?'':'s'} run${ho.openSilos.length===1?'s':''} out ${escapeHtml(fmtShortNoYear(ho.runOut))}.</b> `:''}Silo ${ho.silos.map(n=>siloNumber(g,n)).join(' + ')} holds ${fmtFeed(ho.kg,0)} of ${escapeHtml(heldFeedLabel(g,ho.silos[0]).toLowerCase())}${ho.release?` · opens by itself ${escapeHtml(fmtShortNoYear(ho.release))} (first Finisher load)`:''}.</span><button type="button" class="sl-held-btn" data-silo-state="${g}|${ho.silos[0]}|open" title="Start using the held feed now">Open Silo ${siloNumber(g,ho.silos[0])}</button></div>`:'';
+  const warns=heldLine+(cur.overflow||[]).map(o=>`<div class="sl-warn">Silo ${siloNumber(g,o.silo)} overflows by ${fmtFeed(o.kg,0)} — the rest goes into another silo. Pick a silo with room on that load.</div>`).join('');
   const rtime=r=>{const x=r.isPast?r.reading:plan.reading;return x&&x.time==='pm'?'PM':'AM';};
   const strip=rows.map((r,i)=>{
     if(r.missing)return `<div class="sl-day sl-miss" title="No silo reading on ${escapeAttr(fmtShortNoYear(r.date))} — the forecast filled the gap"><span class="sl-d">${dateOnly(r.date).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit'})}</span><span class="sl-t">—</span><span class="sl-tag sl-tone-none">No reading</span></div>`;
@@ -1604,7 +1612,8 @@ function renderFeedPlanner(group,sheds,today){
   const wk=computeSiloForecast(group,{start:0,end:6});
   const wkRows=wk.rows.map(r=>{const lv=r.level||'ok';const pct=r.balance!=null?Math.max(0,Math.min(100,Math.round(r.balance/(SILO_CAP_KG*3)*100))):0;
     const pk=r.pickupsBirds>0?`<span class="fs2-pick">−${r.pickupsBirds.toLocaleString('en-US')}${shedsForGroup(group).some(s=>s.cleanoutDate&&iso(s.cleanoutDate)===iso(r.date))?' · clean-out':''}</span>`:'—';
-    return `<tr${r.isToday?' class="today"':''}><td>${r.isToday?'Today':escapeHtml(dateOnly(r.date).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit'}))}</td><td>${r.delivery>0?`<span class="fs2-in">+${fmtFeed(r.delivery,1)}</span>`:'—'}</td><td>${pk}</td><td class="r fb-balance-${lv}">${r.balance!=null?fmtFeed(r.balance,1):'—'}</td><td class="fs2-barc"><span class="fs2-bar"><i class="fs2-${lv}" style="width:${pct}%"></i></span></td></tr>`;}).join('');
+    const rd=readingOnDate(group,iso(r.date));const rdBtn=rd?`<button type="button" class="reading-badge" data-reading-pop="${group}|${rd.date}" title="Tap to see the silo reading" aria-label="${escapeAttr('Show the silo reading for '+fmtShort(r.date))}" aria-haspopup="dialog">${SVG_BOOK}</button>`:'';
+    return `<tr${r.isToday?' class="today"':''}><td>${r.isToday?'Today':escapeHtml(dateOnly(r.date).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit'}))}${rdBtn}</td><td>${r.delivery>0?`<span class="fs2-in">+${fmtFeed(r.delivery,1)}</span>`:'—'}</td><td>${pk}</td><td class="r fb-balance-${lv}">${r.balance!=null?fmtFeed(r.balance,1):'—'}</td><td class="fs2-barc"><span class="fs2-bar"><i class="fs2-${lv}" style="width:${pct}%"></i></span></td></tr>`;}).join('');
   const coming=farmLoads.filter(l=>l.date&&dateOnly(l.date)>=today&&Number(l.splitKg&&l.splitKg[group])>0).sort((a,b)=>dateOnly(a.date)-dateOnly(b.date));
   const comingHtml=coming.slice(0,3).map(l=>`<div class="fs2-load"><span class="d">${escapeHtml(fmtShortNoYear(l.date))}</span><span class="t">${escapeHtml(l.feedType?feedTypeLabel(l.feedType):'Feed')}${l.actualKg!=null?' · delivered':''}</span><b>${fmtFeed(Number(l.splitKg[group])||0,1)}</b></div>`).join('')||'<p class="fs2-none">No loads booked for this pair.</p>';
   const tog=(k,lbl,openLbl)=>`<button type="button" class="fs2-more${fo[k]?' open':''}" data-fs-toggle="${k}|${group}" aria-expanded="${!!fo[k]}">${fo[k]?openLbl:lbl}</button>`;
@@ -1619,7 +1628,7 @@ function renderFeedPlanner(group,sheds,today){
       <table class="fs2-tbl"><thead><tr><th>Day</th><th>Feed in</th><th>Pickup</th><th class="r">Feed left</th><th></th></tr></thead><tbody>${wkRows}</tbody></table>
       ${tog('table','Show 14 or 21 days, every column ›','Hide the full table')}
       ${fo.table?`<div class="fs2-full" id="fsFull-${group}">${rangeBarHtml(siloRange,'silo')}
-    <div class="planner-card" id="feedForecast-${group}"><h3>📈 Feed Balance Forecast <span class="count">${rangeLabel(siloRange)} · weekends shaded</span>${headerActionsHtml}</h3>${renderSiloForecastTable(forecast,group)}<div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5;">💡 Click any future weekday row to plan a load — <strong>🚜 Test</strong> (hypothetical, session only) or <strong>✅ Order</strong> (creates an official order). Rows with a load already scheduled show a small <strong>✎</strong> button to edit it. Rows with a silo reading show a <strong>📖 Reading</strong> badge — click it to delete that reading.</div></div></div>`:''}
+    <div class="planner-card" id="feedForecast-${group}"><h3>📈 Feed Balance Forecast <span class="count">${rangeLabel(siloRange)} · weekends shaded</span>${headerActionsHtml}</h3>${renderSiloForecastTable(forecast,group)}<div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5;">💡 Click any future weekday row to plan a load — <strong>🚜 Test</strong> (hypothetical, session only) or <strong>✅ Order</strong> (creates an official order). Rows with a load already scheduled show a small <strong>✎</strong> button to edit it. Rows with a silo reading show a book icon — tap it to see that day's silos, the delivery after the reading, and to edit or delete it.</div></div></div>`:''}
     </section>
     <section class="planner-card fs2-loads"><h3>Coming loads for ${escapeHtml(pairLabel(group))}</h3><div class="fs2-loadlist">${comingHtml}</div>
       ${tog('loads','All loads this batch and the feed summary ›','Hide all loads')}
@@ -1704,7 +1713,7 @@ function renderSiloForecastTable(forecast,group,opts){
     if(r.isToday)dateCls='fb-date-today';else if(r.isWeekend)dateCls='fb-date-weekend';
     const reading=readingOnDate(group,iso(r.date));
     let readingBadge='';
-    if(reading){const s1=reading.silo1Rings===null||reading.silo1Rings===undefined?'off':reading.silo1Rings+'r';const s2=reading.silo2Rings===null||reading.silo2Rings===undefined?'off':reading.silo2Rings+'r';const s3=reading.silo3Rings===null||reading.silo3Rings===undefined?'off':reading.silo3Rings+'r';const totalT=fmtFeed(readingTotalKg(reading));const tip=`${reading.time==='am'?'Morning':'Evening'} reading · Silo 1: ${s1} · Silo 2: ${s2} · Silo 3: ${s3} · Total ${totalT} — click to delete this reading`;readingBadge=`<button type="button" class="reading-badge" data-delete-reading="${group}|${reading.date}" title="${escapeAttr(tip)}">📖</button>`;}
+    if(reading){const s1=reading.silo1Rings===null||reading.silo1Rings===undefined?'off':reading.silo1Rings+'r';const s2=reading.silo2Rings===null||reading.silo2Rings===undefined?'off':reading.silo2Rings+'r';const s3=reading.silo3Rings===null||reading.silo3Rings===undefined?'off':reading.silo3Rings+'r';const totalT=fmtFeed(readingTotalKg(reading));const tip=`${reading.time==='am'?'Morning':'Evening'} reading · Silo 1: ${s1} · Silo 2: ${s2} · Silo 3: ${s3} · Total ${totalT} — tap to see the silos`;readingBadge=`<button type="button" class="reading-badge" data-reading-pop="${group}|${reading.date}" title="${escapeAttr(tip)}" aria-label="${escapeAttr('Show the silo reading for '+fmtShort(r.date))}" aria-haspopup="dialog">${SVG_BOOK}</button>`;}
     const ages=shedAgesAtDateForGroup(group,r.date);const agesStr=formatAgesPair(ages);
     const liveBirds=r.liveBirds||0;
     let pickupIndicator='';

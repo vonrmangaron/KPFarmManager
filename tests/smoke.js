@@ -538,6 +538,47 @@ pending.push(Promise.all(pending.slice()).then(()=>{
   ok(r&&r.untick,'un-ticking Received sets today\'s reading to not in');
 }
 
+{
+  console.log('30. Held silos + booked-silo check (2026-12-02)');
+  const r=run('held silos',`(()=>{
+    const g=1,today=dateOnly(new Date()),ti=iso(today),y=iso(addDays(today,-1)),now=new Date().toISOString();
+    const keepR=siloData[g].readings.slice(),keepL=farmLoads.slice();
+    farmLoads=farmLoads.filter(l=>!(Number(l.splitKg&&l.splitKg[g])>0&&dateOnly(l.date)>=addDays(today,-1)&&dateOnly(l.date)<=addDays(today,6)));
+    // 1 Dec: Silo 2 at 5 rings yesterday, 2 rings now; load booked Silo 2 then 1; old app said "already in"; Silo 3 held
+    const prev={date:y,silo1Rings:null,silo2Rings:5,silo3Rings:null,time:'am',at:now};
+    const rd={date:ti,silo1Rings:null,silo2Rings:2,silo3Rings:2,time:'am',held:[3],deliveryIn:true,at:now};
+    siloData[g].readings=siloData[g].readings.filter(x=>x.date<y).concat([prev,rd]);
+    const L1={id:'T30a',date:today,feedType:'grower',plannedKg:28890,splitKg:{1:28890,2:0,3:0,4:0},actualKg:28890,received:true,docket:'T30',note:'',siloFor:{1:[2,1]},createdAt:now};
+    const L2={id:'T30b',date:addDays(today,3),feedType:'finisher',plannedKg:30000,splitKg:{1:30000,2:0,3:0,4:0},actualKg:null,note:'',siloFor:{1:[1]},createdAt:now};
+    farmLoads.push(L1,L2);
+    const notIn=!readingIncludesDayDelivery(rd,g);
+    const pl=siloLevelPlan(g,{until:addDays(today,5)});const day=k=>pl.days.find(x=>iso(x.date)===iso(addDays(today,k)));
+    const into=day(0).del.map(d=>d.silo+':'+Math.round(d.kg)).join();
+    const kept=[0,1,2].every(k=>Math.round(day(k).kg[2])===26000);
+    const opens=JSON.stringify(day(3).rel)==='[3]';
+    const cloud=JSON.stringify((serializeSiloDataForCloud()[g].readings.find(x=>x.date===ti)||{}).held)==='[3]';
+    // a reading that really holds the load (Silo 2 up to 5 rings) keeps Yes
+    rd.silo2Rings=5;prev.silo2Rings=1;const realIn=readingIncludesDayDelivery(rd,g);
+    rd.silo2Rings=2;prev.silo2Rings=5;
+    // carried to the next reading, stops after the Finisher load
+    const r1={date:iso(addDays(today,1)),silo1Rings:3,silo2Rings:3,silo3Rings:2,time:'am'},r4={date:iso(addDays(today,4)),silo1Rings:3,silo2Rings:3,silo3Rings:2,time:'am'};
+    siloData[g].readings.push(r1,r4);const carry=JSON.stringify(heldSilosOf(g,r1))==='[3]'&&JSON.stringify(heldSilosOf(g,r4))==='[]';
+    siloData[g].readings=siloData[g].readings.filter(x=>x!==r1&&x!==r4);
+    // no Finisher booked: open silos run out while Silo 3 is held
+    farmLoads=farmLoads.filter(l=>l!==L2);const ho=heldOutlook(g);const runOut=!!(ho&&ho.runOut&&!ho.release&&Math.round(ho.kg)===26000);
+    siloData[g].readings=keepR;farmLoads=keepL;
+    return {notIn,into,kept,opens,cloud,realIn,carry,runOut};
+  })()`);
+  ok(r&&r.notIn,'booked silos went down (5→2 rings): the load is not in the reading even marked Yes');
+  ok(r&&r.into==='2:24000,1:4890','the load fills its booked Silo 2 to 50 t, the rest into Silo 1 ('+(r&&r.into)+')');
+  ok(r&&r.kept,'a held silo is not eaten from');
+  ok(r&&r.opens,'a held silo opens by itself on the first Finisher load');
+  ok(r&&r.realIn,'booked silos went up: a Yes answer stands');
+  ok(r&&r.carry,'held carries to the next reading and stops after the Finisher load');
+  ok(r&&r.cloud,'held goes to the cloud with the reading');
+  ok(r&&r.runOut,'no Finisher booked: the open silos run out while the held silo waits');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

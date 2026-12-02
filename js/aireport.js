@@ -149,6 +149,7 @@ function aiReportMd(){
       const now=plan?siloPlanOn(plan,today):null;
       if(now&&now.kg)L.push(`- **In the silos at the end of today (forecast):** `+[0,1,2].map(i=>`Silo ${siloNumber(g,i+1)} ${arT(now.kg[i])}${(now.open||[]).includes(i+1)?' (open)':''}`).join(', ')+` = ${arT(now.total)}`);
       try{const st=starterSiloOf(g);if(st)L.push(`- **Starter silo:** Silo ${siloNumber(g,st)}`);}catch(e){}
+      try{const ho=heldOutlook(g,plan);if(ho)L.push(`- **Held silo:** Silo ${ho.silos.map(n=>siloNumber(g,n)).join(' + ')} holds ${arT(ho.kg)} of ${heldFeedLabel(g,ho.silos[0]).toLowerCase()} — counted in the stock and in feed to order, but the birds don't eat from it until it opens${ho.release?` (by itself on ${arD(ho.release)}, the first Finisher load)`:' (when the manager opens it)'}${ho.runOut?`. The open silos run out ${arD(ho.runOut)} unless it's opened first`:''}`);}catch(e){}
       {const eat=groupDailyFeedOn(sh,today);let birds=0;sh.forEach(s=>{try{birds+=Math.max(0,liveAtStartOfDay(s,today));}catch(e){}});
         let lastType='';try{const ld=farmLoads.filter(l=>l.date&&dateOnly(l.date)<=today&&Number(l.splitKg&&l.splitKg[g])>0).sort((a,b)=>dateOnly(b.date)-dateOnly(a.date))[0];if(ld)lastType=feedTypeLabel(ld.feedType);}catch(e){}
         L.push(`- **Eating:** ${arT(eat)} a day (forecast)${birds?` — ${arN(birds)} birds, ${Math.round(eat/birds*1000)} g a bird`:''}${lastType?` · last load in: ${lastType}`:''}`);}
@@ -262,7 +263,8 @@ function aiReportMd(){
     '- **PEF:** livability % × average weight kg ÷ (average age × FCR) × 100. Higher is better.',
     '- **Livability:** birds picked up ÷ birds placed. **DOC:** day-old chick weight.',
     '- **Days behind/ahead:** how many days younger or older a bird of this weight would be on the standard.',
-    '- **Ring reading:** each silo is a cone (10 t) and 5 rings (8 t each); the manager reads the highest window still showing feed.','');
+    '- **Ring reading:** each silo is a cone (10 t) and 5 rings (8 t each); the manager reads the highest window still showing feed.',
+    '- **Open / Closed / Held silo:** open = the birds eat from it; closed = has feed, used next; held = feed kept back (e.g. the last batch\'s leftover): counted as stock, not eaten until it opens.','');
   out.push('---','_Made by ProdWise for reading only. To change anything, the manager uses the app; this file is replaced when the farm changes._');
   return out.join('\n');
 }
