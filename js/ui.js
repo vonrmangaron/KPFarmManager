@@ -760,9 +760,28 @@ function refreshEstimatedPickupWeights(shed){
     if(!p.weightEstimated||!(Number(p.birds)>0))return;
     const est=estimatedPickupWeight(shed,dateOnly(p.date));if(!(est>0))return;
     const tot=est*Number(p.birds);
-    if(!(p.totalWeightKg>0)||Math.abs(tot-p.totalWeightKg)>0.5){p.totalWeightKg=tot;changed=true;}
+    if(!(p.totalWeightKg>0)||Math.abs(tot-p.totalWeightKg)>0.5){
+      if(estMoveWatch&&p.totalWeightKg>0){const from=p.totalWeightKg/Number(p.birds);if(Math.abs(from-est)>=0.0005)estMoveWatch.push({shed:shed.id,date:iso(p.date),from,to:est});}
+      p.totalWeightKg=tot;changed=true;}
   });
   return changed;
+}
+// A real pickup weight just went in (2026-12-02): the EST pickups it re-worked are named in a message and flash
+// in the Pickups tool, so the update is seen (it used to happen silently and looked like nothing changed).
+let estMoveWatch=null,estMoveFlash=null;
+function watchEstMoves(){estMoveWatch=[];}
+function reportEstMoves(){
+  const m=estMoveWatch;estMoveWatch=null;if(!m||!m.length)return;
+  const by={};m.forEach(x=>{(by[x.shed]=by[x.shed]||[]).push(x);});
+  const txt=Object.keys(by).map(id=>`Shed ${id}: ${by[id].map(x=>`${fmtShortNoYear(dateOnly(x.date))} ${x.from.toFixed(3)} → ${x.to.toFixed(3)} kg`).join(', ')}`).join(' · ');
+  showToast(`Estimate${m.length===1?'':'s'} updated from the real weight — ${txt}`);
+  estMoveFlash={keys:m.map(x=>x.shed+'|'+x.date),until:Date.now()+4000};
+  setTimeout(flashEstMoves,0);
+}
+function flashEstMoves(){
+  if(!estMoveFlash||Date.now()>estMoveFlash.until)return;
+  estMoveFlash.keys.forEach(k=>{const [sh,d]=k.split('|');
+    document.querySelectorAll(`#pickupsBody [data-pickup-shed="${sh}"][data-pickup-date="${d}"],#pickupsBody [data-pickup-edit="${k}"]`).forEach(el=>{const row=el.closest('tr')||el;row.classList.remove('pk-est-moved');void row.offsetWidth;row.classList.add('pk-est-moved');});});
 }
 // Nearest planned pickup within ±3 days of a date (a logged pickup replaces it)
 function nearbyPlannedPickup(shed,dateIso){
@@ -911,9 +930,11 @@ function saveManualPickup(){
   }
   reflowShedPickups(shed);reconcilePredictedPickups(shed);
   saveState();schedulePush();
+  if(!s.weightEst)watchEstMoves();
   closeManualPickupModal();render();refreshPickupsModal();
   const estNote=s.weightEst?' with an estimated weight':'';
   showToast(s.mode==='add'?`✅ Pickup added${estNote}${s.__replaced?' — replaced the planned pickup':''}.`:`✅ Pickup updated${estNote}.`);
+  if(estMoveWatch)setTimeout(reportEstMoves,1600);
 }
 function reflowShedPickups(shed){
   if(!shed||!Array.isArray(shed.pickups))return;
@@ -1423,7 +1444,7 @@ function setPickupTotalWeight(shedId,pickupDateIso,value){
   const v=String(value).trim();
   if(v===''){pickup.totalWeightKg=null;pickup.totalWeightKgManual=false;pickup.weightEstimated=false;}
   else{const n=Number(v);if(!Number.isFinite(n)||n<=0)return;pickup.totalWeightKg=n;pickup.totalWeightKgManual=true;pickup.weightEstimated=false;if(pickup.totalWeightKgFromExcel==null)pickup.totalWeightKgFromExcel=n;}
-  saveState();schedulePush();render();
+  watchEstMoves();saveState();schedulePush();render();reportEstMoves();
 }
 function setPickupAvgWeight(shedId,pickupDateIso,value){
   if(!farmData)return;
@@ -1432,7 +1453,7 @@ function setPickupAvgWeight(shedId,pickupDateIso,value){
   const v=String(value).trim();
   if(v===''){pickup.totalWeightKg=null;pickup.totalWeightKgManual=false;pickup.weightEstimated=false;}
   else{const n=Number(v);if(!Number.isFinite(n)||n<=0)return;const birds=Number(pickup.birds)||0;if(birds<=0)return;const total=n*birds;pickup.totalWeightKg=total;pickup.totalWeightKgManual=true;pickup.weightEstimated=false;if(pickup.totalWeightKgFromExcel==null)pickup.totalWeightKgFromExcel=total;}
-  saveState();schedulePush();render();
+  watchEstMoves();saveState();schedulePush();render();reportEstMoves();
 }
 function revertPickupTotalWeight(shedId,pickupDateIso){
   if(!farmData)return;

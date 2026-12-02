@@ -1276,6 +1276,7 @@ function render(){
     // any page, so refresh them on every render — not just on shed pages.
     renderViewDock();
     if(typeof refreshPickupsModal==='function')refreshPickupsModal();
+    if(typeof flashEstMoves==='function')flashEstMoves();
     if(feedCompareState.modalOpen)renderCompareModalBody();
     refreshLoadsViews();
     if(inlinePickupState)requestAnimationFrame(sizeTestPickupForms);

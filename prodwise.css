@@ -7283,3 +7283,6 @@ body.theme-dark .sl-b-held{color:#101A2C;}
 .sl-held-line .ic{color:var(--held);margin-top:2px;flex-shrink:0;}
 .sl-held-btn{margin-left:auto;border:1px solid var(--held);background:var(--held);color:#fff;border-radius:8px;padding:4px 10px;font:600 12px 'Inter',sans-serif;cursor:pointer;white-space:nowrap;}
 body.theme-dark .sl-held-btn{color:#101A2C;}
+/* EST pickup re-worked from a real weight (2026-12-02) */
+@keyframes pkEstMoved{0%{background:rgba(224,163,57,.38)}100%{background:transparent}}
+.pk-est-moved,.pk-est-moved>td{animation:pkEstMoved 3.2s ease-out 1;}
