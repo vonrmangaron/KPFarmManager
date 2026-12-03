@@ -16939,7 +16939,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function openNewReport(){
     const fromMt = $('#reportsDrawer').classList.contains('open');
     closeOverlays();
-    nr = { type:null, urgent:false, loc:'shed', file:null, fromMt, route:'task', routeSet:false, day:'0' };
+    nr = { type:null, urgent:false, loc:'shed', file:null, shrink:null, fromMt, route:'task', routeSet:false, day:'0' };
     $('#nrWhoInput').value = ''; $('#nrDayInput').value = ''; $('#nrDayInput').hidden = true;
     try{ refreshAssigneeDatalist(); }catch(e){}
     // The manager's own problem list (Maintenance › Problem types), then Other
@@ -16954,6 +16954,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     let by = ''; try{ by = localStorage.getItem('cluckwise-report-by') || ''; }catch(e){}
     $('#nrByInput').value = by || 'Manager';
     $('#nrPhotoInput').value = ''; $('#nrPhotoPreview').hidden = true; $('#nrPhotoPreview').removeAttribute('src'); $('#nrPhotoEmpty').hidden = false;
+    $('#nrPhotoEmpty').textContent = '📷 Add a photo — or skip it, you can save without one';
     nrSyncRoute();
     nrUpdate();
     openDrawer('#newReportModal');
@@ -16970,6 +16971,64 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       img.src = src;
     });
   }
+  // ── Report photos wait on this device until they're sent (2026-12-03) ──
+  // On a phone the photo used to go once, right after the form closed: a weak signal, a reload or switching
+  // apps lost it ("sometimes photo don't upload properly"). Now, like the Crew app: shrunk as soon as it's
+  // picked, kept here (IndexedDB) and sent again on signal, on coming back to the app and every minute
+  // until the photo server has it. The report keeps its photo link throughout; the photo shows once it lands.
+  const NR_PHOTO_DB = 'cluckwise-manager-photos';
+  function nrPhotoDb(){
+    return new Promise((resolve, reject)=>{
+      const req = indexedDB.open(NR_PHOTO_DB, 1);
+      req.onupgradeneeded = ()=> req.result.createObjectStore('pending', { keyPath:'id' });
+      req.onsuccess = ()=> resolve(req.result); req.onerror = ()=> reject(req.error);
+    });
+  }
+  async function nrPhotoStore(mode, fn){
+    const db = await nrPhotoDb();
+    return new Promise((resolve, reject)=>{
+      const tx = db.transaction('pending', mode); const out = fn(tx.objectStore('pending'));
+      tx.oncomplete = ()=>{ db.close(); resolve(out && 'result' in out ? out.result : undefined); };
+      tx.onerror = ()=>{ db.close(); reject(tx.error); };
+    });
+  }
+  let nrPhotoFlushing = false, nrPhotoWaitShown = false, nrPhotoLast = { sent:0, waiting:0 };
+  async function nrQueuePhoto(id, url, blob){
+    try{ await nrPhotoStore('readwrite', st=> st.put({ id, url, blob, at: Date.now() })); }
+    catch(e){ // no IndexedDB (private window): send it now, once
+      try{ await fetch(url, { method:'PUT', headers:{ 'Content-Type':'image/jpeg' }, body: blob }); }catch(e2){}
+      return;
+    }
+    nrFlushPhotos();
+  }
+  async function nrFlushPhotos(){
+    if(nrPhotoFlushing || !window.indexedDB) return nrPhotoLast;
+    nrPhotoFlushing = true; let sent = 0, waiting = 0;
+    try{
+      const items = await nrPhotoStore('readonly', st=> st.getAll()) || [];
+      for(const it of items){
+        if(!navigator.onLine){ waiting++; continue; }
+        let done = false;
+        try{
+          const res = await fetch(it.url, { method:'PUT', headers:{ 'Content-Type':'image/jpeg' }, body: it.blob });
+          // 409 = already there. Other 4xx won't work on a retry either — except signed out (401), slow (408), busy (429).
+          done = res.ok || res.status === 409 || (res.status >= 400 && res.status < 500 && ![401, 408, 429].includes(res.status));
+        }catch(e){ // no reply: it may still have landed
+          try{ done = (await fetch(it.url, { method:'GET', cache:'no-store' })).ok; }catch(e2){}
+        }
+        if(done){ await nrPhotoStore('readwrite', st=> st.delete(it.id)); sent++; } else waiting++;
+      }
+    }catch(e){ console.warn('Photo send failed', e); }
+    finally{ nrPhotoFlushing = false; }
+    nrPhotoLast = { sent, waiting };
+    if(sent){ try{ renderAll(); }catch(e){} if(nrPhotoWaitShown && !waiting){ showToast(sent === 1 ? 'Photo sent.' : `${sent} photos sent.`); nrPhotoWaitShown = false; } }
+    if(waiting && !nrPhotoWaitShown){ nrPhotoWaitShown = true; showToast(waiting === 1 ? 'Photo waiting for signal — it sends by itself, keep the app open or come back to it.' : `${waiting} photos waiting for signal — they send by themselves.`); }
+    return nrPhotoLast;
+  }
+  window.addEventListener('online', ()=> nrFlushPhotos());
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') nrFlushPhotos(); });
+  setInterval(()=>{ if(nrPhotoLast.waiting && document.visibilityState === 'visible') nrFlushPhotos(); }, 60000);
+  setTimeout(()=> nrFlushPhotos(), 4000);
   async function saveNewReport(){
     const other = ($('#nrOtherInput').value || '').trim().replace(/\s+/g, ' ');
     const shed = nr.loc === 'shed' ? ($('#nrShedInput').value || '').trim() : '';
@@ -16983,7 +17042,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const report = { id, code: `${nrFarmSlug()}-rpt-${code.toLowerCase()}`, createdAt: now, createdBy: by, shed, location,
       problemType: nr.type === 'Other' ? `Other — ${other}` : nr.type, notes: ($('#nrNotesInput').value || '').trim(),
       photoUrls: [], status: 'Open', urgent: nr.urgent, updatedAt: now, resolvedAt: null, managerNotes: '', resolutionNotes: '' };
-    const file = nr.file;
+    const file = nr.file, shrinking = nr.shrink;
     if(file && ghFarmName) report.photoUrls = [`${PHOTO_WORKER_URL}/photo/${nrFarmSlug()}/${id}.jpg`];
     reports.unshift(report);
     markReportSeen(id);
@@ -17005,20 +17064,14 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     closeOverlays();
     renderAll();
     if(nr.fromMt) openReportsDrawer(id);
-    showToast((file ? 'Report saved.' : 'Report saved without a photo.') + routedMsg);
+    showToast((file ? 'Report saved — photo sending.' : 'Report saved without a photo.') + routedMsg);
     if(report.photoUrls.length){
-      try{
-        const blob = await nrShrink(file);
-        const res = await fetch(report.photoUrls[0], { method:'PUT', headers:{ 'Content-Type':'image/jpeg' }, body: blob });
-        if(!res.ok && res.status !== 409) throw new Error('upload ' + res.status);
-      }catch(e){
-        // The photo may have arrived even though the reply was lost; keep the link if it did
-        let arrived = false;
-        try{ arrived = (await fetch(report.photoUrls[0], { method:'GET', cache:'no-store' })).ok; }catch(e2){}
-        if(!arrived){
-          report.photoUrls = []; report.updatedAt = new Date().toISOString(); scheduleReportsPush(); renderAll();
-          showToast('Report saved, but the photo could not be uploaded.', true);
-        }
+      let blob = null;
+      try{ blob = await (shrinking || nrShrink(file)); }catch(e){ blob = null; }
+      if(blob) await nrQueuePhoto(id, report.photoUrls[0], blob);
+      else{ // the phone couldn't read the photo at all: say so, keep the report
+        report.photoUrls = []; report.updatedAt = new Date().toISOString(); scheduleReportsPush(); renderAll();
+        showToast('Report saved, but this phone couldn\'t read that photo. Open the report to see it has none, or add a new report with another photo.', true);
       }
     }
   }
@@ -17156,6 +17209,14 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   $('#nrPhotoInput').addEventListener('change', (e)=>{
     const f = e.target.files && e.target.files[0]; if(!f) return;
     nr.file = f; const p = $('#nrPhotoPreview'); p.src = URL.createObjectURL(f); p.hidden = false; $('#nrPhotoEmpty').hidden = true;
+    // shrink it now, while the form is being filled in — saving is then instant
+    nr.shrink = nrShrink(f).catch(()=>{
+      if(nr.file !== f) return null;
+      nr.file = null; nr.shrink = null; $('#nrPhotoInput').value = ''; p.hidden = true; p.removeAttribute('src');
+      const em = $('#nrPhotoEmpty'); em.textContent = '📷 This phone couldn\'t read that photo — tap to take it again or pick another'; em.hidden = false;
+      showToast('That photo couldn\'t be read. Take it again or pick another one.', true);
+      return null;
+    });
   });
   $('#nrSaveBtn').addEventListener('click', saveNewReport);
   $('#nrRoute').addEventListener('click', (e)=>{ const b = e.target.closest('[data-route]'); if(!b) return; nr.route = b.dataset.route; nr.routeSet = true; nrSyncRoute(); });
