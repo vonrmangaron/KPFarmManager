@@ -71,6 +71,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(alertItem){alertsPop.classList.remove('open');}
     const shedAlert=e.target.closest('.alerts-popover [data-alert-shed]');
     if(shedAlert){alertsPop.classList.remove('open');openShedPerformance(Number(shedAlert.dataset.alertShed));return;}
+    if(e.target.closest('.alerts-popover [data-alert-loads]')){alertsPop.classList.remove('open');openLoadsModal();return;}
     const feedAlert=e.target.closest('.alerts-popover [data-alert-feed]');
     if(feedAlert){alertsPop.classList.remove('open');openFeedForecast(Number(feedAlert.dataset.alertFeed));return;}
     // Sidebar sync pill buttons

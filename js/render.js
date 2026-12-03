@@ -732,6 +732,14 @@ function computeFarmAlerts() {
     // Starter silo for the next batch must be empty by clean-out
     [1,2,3,4].forEach(g => { starterAlerts(g).forEach(a => alerts.push(a)); });
   }
+  // A truck whose day has passed but isn't ticked Received (2026-12-04). The silo forecast already counts
+  // it as in (a truck that didn't come gets its date moved), so this is only a reminder to tick it.
+  try {
+    const byDay = {};
+    (farmLoads || []).forEach(l => { if (!l.date || loadReceived(l) || dateOnly(l.date) >= dateOnly(today)) return; const k = iso(dateOnly(l.date)); (byDay[k] = byDay[k] || []).push(l); });
+    Object.keys(byDay).sort().forEach(k => { const ls = byDay[k], kg = ls.reduce((t, l) => t + (Number(l.plannedKg) || 0), 0);
+      alerts.push({ kind: 'warn', loadsCheck: true, msg: `<strong>Feed loads</strong> — Tick Received for the ${fmtShortNoYear(ls[0].date)} ${ls.length > 1 ? ls.length + ' trucks' : 'truck'} (${fmtFeed(kg, 0)}) and add the docket weight. The silo forecast already counts ${ls.length > 1 ? 'them' : 'it'} as in.`, tab: 'g1' }); });
+  } catch (e) {}
   // A pickup whose date has passed still carries the estimated weight
   allSheds.forEach(shed => {
     (shed.pickups || []).forEach(p => {
@@ -773,7 +781,7 @@ function renderAlertsPopoverBody() {
   const alerts = computeFarmAlerts();
   if (!alerts.length) return `<p style="font-size:13px;color:var(--muted);margin:0;padding:14px 16px">All systems normal — no alerts.</p>`;
   return `<div class="dash-alerts" style="padding:10px">${alerts.map(a =>
-    `<button class="dash-alert dash-alert-${a.kind}" ${a.closeShed ? `data-alert-close="${a.closeShed}"` : a.pairLeftover ? `data-alert-leftover="${a.pairLeftover}"` : a.shedId ? `data-alert-shed="${a.shedId}"` : a.feedGroup ? `data-alert-feed="${a.feedGroup}"` : `data-tab="${a.tab}"`} type="button" style="width:100%;text-align:left;border:none;cursor:pointer;font-family:inherit">
+    `<button class="dash-alert dash-alert-${a.kind}" ${a.closeShed ? `data-alert-close="${a.closeShed}"` : a.loadsCheck ? `data-alert-loads="1"` : a.pairLeftover ? `data-alert-leftover="${a.pairLeftover}"` : a.shedId ? `data-alert-shed="${a.shedId}"` : a.feedGroup ? `data-alert-feed="${a.feedGroup}"` : `data-tab="${a.tab}"`} type="button" style="width:100%;text-align:left;border:none;cursor:pointer;font-family:inherit">
       <span class="dash-alert-dot dash-alert-dot-${a.kind}"></span><span>${a.msg}</span>
     </button>`
   ).join('')}</div>`;

@@ -623,6 +623,24 @@ console.log('31. Batch result: heavier forecast birds eat more; silo forecast un
   ok(r&&r.importedIgnored,'learning uses only batches finished in ProdWise — an imported batch is shown, not learned from');
 }
 
+console.log('32. A past truck not ticked Received: bell alert + Home row; ticked or future: none; forecast still counts it');
+{
+  const r=run('unticked load',`(()=>{const T=dateOnly(new Date()),keep=farmLoads.slice();
+    farmLoads=[];saveLoad({date:addDays(T,-1),feedType:'finisher',plannedKg:60000,splitKg:{1:60000,2:0,3:0,4:0},note:'',actualKg:null});
+    farmLoads.forEach(l=>{l.received=false;});
+    saveLoad({date:addDays(T,2),feedType:'finisher',plannedKg:60000,splitKg:{1:60000,2:0,3:0,4:0},note:'',actualKg:null});
+    const al=()=>computeFarmAlerts().filter(a=>a.loadsCheck);
+    const a1=al(),home=mgrNeeds([]).some(n=>/Tick Received for 1 load/.test(n.title)),html=renderAlertsPopoverBody();
+    const bal=balanceOnEndOfDay(1,T,true);
+    farmLoads.forEach(l=>{if(dateOnly(l.date)<T)l.received=true;});const a2=al();
+    farmLoads=keep;
+    return {n1:a1.length,msg:a1[0]&&a1[0].msg,home,btn:/data-alert-loads/.test(html),n2:a2.length,balOk:Number.isFinite(bal)};})()`);
+  ok(r&&r.n1===1&&/Tick Received/.test(r.msg),'one alert for the past unticked truck ('+(r&&r.msg)+')');
+  ok(r&&r.btn,'the alert opens the Loads tool');
+  ok(r&&r.home,'Home shows "Tick Received for 1 load"');
+  ok(r&&r.n2===0,'no alert once ticked; a future truck never alerts');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
