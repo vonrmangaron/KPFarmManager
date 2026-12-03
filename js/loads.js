@@ -24,6 +24,24 @@ function shedFeedOn(shed,D){
   if(cal.pastScale!=null&&cut&&dateOnly(D)<=cut)return kg*cal.pastScale;
   return kg*cal.factor;
 }
+// ── Feed follows the weight forecast (2026-12-03) ──
+// The intake table is Ross 308. The batch result used it whatever weight it forecast, so a heavier forecast
+// only made FCR look better (2702 showed 1.54, better than any batch the farm has had). Now a shed whose
+// forecast growth curve runs above the farm's usual eats that much more, a lighter one less.
+// INTAKE_WEIGHT_REF = where the growth curve sits against the Ross weight (before the final-catch uplift)
+// for birds that eat the table: calibrated on 2606/2607/2701 rewound to day 28/35/42 — 0.84 took the
+// forecast FCR error from 0.064 to 0.046 (2606 and 2607 within 0.01). Result only (batch feed, FCR);
+// silo and order forecasts keep the table.
+const INTAKE_WEIGHT_REF=0.84,INTAKE_WEIGHT_MIN=0.85,INTAKE_WEIGHT_MAX=1.15,INTAKE_WEIGHT_FROM_AGE=14;
+function intakeWeightFactor(shed,D){
+  const age=ageInDays(shed,D);if(!(age>=INTAKE_WEIGHT_FROM_AGE))return 1;
+  let f=null;try{f=forecastWeightModeAware(shed,D);}catch(e){f=null;}
+  // no weighings of its own: the farm's usual birds, so the table as it is
+  if(!f||!(f.kg>0)||f.mode==='standard')return 1;
+  const ross=rossWeightKg(age);if(!(ross>0))return 1;
+  return Math.max(INTAKE_WEIGHT_MIN,Math.min(INTAKE_WEIGHT_MAX,f.kg/ross/INTAKE_WEIGHT_REF));
+}
+function shedResultFeedOn(shed,D){const kg=shedFeedOn(shed,D);return kg>0&&!hasManualFeedPct(shed)?kg*intakeWeightFactor(shed,D):kg;}
 function shedFeedOnRaw(shed,D){const age=ageInDays(shed,D);const live=liveAtStartOfDay(shed,D);if(age<=0||live<=0)return 0;const kg=live*feedPerBirdKg(shed,age);const fin=finalPickupDate(shed);if(fin&&daysBetween(dateOnly(D),fin)===1)return kg*FINAL_DAY_FEED_FRACTION;return kg;}
 // Day the last birds leave (kill-sheet date): a final pickup (logged, planned
 // or auto in projections), else the clean-out date. Silo goes off at 7am the day before.

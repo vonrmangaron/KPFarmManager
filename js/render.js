@@ -608,7 +608,7 @@ function recordsBasedFeed(){
   withResultPlan(() => m.pairs.filter(p => !p.finished).forEach(p => {
     // a morning reading is the start of its day, so that day's feed is still to come
     const start = p.morning ? dateOnly(p.date) : addDays(dateOnly(p.date), 1);
-    p.sheds.forEach(s => { if (!s.cleanoutDate) return; const end = dateOnly(s.cleanoutDate); for (let d = start; d <= end; d = addDays(d, 1)) after += shedFeedOn(s, d); });
+    p.sheds.forEach(s => { if (!s.cleanoutDate) return; const end = dateOnly(s.cleanoutDate); for (let d = start; d <= end; d = addDays(d, 1)) after += shedResultFeedOn(s, d); });
   }));
   return { eaten: m.eaten, after, total: m.eaten + after, finished: m.pairs.filter(p => p.finished).length };
 }
@@ -1794,7 +1794,7 @@ function computePredictionsInner(shed,group){
   const birdsAll=cumBirds+finalLiveBirds;
   if(initialPop>0){estFinalLive=birdsAll;estFinalMort=Math.max(0,initialPop-birdsAll);estLivability=birdsAll/initialPop*100;}
   let totalFeedKg=0;
-  if(shed.placementDate&&shed.cleanoutDate){let d=dateOnly(shed.placementDate);const end=dateOnly(shed.cleanoutDate);while(d<=end){totalFeedKg+=shedFeedOn(shed,d);d=addDays(d,1);}}
+  if(shed.placementDate&&shed.cleanoutDate){let d=dateOnly(shed.placementDate);const end=dateOnly(shed.cleanoutDate);while(d<=end){totalFeedKg+=shedResultFeedOn(shed,d);d=addDays(d,1);}}
   // No clean-out date yet: project feed to the same horizon the weight uses
   // (final age), not just to today — otherwise today's feed gets divided
   // by the projected harvest weight. Feed stops by itself once pickups
@@ -1806,7 +1806,7 @@ function computePredictionsInner(shed,group){
     let horizon=currentAge;while(horizon<finalAge&&wAt(horizon)<estFinalALW)horizon++;
     const lastPickupAge=pickups.length?pickupAge(shed,pickups[pickups.length-1]):0;
     horizon=Math.min(finalAge,Math.max(horizon,lastPickupAge));
-    let d=dateOnly(shed.placementDate);const end=addDays(dateOnly(shed.placementDate),horizon);while(d<=end){totalFeedKg+=shedFeedOn(shed,d);d=addDays(d,1);}
+    let d=dateOnly(shed.placementDate);const end=addDays(dateOnly(shed.placementDate),horizon);while(d<=end){totalFeedKg+=shedResultFeedOn(shed,d);d=addDays(d,1);}
   }
   const k=batchKpis({feedKg:totalFeedKg,liveWeightKg:totalWeightKg,birds:birdsAll,ageBirdSum,placed:initialPop,mortality:estFinalMort,targetKg:targetALW});
   const {fcr,cfcr,cfcrInd,pif,alw,avgAge}=k;
@@ -1973,8 +1973,8 @@ function renderFarmKpiCard(so,fcrWhy){
   const row=(lbl,tv,fv,fid,last,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${lbl}</td><td class="rd-today">${tv}</td><td class="rd-fin"${fid?` id="${fid}"`:''}>${fv}</td>${lk?`<td class="rd-lastc">${last||''}</td>`:''}</tr>`;
   const kgU=v=>`${v} <small>kg</small>`;
   const tbl=`<div class="rd-cmp-wrap"><table class="rd-cmp"><thead><tr><th></th><th>Today<em>${asOf?escapeHtml(fmtShortNoYear(asOf))+' · ':''}records ${est}</em></th><th>Finish<em>forecast</em></th>${lk?`<th>Last batch<em>${escapeHtml(String(lr.batch||''))}</em></th>`:''}</tr></thead><tbody>
-    ${row('Cfcr2.45',tdy(k&&k.cfcr,d3),t.cfcr.toFixed(3),'kpiCFCR',lk&&lastCell(t.cfcr,lk.cfcr,3,true),'hero')}
-    ${row('FCR',tdy(k&&k.fcr,d3),t.fcr.toFixed(3),'kpiFCR',lk&&lastCell(t.fcr,lk.fcr,3,true))}
+    ${row('Cfcr2.45',tdy(k&&k.cfcr,d3),t.cfcr.toFixed(3)+fcrCheckChip(t,'cfcr'),'kpiCFCR',lk&&lastCell(t.cfcr,lk.cfcr,3,true),'hero')}
+    ${row('FCR',tdy(k&&k.fcr,d3),t.fcr.toFixed(3)+fcrCheckChip(t,'fcr'),'kpiFCR',lk&&lastCell(t.fcr,lk.fcr,3,true))}
     ${row(`cFCR (Industry) <span class="rd-hint" title="FCR − (ALW − target) ÷ 3.2">vs ${t.targetKg.toFixed(2)} kg</span>`,tdy(k&&k.cfcrInd,d3),t.cfcrInd.toFixed(3),'kpiCFCRInd','')}
     ${row('Average weight',tdy(k&&k.alw,v=>kgU(v.toFixed(2))),kgU(t.avgWeight.toFixed(2)),'',lk&&lastCell(t.avgWeight,lk.alw,2,false))}
     ${row('Average age',tdy(k&&k.avgAge,v=>v.toFixed(1)+' <small>d</small>'),t.weightedAge.toFixed(1)+' <small>d</small>','','')}
@@ -2043,6 +2043,18 @@ function projLeftoverText(t){
   const v=t.autoLeftover;if(v==null)return '';
   return `Projected leftover with loads booked so far: <b>${v>=0?fmtFeed(v,1):'0'}</b>${v<0?` · short ${fmtFeed(-v,1)}`:''}`;
 }
+// A forecast better than any finished batch in Farm history gets a "check" chip (2026-12-03): 2702 showed
+// FCR 1.54 when the farm's best was 1.64. Not wrong by itself — but worth a look before it's believed.
+const FCR_CHECK_MARGIN=0.03;
+function fcrCheckChip(t,key){
+  const v=Number(t&&t[key]);if(!(v>0))return '';
+  const past=farmHistory().map(r=>{try{return historyKpis(r);}catch(e){return null;}}).filter(k=>k&&Number(k[key])>0);
+  if(!past.length)return '';
+  const best=Math.min(...past.map(k=>Number(k[key])));
+  if(v>best-FCR_CHECK_MARGIN)return '';
+  const name=key==='fcr'?'FCR':'Cfcr2.45';
+  return ` <span class="rd-chip chk" title="${escapeAttr(`${name} ${v.toFixed(3)} would beat this farm's best finished batch (${best.toFixed(3)}) by ${(best-v).toFixed(3)}. Check the weights and silo readings before relying on it.`)}">check</span>`;
+}
 function cfcrSubText(t){return `vs 2.45 kg reference`;}
 function cfcrIndSubText(t){return `vs ${t.targetKg.toFixed(2)} kg target`;}
 function pifSubText(t){return `avg age ${t.weightedAge.toFixed(1)} d`;}
@@ -2056,8 +2068,8 @@ function updateFarmKpiValues(){
   set('kpiFeed',fmtTonnesAlways(t.totalFeed));
   const sub=el('kpiFeedSub');if(sub)sub.textContent=farmFeedSubText(t);
   farmRangeCache=null;const rg=kpiRanges(t);set('kpiFeedRange',rg.feed);set('kpiFCRRange',rg.fcr);set('kpiCFCRRange',rg.cfcr);set('kpiPIFRange',rg.pif);
-  set('kpiFCR',t.fcr.toFixed(3));
-  set('kpiCFCR',t.cfcr.toFixed(3));set('kpiCFCRSub',cfcrSubText(t));
+  set('kpiFCR',t.fcr.toFixed(3)+fcrCheckChip(t,'fcr'));
+  set('kpiCFCR',t.cfcr.toFixed(3)+fcrCheckChip(t,'cfcr'));set('kpiCFCRSub',cfcrSubText(t));
   set('kpiCFCRInd',t.cfcrInd.toFixed(3));set('kpiCFCRIndSub',cfcrIndSubText(t));
   set('kpiPIF',t.pif.toFixed(0));set('kpiPIFSub',pifSubText(t));
   set('kpiCAge',cageText(t.cage));

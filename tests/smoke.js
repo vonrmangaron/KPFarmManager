@@ -579,6 +579,46 @@ pending.push(Promise.all(pending.slice()).then(()=>{
   ok(r&&r.runOut,'no Finisher booked: the open silos run out while the held silo waits');
 }
 
+// 31. Feed follows the weight forecast in the batch result (2026-12-03: 2702 showed FCR 1.54 — the forecast
+//     weights went up but the feed stayed on the intake table, so only the FCR moved)
+console.log('31. Batch result: heavier forecast birds eat more; silo forecast unchanged; "check" on an FCR better than the farm has had');
+{
+  const r=run('feed follows weight',`(()=>{
+    const keepH=JSON.stringify(predState.farmHistory||[]);
+    const s=farmData.sheds[0],D=addDays(dateOnly(s.placementDate),35);
+    const fresh=()=>{autoPlanCache=new Map();gompertzCache=new Map();};
+    const keepP=s.pickups;s.pickups=[{date:addDays(dateOnly(s.placementDate),31),birds:8000,isFinal:false,totalWeightKg:8000*1.85,totalWeightKgFromExcel:8000*1.85,source:'excel'}];
+    fresh();const silo0=shedFeedOn(s,T),f0=intakeWeightFactor(s,D),young=intakeWeightFactor(s,addDays(dateOnly(s.placementDate),10)),r0=shedResultFeedOn(s,T);
+    // same shed, kill sheet 12% heavier → its curve and its result feed go up; the silo forecast does not
+    s.pickups.forEach(p=>{p.totalWeightKg*=1.12;p.totalWeightKgFromExcel=p.totalWeightKg;});fresh();
+    const f1=intakeWeightFactor(s,D),silo1=shedFeedOn(s,T),r1=shedResultFeedOn(s,T),t1=computeFarmTotals();
+    // no weighings of its own → the table as it is
+    const bare=farmData.sheds[7];bare.pickups=[];bare.targetCurve={};bare.inYardSamples=[];fresh();
+    const kp=bare.pickups,kt=bare.targetCurve,ki=bare.inYardSamples;const fBare=intakeWeightFactor(bare,D);bare.pickups=kp;bare.targetCurve=kt;bare.inYardSamples=ki;
+    // a manual intake % is left alone
+    s.feedAdjustPct=100;fresh();const manual=shedResultFeedOn(s,D)===shedFeedOn(s,D);delete s.feedAdjustPct;
+    // check chip: best finished batch FCR well above the forecast → chip; below → none
+    const t=computeFarmTotals();
+    predState.farmHistory=[];addFarmHistoryRec({batch:'H1',endDate:iso(addDays(T,-90)),source:'auto',placed:400000,picked:380000,liveWeightKg:1000000,feedKg:(t.fcr+0.10)*1000000,avgAge:44});
+    const chipOn=/check/.test(fcrCheckChip(t,'fcr'));
+    predState.farmHistory=[];addFarmHistoryRec({batch:'H2',endDate:iso(addDays(T,-90)),source:'auto',placed:400000,picked:380000,liveWeightKg:1000000,feedKg:(t.fcr-0.05)*1000000,avgAge:44});
+    const chipOff=fcrCheckChip(t,'fcr')==='';
+    s.pickups=keepP;
+    predState.farmHistory=JSON.parse(keepH);fresh();
+    return {lo:INTAKE_WEIGHT_MIN,hi:INTAKE_WEIGHT_MAX,f0,f1,young,fBare,silo0,silo1,r0,r1,fcr1:t1.fcr,manual,chipOn,chipOff};
+  })()`);
+  ok(r&&r.young===1,'no adjustment before day 14');
+  ok(r&&r.f1>r.f0,'12% heavier kill sheets → higher intake factor ('+(r&&r.f0.toFixed(3))+' → '+(r&&r.f1.toFixed(3))+')');
+  ok(r&&r.f0>=r.lo&&r.f1<=r.hi,'factor stays within its bounds');
+  ok(r&&r.r1>r.r0,'heavier forecast → more feed per day in the batch result ('+(r&&Math.round(r.r0))+' → '+(r&&Math.round(r.r1))+' kg today)');
+  ok(r&&Number.isFinite(r.fcr1)&&r.fcr1>0.8&&r.fcr1<3,'batch FCR still sane');
+  ok(r&&r.silo0===r.silo1,'silo / order forecast keeps the intake table');
+  ok(r&&r.fBare===1,'a shed with no weighings uses the table as it is');
+  ok(r&&r.manual,'a manual intake % is not adjusted');
+  ok(r&&r.chipOn,'"check" chip when the forecast FCR beats the best finished batch by more than 0.03');
+  ok(r&&r.chipOff,'no chip when a finished batch did better');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

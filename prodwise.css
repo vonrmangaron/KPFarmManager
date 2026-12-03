@@ -5910,6 +5910,9 @@ body.theme-dark .pks-card.tot{background:rgba(240,162,26,.1);border-color:var(--
 .rd-chip.ok{background:var(--success-soft);color:var(--success)}
 .rd-chip.bad{background:var(--danger-soft);color:var(--danger)}
 .rd-chip.est{background:var(--primary-soft);color:var(--primary-dark,var(--ink))}
+:root{--chk:#8A5A00;--chk-soft:#FFF1D2;}
+body.theme-dark{--chk:#F2C46B;--chk-soft:#3A2E14;}
+.rd-chip.chk{background:var(--chk-soft);color:var(--chk);cursor:help}
 .rd-link{border:0;background:none;padding:0;color:var(--primary-dark,var(--primary));font:700 12.5px Inter,sans-serif;cursor:pointer}
 .rd-link:hover{text-decoration:underline}
 /* glance */
