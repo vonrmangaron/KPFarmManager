@@ -29,10 +29,11 @@ function shedFeedOn(shed,D){
 // only made FCR look better (2702 showed 1.54, better than any batch the farm has had). Now a shed whose
 // forecast growth curve runs above the farm's usual eats that much more, a lighter one less.
 // INTAKE_WEIGHT_REF = where the growth curve sits against the Ross weight (before the final-catch uplift)
-// for birds that eat the table: calibrated on 2606/2607/2701 rewound to day 28/35/42 — 0.84 took the
-// forecast FCR error from 0.064 to 0.046 (2606 and 2607 within 0.01). Result only (batch feed, FCR);
-// silo and order forecasts keep the table.
-const INTAKE_WEIGHT_REF=0.84,INTAKE_WEIGHT_MIN=0.85,INTAKE_WEIGHT_MAX=1.15,INTAKE_WEIGHT_FROM_AGE=14;
+// for birds that eat the table. Learned from 2701 only (the first batch run fully in ProdWise; 2606/2607 were
+// imported and aren't learned from): its files as saved on day 28, 35, 42 and 49, run with today's code —
+// 0.80 leaves the forecast feed unbiased (−0.5%) against the real 2,050 t, average miss 4.2% (was 5.5%,
+// −17% at day 28). Result only (batch feed, FCR); silo and order forecasts keep the table.
+const INTAKE_WEIGHT_REF=0.80,INTAKE_WEIGHT_MIN=0.85,INTAKE_WEIGHT_MAX=1.15,INTAKE_WEIGHT_FROM_AGE=14;
 function intakeWeightFactor(shed,D){
   const age=ageInDays(shed,D);if(!(age>=INTAKE_WEIGHT_FROM_AGE))return 1;
   let f=null;try{f=forecastWeightModeAware(shed,D);}catch(e){f=null;}

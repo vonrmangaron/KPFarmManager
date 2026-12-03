@@ -111,7 +111,7 @@ function learnedFinalPickup(){
     const fin=(s.pickups||[]).find(p=>p.isFinal&&p.date);if(!fin)return;
     ages.push(pickupAge(s,fin));const avg=pickupAvgKg(fin);if(avg>0&&!fin.weightEstimated)weights.push(avg);src.batch.push(s.id);
   });
-  (typeof farmHistory==='function'?farmHistory():[]).forEach(r=>{if(r.finalAge>0){ages.push(r.finalAge);src.history++;if(r.finalAvgKg>0)weights.push(r.finalAvgKg);}});
+  (typeof learningHistory==='function'?learningHistory():[]).forEach(r=>{if(r.finalAge>0){ages.push(r.finalAge);src.history++;if(r.finalAvgKg>0)weights.push(r.finalAvgKg);}});
   if(!ages.length){finalPickupCache=false;return null;}
   finalPickupCache={age:Math.round(medianOf(ages)),min:Math.round(Math.min(...ages)),max:Math.round(Math.max(...ages)),weight:weights.length?medianOf(weights):null,n:ages.length,src};
   return finalPickupCache;

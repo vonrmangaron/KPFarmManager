@@ -319,15 +319,20 @@ function lastHistoryRec(){return farmHistorySorted()[0]||null;}
 function addFarmHistoryRec(raw){const rec=normalizeHistoryRec(raw);if(!rec)return null;predState.farmHistory=farmHistory().concat([rec]);savePredState();if(typeof schedulePush==='function')schedulePush();if(typeof scheduleHistoryPush==='function')scheduleHistoryPush();return rec;}
 function deleteFarmHistoryRec(id){predState.farmHistory=farmHistory().filter(r=>r.id!==id);predState.farmHistoryDeleted=(predState.farmHistoryDeleted||[]).filter(x=>x!==id).concat([id]).slice(-200);savePredState();if(typeof schedulePush==='function')schedulePush();if(typeof scheduleHistoryPush==='function')scheduleHistoryPush();}
 // Priors from history (only records that carry the value)
-function historyThinPrior(){const r=farmHistory().filter(x=>x.firstThinAge>0&&x.firstThinShare>0);return r.length?{age:Math.round(medianOf(r.map(x=>x.firstThinAge))),share:medianOf(r.map(x=>x.firstThinShare)),n:r.length}:null;}
+// What the app learns from (2026-12-03, the user: "start from the official first batch using this app, which is
+// 2701"): only batches closed with Finish batch in ProdWise — they have silo readings, kill sheets and a real
+// finish. Batches imported from Excel (2606, 2607) stay in Farm history to look at and compare, not to learn from.
+function learningHistory(){return farmHistory().filter(r=>r&&r.finished===true);}
+function farmHistorySortedForLearning(){return farmHistorySorted().filter(r=>r&&r.finished===true);}
+function historyThinPrior(){const r=learningHistory().filter(x=>x.firstThinAge>0&&x.firstThinShare>0);return r.length?{age:Math.round(medianOf(r.map(x=>x.firstThinAge))),share:medianOf(r.map(x=>x.firstThinShare)),n:r.length}:null;}
 // Pickup-planning suggestion from past batches (median across them)
 function historyDensityPrior(){
-  const r=farmHistorySorted().filter(x=>x.densTrigger>0&&x.densTarget>0&&x.densMax>0);if(!r.length)return null;
+  const r=farmHistorySortedForLearning().filter(x=>x.densTrigger>0&&x.densTarget>0&&x.densMax>0);if(!r.length)return null;
   const h=v=>Math.round(v*2)/2;
   return {trig:h(medianOf(r.map(x=>x.densTrigger))),tgt:h(medianOf(r.map(x=>x.densTarget))),max:h(medianOf(r.map(x=>x.densMax))),
     tp:Math.round(medianOf(r.filter(x=>x.pickupsPerShed>0).map(x=>x.pickupsPerShed))||0)||null,n:r.length,batches:r.map(x=>x.batch).filter(Boolean)};
 }
-function historyIntakePrior(){const r=farmHistory().filter(x=>x.intakePct>0);return r.length?{factor:r.reduce((s,x)=>s+x.intakePct,0)/r.length/100,n:r.length}:null;}
+function historyIntakePrior(){const r=learningHistory().filter(x=>x.intakePct>0);return r.length?{factor:r.reduce((s,x)=>s+x.intakePct,0)/r.length/100,n:r.length}:null;}
 // Summarise the batch on screen (called at New batch, before the reset)
 function summarizeCurrentBatch(){
   if(!farmData)return null;

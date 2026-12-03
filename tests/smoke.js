@@ -581,13 +581,13 @@ pending.push(Promise.all(pending.slice()).then(()=>{
 
 // 31. Feed follows the weight forecast in the batch result (2026-12-03: 2702 showed FCR 1.54 — the forecast
 //     weights went up but the feed stayed on the intake table, so only the FCR moved)
-console.log('31. Batch result: heavier forecast birds eat more; silo forecast unchanged; "check" on an FCR better than the farm has had');
+console.log('31. Batch result: heavier forecast birds eat more; silo forecast unchanged; "check" on an FCR better than any batch finished in ProdWise; learning only from those');
 {
   const r=run('feed follows weight',`(()=>{
     const keepH=JSON.stringify(predState.farmHistory||[]);
     const s=farmData.sheds[0],D=addDays(dateOnly(s.placementDate),35);
     const fresh=()=>{autoPlanCache=new Map();gompertzCache=new Map();};
-    const keepP=s.pickups;s.pickups=[{date:addDays(dateOnly(s.placementDate),31),birds:8000,isFinal:false,totalWeightKg:8000*1.85,totalWeightKgFromExcel:8000*1.85,source:'excel'}];
+    const keepP=s.pickups;s.pickups=[{date:addDays(dateOnly(s.placementDate),31),birds:8000,isFinal:false,totalWeightKg:8000*1.45,totalWeightKgFromExcel:8000*1.45,source:'excel'}];
     fresh();const silo0=shedFeedOn(s,T),f0=intakeWeightFactor(s,D),young=intakeWeightFactor(s,addDays(dateOnly(s.placementDate),10)),r0=shedResultFeedOn(s,T);
     // same shed, kill sheet 12% heavier → its curve and its result feed go up; the silo forecast does not
     s.pickups.forEach(p=>{p.totalWeightKg*=1.12;p.totalWeightKgFromExcel=p.totalWeightKg;});fresh();
@@ -599,13 +599,16 @@ console.log('31. Batch result: heavier forecast birds eat more; silo forecast un
     s.feedAdjustPct=100;fresh();const manual=shedResultFeedOn(s,D)===shedFeedOn(s,D);delete s.feedAdjustPct;
     // check chip: best finished batch FCR well above the forecast → chip; below → none
     const t=computeFarmTotals();
-    predState.farmHistory=[];addFarmHistoryRec({batch:'H1',endDate:iso(addDays(T,-90)),source:'auto',placed:400000,picked:380000,liveWeightKg:1000000,feedKg:(t.fcr+0.10)*1000000,avgAge:44});
+    predState.farmHistory=[];addFarmHistoryRec({batch:'H1',endDate:iso(addDays(T,-90)),source:'auto',placed:400000,picked:380000,liveWeightKg:1000000,feedKg:(t.fcr+0.10)*1000000,avgAge:44,finished:true});
     const chipOn=/check/.test(fcrCheckChip(t,'fcr'));
-    predState.farmHistory=[];addFarmHistoryRec({batch:'H2',endDate:iso(addDays(T,-90)),source:'auto',placed:400000,picked:380000,liveWeightKg:1000000,feedKg:(t.fcr-0.05)*1000000,avgAge:44});
+    // an imported batch (not finished in ProdWise) is shown in Farm history but not learned from
+    predState.farmHistory=[];addFarmHistoryRec({batch:'H0',endDate:iso(addDays(T,-150)),source:'auto',placed:400000,picked:380000,liveWeightKg:1000000,feedKg:(t.fcr+0.10)*1000000,avgAge:44,firstThinAge:30,firstThinShare:0.15,densTrigger:27,densTarget:22,densMax:30,intakePct:97});
+    const importedIgnored=fcrCheckChip(t,'fcr')===''&&learningHistory().length===0&&historyThinPrior()===null&&historyDensityPrior()===null&&historyIntakePrior()===null&&farmHistory().length===1;
+    predState.farmHistory=[];addFarmHistoryRec({batch:'H2',endDate:iso(addDays(T,-90)),source:'auto',placed:400000,picked:380000,liveWeightKg:1000000,feedKg:(t.fcr-0.05)*1000000,avgAge:44,finished:true});
     const chipOff=fcrCheckChip(t,'fcr')==='';
     s.pickups=keepP;
     predState.farmHistory=JSON.parse(keepH);fresh();
-    return {lo:INTAKE_WEIGHT_MIN,hi:INTAKE_WEIGHT_MAX,f0,f1,young,fBare,silo0,silo1,r0,r1,fcr1:t1.fcr,manual,chipOn,chipOff};
+    return {lo:INTAKE_WEIGHT_MIN,hi:INTAKE_WEIGHT_MAX,f0,f1,young,fBare,silo0,silo1,r0,r1,fcr1:t1.fcr,manual,chipOn,chipOff,importedIgnored};
   })()`);
   ok(r&&r.young===1,'no adjustment before day 14');
   ok(r&&r.f1>r.f0,'12% heavier kill sheets → higher intake factor ('+(r&&r.f0.toFixed(3))+' → '+(r&&r.f1.toFixed(3))+')');
@@ -617,6 +620,7 @@ console.log('31. Batch result: heavier forecast birds eat more; silo forecast un
   ok(r&&r.manual,'a manual intake % is not adjusted');
   ok(r&&r.chipOn,'"check" chip when the forecast FCR beats the best finished batch by more than 0.03');
   ok(r&&r.chipOff,'no chip when a finished batch did better');
+  ok(r&&r.importedIgnored,'learning uses only batches finished in ProdWise — an imported batch is shown, not learned from');
 }
 
 Promise.all(pending).then(()=>{

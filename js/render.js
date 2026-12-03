@@ -2043,17 +2043,17 @@ function projLeftoverText(t){
   const v=t.autoLeftover;if(v==null)return '';
   return `Projected leftover with loads booked so far: <b>${v>=0?fmtFeed(v,1):'0'}</b>${v<0?` · short ${fmtFeed(-v,1)}`:''}`;
 }
-// A forecast better than any finished batch in Farm history gets a "check" chip (2026-12-03): 2702 showed
-// FCR 1.54 when the farm's best was 1.64. Not wrong by itself — but worth a look before it's believed.
+// A forecast better than any batch finished in ProdWise (learningHistory) gets a "check" chip (2026-12-03): 2702
+// showed FCR 1.54 when 2701 finished at 1.69. Not wrong by itself — but worth a look before it's believed.
 const FCR_CHECK_MARGIN=0.03;
 function fcrCheckChip(t,key){
   const v=Number(t&&t[key]);if(!(v>0))return '';
-  const past=farmHistory().map(r=>{try{return historyKpis(r);}catch(e){return null;}}).filter(k=>k&&Number(k[key])>0);
+  const past=learningHistory().map(r=>{try{return historyKpis(r);}catch(e){return null;}}).filter(k=>k&&Number(k[key])>0);
   if(!past.length)return '';
   const best=Math.min(...past.map(k=>Number(k[key])));
   if(v>best-FCR_CHECK_MARGIN)return '';
   const name=key==='fcr'?'FCR':'Cfcr2.45';
-  return ` <span class="rd-chip chk" title="${escapeAttr(`${name} ${v.toFixed(3)} would beat this farm's best finished batch (${best.toFixed(3)}) by ${(best-v).toFixed(3)}. Check the weights and silo readings before relying on it.`)}">check</span>`;
+  return ` <span class="rd-chip chk" title="${escapeAttr(`${name} ${v.toFixed(3)} would beat the best batch finished in ProdWise (${best.toFixed(3)}) by ${(best-v).toFixed(3)}. Check the weights and silo readings before relying on it.`)}">check</span>`;
 }
 function cfcrSubText(t){return `vs 2.45 kg reference`;}
 function cfcrIndSubText(t){return `vs ${t.targetKg.toFixed(2)} kg target`;}
