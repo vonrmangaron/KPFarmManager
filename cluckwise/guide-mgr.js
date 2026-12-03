@@ -101,10 +101,10 @@
           ${G.scene('feed', a, o.kg)}<p>${esc(feedTxt)}</p></div>
         <div class="gm-col">${tempCard(c, a, true, !!off)}${lightCard(c, a)}</div></div>`;
       const birds = sel ? sel.birds || 0 : 0, fg = o.feedG(a), wm = o.waterMl(a);
-      const stats = [[ICON.weight, 'g2-teal', 'Weight · target', kgTxt(o.kg(a)), '—'], [ICON.feed, 'g2-amber', 'Feed · a day', fg + ' g', birds ? fmt(birds * fg / 1000) + ' kg' : '—'],
-        [ICON.water, 'g2-blue', 'Water · a day', wm + ' ml', birds ? fmt(birds * wm / 1000) + ' L' : '—']];
-      grid += `<div class="gm-card gm-ross"><span class="g2-cap g2-teal-t">Ross 308 · day ${a}</span>${stats.map(([i, tone, k, v, tot])=>
-        `<span class="gm-rs"><span class="g2-ico ${tone}">${ic(i, 15)}</span><span class="gm-rv"><small>${k}</small><b>${v}</b></span><span class="gm-rv gm-rt"><small>whole shed</small><b>${tot}</b></span></span>`).join('')}</div>`;
+      const stats = [[ICON.weight, 'g2-teal', 'Weight · target', kgTxt(o.kg(a)), '—', '—'], [ICON.feed, 'g2-amber', 'Feed · a day', fg + ' g', birds ? fmt(birds * fg / 1000) + ' kg' : '—', fmt(fg) + ' kg'],
+        [ICON.water, 'g2-blue', 'Water · a day', wm + ' ml', birds ? fmt(birds * wm / 1000) + ' L' : '—', fmt(wm) + ' L']];
+      grid += `<div class="gm-card gm-ross"><span class="g2-cap g2-teal-t">Ross 308 · day ${a} · per bird</span>${stats.map(([i, tone, k, v, tot, k1])=>
+        `<span class="gm-rs"><span class="g2-ico ${tone}">${ic(i, 15)}</span><span class="gm-rv"><small>${k}</small><b>${v}</b></span><span class="gm-rv gm-rt"><small>whole shed</small><b>${tot}</b></span><span class="gm-rv gm-rt" title="Ross 308 a day for every 1,000 birds — the usual way to compare sheds and check the water meter"><small>per 1,000 birds</small><b>${k1}</b></span></span>`).join('')}</div>`;
     }
     return `<div class="g2 g2-wide gm gm-sheds">${bar}${head}${grid}${checkChips(o)}</div>`;
   }
@@ -396,6 +396,7 @@
   @media (max-width:760px){
     .gm-grid, .gm-grid > .gm-col, .gm-ready-l, .gm-gen, .gm-marks{ grid-template-columns:1fr; }
     .gm-tot{ margin-left:0; gap:18px; } .gm-tot b{ font-size:17px; }
+    .gm-ross > .g2-cap{ width:100%; } .gm-rs{ width:100%; display:grid; grid-template-columns:28px repeat(3,minmax(0,1fr)); gap:8px; } .gm-rt{ margin-left:0; padding-left:8px; } .gm-rv b, .gm-rt b{ font-size:15px; }
     .gm-edit{ flex-direction:column; gap:12px; }
     .gm-nav{ width:100%; flex-direction:row; overflow-x:auto; position:static; scrollbar-width:none; }
     .gm-nv{ flex-shrink:0; } .gm-nv small{ display:none; }

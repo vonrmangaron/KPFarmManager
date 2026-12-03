@@ -19,7 +19,7 @@
       feedF:'Pans still down on the litter, full of feed. Chicks walk in to eat.',
       temp:'Temperature', rh:'Humidity {rh} %', ctrl:'The shed controller should show about this.',
       light:'Lighting', lh:'{h} h light', dh:'{h} h dark', bright:'Bright — 30 to 40 lux so chicks find feed and water.', dim:'Dim — 5 to 10 lux. Dark hours all in one block.',
-      ross:'Ross 308 · day {n} · per bird', weight:'Weight', feed:'Feed', water:'Water', target:'target', aday:'a day', whole:'Whole shed today',
+      ross:'Ross 308 · day {n} · per bird', weight:'Weight', feed:'Feed', water:'Water', target:'target', aday:'a day', whole:'Whole shed today', per1k:'Per 1,000 birds', per1kTip:'Ross 308 a day for every 1,000 birds — the usual way to compare sheds and check the water meter.',
       note:"Targets from the Ross 308 handbook and your manager's settings. If the shed looks wrong, tell your manager.",
       emptyHi:'No birds yet. This is how Shed {n} should look when the chicks walk in.', ready:'Ready for chicks',
       r1t:'Heat on early', r1d:'Warm the shed for 1–2 days before chicks come. Floor 28–30°, air {t}° at chick height.',
@@ -44,7 +44,7 @@
       feedF:'Platos todavía en la cama, llenos de alimento. Los pollitos entran a comer.',
       temp:'Temperatura', rh:'Humedad {rh} %', ctrl:'El controlador del galpón debe mostrar más o menos esto.',
       light:'Iluminación', lh:'{h} h de luz', dh:'{h} h de oscuridad', bright:'Brillante: 30 a 40 lux para que encuentren agua y alimento.', dim:'Tenue: 5 a 10 lux. Las horas de oscuridad en un solo bloque.',
-      ross:'Ross 308 · día {n} · por ave', weight:'Peso', feed:'Alimento', water:'Agua', target:'objetivo', aday:'al día', whole:'Todo el galpón hoy',
+      ross:'Ross 308 · día {n} · por ave', weight:'Peso', feed:'Alimento', water:'Agua', target:'objetivo', aday:'al día', whole:'Todo el galpón hoy', per1k:'Por 1.000 aves', per1kTip:'Ross 308 al día por cada 1.000 aves.',
       note:'Objetivos del manual Ross 308 y de tu encargado. Si el galpón se ve mal, avisa al encargado.',
       emptyHi:'Todavía no hay aves. Así debe verse el Galpón {n} cuando entren los pollitos.', ready:'Listo para los pollitos',
       r1t:'Calefacción temprano', r1d:'Calienta el galpón 1–2 días antes. Piso 28–30°, aire {t}° a la altura de los pollitos.',
@@ -69,7 +69,7 @@
       feedF:'Nakababa pa ang pan sa sapin, puno ng pakain. Pumapasok ang sisiw para kumain.',
       temp:'Temperatura', rh:'Halumigmig {rh} %', ctrl:'Dapat ganito halos ang nasa controller ng kulungan.',
       light:'Ilaw', lh:'{h} oras na ilaw', dh:'{h} oras na dilim', bright:'Maliwanag — 30 hanggang 40 lux para makita ng sisiw ang pakain at tubig.', dim:'Madilim-dilim — 5 hanggang 10 lux. Isang tuloy-tuloy na bloke ang dilim.',
-      ross:'Ross 308 · araw {n} · bawat ibon', weight:'Timbang', feed:'Pakain', water:'Tubig', target:'target', aday:'bawat araw', whole:'Buong kulungan ngayon',
+      ross:'Ross 308 · araw {n} · bawat ibon', weight:'Timbang', feed:'Pakain', water:'Tubig', target:'target', aday:'bawat araw', whole:'Buong kulungan ngayon', per1k:'Bawat 1,000 ibon', per1kTip:'Ross 308 bawat araw sa bawat 1,000 ibon.',
       note:'Mga target mula sa Ross 308 at sa manager mo. Kung may mali sa kulungan, sabihan ang manager.',
       emptyHi:'Wala pang ibon. Ganito dapat ang Kulungan {n} pagdating ng sisiw.', ready:'Handa na sa sisiw',
       r1t:'Painitin nang maaga', r1d:'Painitin ang kulungan 1–2 araw bago dumating ang sisiw. Sahig 28–30°, hangin {t}° sa taas ng sisiw.',
@@ -94,7 +94,7 @@
       feedF:'Piring pakan masih di litter, penuh pakan. Anak ayam masuk untuk makan.',
       temp:'Suhu', rh:'Kelembapan {rh} %', ctrl:'Controller kandang harus menunjukkan kira-kira ini.',
       light:'Pencahayaan', lh:'{h} jam terang', dh:'{h} jam gelap', bright:'Terang — 30 sampai 40 lux agar anak ayam menemukan pakan dan air.', dim:'Redup — 5 sampai 10 lux. Jam gelap dalam satu blok.',
-      ross:'Ross 308 · hari {n} · per ekor', weight:'Bobot', feed:'Pakan', water:'Air', target:'target', aday:'per hari', whole:'Seluruh kandang hari ini',
+      ross:'Ross 308 · hari {n} · per ekor', weight:'Bobot', feed:'Pakan', water:'Air', target:'target', aday:'per hari', whole:'Seluruh kandang hari ini', per1k:'Per 1.000 ekor', per1kTip:'Ross 308 per hari untuk setiap 1.000 ekor.',
       note:'Target dari panduan Ross 308 dan manajermu. Kalau kandang terlihat salah, beri tahu manajer.',
       emptyHi:'Belum ada ayam. Begini Kandang {n} harus terlihat saat anak ayam masuk.', ready:'Siap untuk DOC',
       r1t:'Pemanas lebih awal', r1d:'Hangatkan kandang 1–2 hari sebelum DOC datang. Lantai 28–30°, udara {t}° setinggi anak ayam.',
@@ -316,6 +316,9 @@
           <div class="g2-stat g2-amber"><span class="g2-dot">${ic(ICON.feed, 18)}</span><span class="g2-k">${esc(tt('feed'))}</span><b>${fg} g</b><span class="g2-u">${esc(tt('aday'))}</span></div>
           <div class="g2-stat g2-blue"><span class="g2-dot">${ic(ICON.water, 18)}</span><span class="g2-k">${esc(tt('water'))}</span><b>${wm} ml</b><span class="g2-u">${esc(tt('aday'))}</span></div>
         </div>
+        <div class="g2-whole" title="${esc(tt('per1kTip'))}"><span class="g2-small"><b>${esc(tt('per1k'))}</b></span>
+          <span class="g2-line"><span class="g2-ico g2-amber g2-sm">${ic(ICON.feed, 16)}</span><span>${esc(tt('feed'))}</span><b>${fmt(fg)} kg</b></span>
+          <span class="g2-line"><span class="g2-ico g2-blue g2-sm">${ic(ICON.water, 16)}</span><span>${esc(tt('water'))}</span><b>${fmt(wm)} L</b></span></div>
         ${sh.birds ? `<div class="g2-whole"><span class="g2-small"><b>${esc(tt('whole'))}</b></span>
           <span class="g2-line"><span class="g2-ico g2-amber g2-sm">${ic(ICON.feed, 16)}</span><span>${esc(tt('feed'))}</span><b>${fmt(sh.birds * fg / 1000)} kg</b></span>
           <span class="g2-line"><span class="g2-ico g2-blue g2-sm">${ic(ICON.water, 16)}</span><span>${esc(tt('water'))}</span><b>${fmt(sh.birds * wm / 1000)} L</b></span></div>` : ''}
