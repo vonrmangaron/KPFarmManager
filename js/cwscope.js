@@ -8,21 +8,24 @@
 //   · vh / vw → #cwRoot's size (cqh / cqw); the phone's safe-area insets → 0 (ProdWise keeps #cwRoot clear of them)
 // :where() adds nothing to a rule's weight, so Tasks' own rules win and lose against each other exactly as before.
 (function(root){
+  // #cwDrag: the card copy that follows the finger while a task is dragged sits outside #cwRoot (Sortable puts it on
+  // the page body), so Tasks' rules reach it there too (2026-12-05)
+  const R=':where(#cwRoot,#cwDrag)';
   function splitSel(sel){const out=[];let d=0,cur='',q=null;for(const ch of sel){if(q){cur+=ch;if(ch===q)q=null;continue;}if(ch==='"'||ch==="'"){q=ch;cur+=ch;continue;}if(ch==='('||ch==='[')d++;else if(ch===')'||ch===']')d--;if(ch===','&&!d){out.push(cur.trim());cur='';}else cur+=ch;}if(cur.trim())out.push(cur.trim());return out;}
   function compoundEnd(s,i){let d=0;for(;i<s.length;i++){const c=s[i];if(c==='('||c==='[')d++;else if(c===')'||c===']')d--;else if(!d&&/[\s>+~]/.test(c))return i;}return i;}
   function scopeOne(sel){
     let s=sel.trim(),pre='';
     if(/^(html|:root)(?![\w-])/.test(s)){
       const e=compoundEnd(s,0),c=s.slice(0,e),rest=s.slice(e).trim();
-      if(c.startsWith(':root')){const tail=c.slice(5);if(!rest)return '.cw-root:where(#cwRoot)'+tail;pre=':root'+tail+' ';s=rest;}
-      else{if(!rest)return c==='html'?'div:where(#cwRoot)':c+' :where(#cwRoot)';pre=c+' ';s=rest;}
+      if(c.startsWith(':root')){const tail=c.slice(5);if(!rest)return '.cw-root'+R+tail;pre=':root'+tail+' ';s=rest;}
+      else{if(!rest)return c==='html'?'div'+R:c+' '+R;pre=c+' ';s=rest;}
       if(s.startsWith('>'))s=s.slice(1).trim();
     }
-    if(/^body(?![\w-])/.test(s)){const e=compoundEnd(s,0);return pre+'div:where(#cwRoot)'+s.slice(4,e)+s.slice(e);}
-    return pre+':where(#cwRoot) '+s;
+    if(/^body(?![\w-])/.test(s)){const e=compoundEnd(s,0);return pre+'div'+R+s.slice(4,e)+s.slice(e);}
+    return pre+R+' '+s;
   }
   const scopeSel=sel=>splitSel(sel).map(scopeOne);
-  const isRootSel=s=>!s.includes(':where(#cwRoot) ');
+  const isRootSel=s=>!s.includes(R+' ');
   function fixDecl(t){
     return t.replace(/env\(\s*safe-area-inset-[a-z]+\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)/g,(_,fb)=>fb?fb.trim():'0px')
       .replace(/(-?\d*\.?\d+)(?:d|s|l)?vh\b/g,'$1cqh').replace(/(-?\d*\.?\d+)(?:d|s|l)?vw\b/g,'$1cqw');

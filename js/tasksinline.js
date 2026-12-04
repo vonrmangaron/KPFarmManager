@@ -27,9 +27,9 @@ function cwInlineWanted(){
 // ── ProdWise's own style sheets: never inside #cwRoot (the fence goes on the element a rule styles, before any ::pseudo-element) ──
 const CW_PSEUDO_EL=/(::?(?:before|after|first-line|first-letter|placeholder|selection|marker|backdrop|file-selector-button|-webkit-[\w-]+|-moz-[\w-]+))+$/;
 function cwFenceOne(sel){
-  if(sel.includes('#cwRoot'))return sel;
+  if(sel.includes('#cwRoot')||sel.includes('#cwDrag'))return sel;
   const m=sel.match(CW_PSEUDO_EL),base=m?sel.slice(0,m.index):sel,pe=m?m[0]:'';
-  return (base||'*')+':where(:not(#cwRoot, #cwRoot *))'+pe;
+  return (base||'*')+':where(:not(#cwRoot, #cwRoot *, #cwDrag, #cwDrag *))'+pe;
 }
 const cwFenceSel=sel=>CWScope.splitSel(sel).map(cwFenceOne).join(', ');
 function cwFenceRules(rules){for(const r of rules){if(r.selectorText!==undefined){try{r.selectorText=cwFenceSel(r.selectorText);}catch(e){}if(r.cssRules&&r.cssRules.length)cwFenceRules(r.cssRules);}else if(r.cssRules)cwFenceRules(r.cssRules);}}
@@ -165,3 +165,30 @@ body.pw-tasks-slot .st2-slot-wait{visibility:hidden}`;
 // a phone — so a sideways swipe or a scroll-into-view slid all of Tasks left (the Maintenance board half off the
 // screen with an empty strip on the right). overflow-x:hidden stops swipes; this puts it back if code scrolls it.
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.id==='cwRoot'&&t.scrollLeft)t.scrollLeft=0;},true);
+// The card that follows the finger while a task is dragged (2026-12-05). Tasks' drag lists put that copy on the page
+// body (Sortable fallbackOnBody), outside #cwRoot, where Tasks' styles don't reach: it showed unstyled, its icon at full
+// size. It goes into #cwDrag instead: Tasks' rules reach it there (js/cwscope.js), with #cwRoot's classes (theme) and
+// width (so its width rules answer the same). #cwDrag sits at the screen's top-left corner with no size of its own, so
+// the copy's screen position is unchanged (an iPhone's page-placed copy: #cwDrag moves up by the page's scroll); nothing in it takes a tap.
+(function(){
+  const st=document.createElement('style');st.id='cwDragCss';
+  st.textContent='#cwDrag{position:fixed!important;left:0;top:0;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;overflow:visible!important;pointer-events:none!important;z-index:6000!important;container:cwroot/inline-size}';
+  document.head.appendChild(st);
+  let fromTasks=false;
+  document.addEventListener('pointerdown',e=>{fromTasks=!!(cwInline&&cwInline.root&&cwInline.root.contains(e.target));},true);
+  document.addEventListener('touchstart',e=>{fromTasks=!!(cwInline&&cwInline.root&&cwInline.root.contains(e.target));},{capture:true,passive:true});
+  function host(){
+    let h=document.getElementById('cwDrag');
+    if(!h){h=document.createElement('div');h.id='cwDrag';h.setAttribute('aria-hidden','true');document.body.appendChild(h);}
+    h.className=cwInline.root.className;h.style.width=cwInline.root.clientWidth+'px';return h;
+  }
+  new MutationObserver(ms=>{
+    if(!fromTasks||!cwInline||!cwInline.root)return;
+    for(const m of ms)for(const n of m.addedNodes)
+      if(n.nodeType===1&&n.parentNode===document.body&&n.classList.contains('sortable-fallback')){
+        // on iPhone Sortable places the copy from the page's top (absolute), elsewhere from the screen's (fixed)
+        const h=host(),abs=getComputedStyle(n).position==='absolute';
+        h.style.left=(abs?-window.scrollX:0)+'px';h.style.top=(abs?-window.scrollY:0)+'px';h.appendChild(n);
+      }
+  }).observe(document.body,{childList:true});
+})();
