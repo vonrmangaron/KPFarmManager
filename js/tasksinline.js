@@ -169,10 +169,11 @@ document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.id==='cwRoot'&&t
 // body (Sortable fallbackOnBody), outside #cwRoot, where Tasks' styles don't reach: it showed unstyled, its icon at full
 // size. It goes into #cwDrag instead: Tasks' rules reach it there (js/cwscope.js), with #cwRoot's classes (theme) and
 // width (so its width rules answer the same). #cwDrag sits at the screen's top-left corner with no size of its own, so
-// the copy's screen position is unchanged (an iPhone's page-placed copy: #cwDrag moves up by the page's scroll); nothing in it takes a tap.
+// the copy's screen position is unchanged (an iPhone's page-placed copy: #cwDrag moves up by the page's scroll); nothing in it takes a tap. Tasks' page-wide rules (the page glow and backdrop it draws with ::before/::after) are
+// off on #cwDrag: on 5 Dec they filled the whole screen while dragging.
 (function(){
   const st=document.createElement('style');st.id='cwDragCss';
-  st.textContent='#cwDrag{position:fixed!important;left:0;top:0;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;overflow:visible!important;pointer-events:none!important;z-index:6000!important;container:cwroot/inline-size}';
+  st.textContent='#cwDrag{position:fixed!important;left:0;top:0;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;overflow:visible!important;pointer-events:none!important;z-index:6000!important;container:cwroot/inline-size}#cwDrag::before,#cwDrag::after{content:none!important;display:none!important}';
   document.head.appendChild(st);
   let fromTasks=false;
   document.addEventListener('pointerdown',e=>{fromTasks=!!(cwInline&&cwInline.root&&cwInline.root.contains(e.target));},true);
@@ -180,7 +181,7 @@ document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.id==='cwRoot'&&t
   function host(){
     let h=document.getElementById('cwDrag');
     if(!h){h=document.createElement('div');h.id='cwDrag';h.setAttribute('aria-hidden','true');document.body.appendChild(h);}
-    h.className=cwInline.root.className;h.style.width=cwInline.root.clientWidth+'px';return h;
+    h.className=[...cwInline.root.classList].filter(c=>c!=='cw-slot').join(' ');h.style.width=cwInline.root.clientWidth+'px';return h;
   }
   new MutationObserver(ms=>{
     if(!fromTasks||!cwInline||!cwInline.root)return;
