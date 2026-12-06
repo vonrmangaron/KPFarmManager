@@ -677,6 +677,14 @@ console.log('33. Next silo: picked silo opens when the open one runs out; empty-
   ok(r&&r.tag&&r.ebLine,'reading sheet: Next button + badge on the picked silo, "Empty by" on the open silo');
 }
 
+console.log('34. Compare feed on a phone: view only — pair cards, one row per day, no buttons that change anything');
+{
+  const h=run('compareViewHtml','(()=>{feedCompareState.phoneDays=7;return compareViewHtml();})()');
+  ok(typeof h==='string'&&(h.match(/class="cmpv-row(?: today)?"/g)||[]).length===7,'7 day rows');
+  ok(h&&(h.match(/data-cmp-pair=/g)||[]).length===4&&!/NaN|undefined/.test(h),'four pair cards, no NaN');
+  ok(h&&!/data-load-edit|data-remove-test|data-global-autofill|data-inline/.test(h),'nothing to edit in the phone view');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

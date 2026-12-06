@@ -2134,8 +2134,37 @@ function changeSiloSetting(key,delta){
   if(feedCompareState.modalOpen)renderCompareModalBody();
   render();
 }
+// Compare feed on a phone: view only (2026-12-06, approved mockup). Four pair cards (now, low from, next load) and one
+// table: a row per day, a column per pair, the feed left at the end of the day coloured by level, loads marked. Same
+// forecast as the computer version (real loads only, no test deliveries); nothing here changes anything.
+function compareViewHtml(){
+  const days=feedCompareState.phoneDays===14?14:7;const today=dateOnly(new Date());
+  const t1=kg=>(Math.round(kg/100)/10).toFixed(1);
+  const fc=[1,2,3,4].map(g=>{const has=shedsForGroup(g).some(s=>s.placementDate)&&!!latestReading(g);
+    if(!has)return {g,has};const f=computeSiloForecast(g,{start:0,end:days-1},{realOnly:true});return {g,has,rows:f.rows};});
+  const cards=fc.map(x=>{
+    if(!x.has)return `<button type="button" class="cmpv-card" data-cmp-pair="${x.g}"><b>${pairLabel(x.g)}</b><span class="cmpv-now">—</span><span class="cmpv-out">No reading</span></button>`;
+    const now=currentBalanceKg(x.g);const low=x.rows.find(r=>r.level==='low'||r.level==='empty');const nx=x.rows.find(r=>r.delivery>0.5);
+    const lowDays=low?daysBetween(today,dateOnly(low.date)):null;
+    const out=low?`<span class="cmpv-out ${lowDays<=2?'bad':'warn'}">${lowDays<=0?'Low today':'Low from '+escapeHtml(fmtShortNoYear(low.date))}</span>`:`<span class="cmpv-out ok">Enough for ${days}+ days</span>`;
+    return `<button type="button" class="cmpv-card" data-cmp-pair="${x.g}" title="Open ${escapeAttr(pairLabel(x.g))}"><b>${pairLabel(x.g)}</b><span class="cmpv-now">${now!=null?t1(now)+' t now':'—'}</span>${out}<span class="cmpv-next">${nx?'Next load '+escapeHtml(fmtShortNoYear(nx.date))+' · +'+t1(nx.delivery).replace(/\.0$/,'')+' t':'No load booked'}</span></button>`;}).join('');
+  const rows=[];for(let i=0;i<days;i++){const D=addDays(today,i);
+    const cells=fc.map(x=>{if(!x.has)return '<span class="cmpv-c none">—</span>';const r=x.rows[i];if(!r||r.balance==null)return '<span class="cmpv-c none">—</span>';
+      const lv=r.level==='empty'||r.balance<=0?'bad':r.level==='low'?'warn':'ok';
+      return `<span class="cmpv-c ${lv}" title="${escapeAttr(pairLabel(x.g)+', '+fmtShortNoYear(D)+': '+fmtFeed(r.balance,0)+' left'+(r.delivery>0.5?' after a '+fmtFeed(r.delivery,0)+' load':''))}">${t1(r.balance)}${r.delivery>0.5?`<small>+${t1(r.delivery).replace(/\.0$/,'')}</small>`:''}</span>`;}).join('');
+    rows.push(`<div class="cmpv-row${i===0?' today':''}"><span class="cmpv-day">${escapeHtml(fmtShortNoYear(D).replace(/^(\w+) (\d+).*$/,'$1 $2'))}</span>${cells}</div>`);}
+  return `<div class="cmpv">
+    <p class="cmpv-sub">Feed left in the silos at the end of each day.</p>
+    <div class="cmpv-cards">${cards}</div>
+    <div class="cmpv-days" role="group" aria-label="Days shown"><button type="button" data-cmp-days="7" class="${days===7?'on':''}" aria-pressed="${days===7}">7 days</button><button type="button" data-cmp-days="14" class="${days===14?'on':''}" aria-pressed="${days===14}">14 days</button></div>
+    <div class="cmpv-table"><div class="cmpv-row head"><span class="cmpv-day">Day</span>${[1,2,3,4].map(g=>`<span class="cmpv-h">${SILO_GROUP_SHEDS[g].join('–')}</span>`).join('')}</div>${rows.join('')}</div>
+    <div class="cmpv-key"><span><i class="ok"></i>OK</span><span><i class="warn"></i>Below safety stock</span><span><i class="bad"></i>Runs out</span><span><b>+30</b> load (t) that day</span></div>
+    <p class="cmpv-note">Tonnes, from the latest silo reading, the booked loads and the birds' daily feed. View only: plan loads in Feed loads or on a computer. Tap a pair for its page.</p>
+  </div>`;
+}
 function renderCompareModalBody(){
   const body=document.getElementById('compareFeedBody');if(!body)return;
+  if(comparePhone()){body.innerHTML=compareViewHtml();return;}
   // Determine the "current" group for highlighting — null when we're not
   // on a group page, so nothing gets wrongly tagged as "Current".
   // (Previously this read activeTab.replace('g','') which became NaN on

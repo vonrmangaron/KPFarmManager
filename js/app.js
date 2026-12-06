@@ -151,6 +151,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(e.target.closest('#toolsCompareBtn')){openCompareModal();return;}
     const groupCard=e.target.closest('[data-compare-group]');
     if(groupCard){const g=Number(groupCard.dataset.compareGroup);if(Number.isFinite(g)&&g>=1&&g<=4)toggleCompareGroup(g);return;}
+    const cmpDays=e.target.closest('[data-cmp-days]');if(cmpDays){feedCompareState.phoneDays=Number(cmpDays.dataset.cmpDays);renderCompareModalBody();return;}
+    const cmpPair=e.target.closest('[data-cmp-pair]');if(cmpPair){closeCompareModal();activeTab='g'+cmpPair.dataset.cmpPair;render();return;}
     const layoutBtn=e.target.closest('[data-compare-layout]');
     if(layoutBtn){const mode=layoutBtn.dataset.compareLayout;if(['stacked','grid'].includes(mode)){feedCompareState.layoutMode=mode;renderCompareModalBody();}return;}
 
