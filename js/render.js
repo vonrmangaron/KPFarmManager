@@ -1481,8 +1481,10 @@ function siloLevelCardHtml(g){
     if(starter===n)return {kind:'starter',text:'Starter'};
     return {kind:'closed',text:r.kg[i]>0.5?'Closed':'Empty'};
   };
+  let ebBy={};try{ebBy=openSiloEmptyBy(g);}catch(e){}
   const silos=[0,1,2].map(i=>{const k=cur.kg[i];const d=siloDrawingHtml(k,badgeFor(cur,i));
-    return `<div class="sl-silo">${d.html}<div class="sl-meta"><span class="sl-name">Silo ${siloNumber(g,i+1)}</span><span class="sl-kg${k<4000&&k>0.5?' low':''}">${fmtFeed(k,0)}</span><span class="sl-win-l">${d.win}</span></div></div>`;}).join('');
+    const eb=(cur.open||[]).includes(i+1)&&ebBy[i+1]&&dateOnly(ebBy[i+1])>=dateOnly(cur.date)?`<span class="sl-eb" title="Expected to run empty that day (this reading, loads booked into it, the birds' daily feed)">Empty by ${escapeHtml(fmtShortNoYear(ebBy[i+1]))}</span>`:'';
+    return `<div class="sl-silo">${d.html}<div class="sl-meta"><span class="sl-name">Silo ${siloNumber(g,i+1)}</span><span class="sl-kg${k<4000&&k>0.5?' low':''}">${fmtFeed(k,0)}</span><span class="sl-win-l">${d.win}</span>${eb}</div></div>`;}).join('');
   const st=statusOf(cur);
   const lasts=(()=>{const ne=nextEat(cur.date);return ne?cur.total/ne:null;})();
   const chip=cur.isReading?['muted','Your reading']:st==='empty'?['bad','Empty — feed runs out']:st==='low'?['warn','Below safety stock — order']:['ok','OK'];

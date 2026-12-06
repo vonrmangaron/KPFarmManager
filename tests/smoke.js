@@ -641,6 +641,37 @@ console.log('32. A past truck not ticked Received: bell alert + Home row; ticked
   ok(r&&r.n2===0,'no alert once ticked; a future truck never alerts');
 }
 
+console.log('33. Next silo: picked silo opens when the open one runs out; empty-by date; starter warning only; saved to the cloud');
+{
+  const r=run('next silo',`(()=>{const T=dateOnly(new Date()),keepL=farmLoads.slice(),keepS=JSON.stringify(siloData[1]),keepP=JSON.stringify(predState.nextSilo||null),keepSt=JSON.stringify(predState.starterSilo);
+    farmLoads=[];predState.starterSilo={1:null,2:null,3:null,4:null};
+    siloData[1]={readings:[{date:iso(T),time:'am',silo1Rings:2,silo2Rings:4,silo3Rings:1,open:[1]}],deliveries:[]};
+    predState.nextSilo={1:null,2:null,3:null,4:null};
+    const auto=siloLevelPlan(1,{until:addDays(T,20)});
+    predState.nextSilo[1]=2;const pick2=siloLevelPlan(1,{until:addDays(T,20)});
+    predState.nextSilo[1]=3;const pick3=siloLevelPlan(1,{until:addDays(T,20)});
+    const sw=p=>{const row=p.days.find(x=>(x.sw||[]).length);return row?row.sw[0]:null;};
+    const eb=openSiloEmptyBy(1)[1];const firstEmpty=pick3.days.find(x=>x.kg[0]<=0.5);
+    // the total feed doesn't depend on which silo opens
+    const tot=p=>Math.round(p.days[p.days.length-1].total);
+    // starter warning: only for the starter silo inside its window
+    predState.starterSilo[1]=2;const w0=nextSiloStarterWarning(1,3);const win=starterWindowStart(1);const w1=nextSiloStarterWarning(1,2);
+    // saved with the batch and read back
+    predState.nextSilo[1]=3;const pay=buildCloudPayload();const saved=pay.predictions&&pay.predictions.nextSilo;
+    predState.nextSilo={1:null,2:null,3:null,4:null};applyStarterPrefs({nextSilo:saved});const back=predState.nextSilo[1];
+    // the reading sheet shows it
+    predState.nextSilo[1]=2;const row=siloRowHtml(1,2),openRow=siloRowHtml(1,1);
+    farmLoads=keepL;siloData[1]=JSON.parse(keepS);predState.nextSilo=JSON.parse(keepP)||{1:null,2:null,3:null,4:null};predState.starterSilo=JSON.parse(keepSt);
+    return {autoNext:auto.start.next,sw2:sw(pick2),sw3:sw(pick3),next3:pick3.start.next,eb:eb&&iso(eb),fe:firstEmpty&&iso(firstEmpty.date),same:tot(auto)===tot(pick3),w0,w1,inWin:!!win&&T>=win,saved:saved&&saved[1],back,tag:/silo-next-tag/.test(row)&&/sos-next on/.test(row),ebLine:/Empty by/.test(openRow)};})()`);
+  ok(r&&r.sw2===2&&r.sw3===3,'the silo picked as Next opens when the open one runs out (2 → '+(r&&r.sw2)+', 3 → '+(r&&r.sw3)+'; auto '+(r&&r.autoNext)+')');
+  ok(r&&r.next3===3,'the plan names the picked silo as next');
+  ok(r&&r.eb&&r.eb===r.fe,'empty-by date = the day the open silo runs out ('+(r&&r.eb)+')');
+  ok(r&&r.same,'the pair\'s feed total is the same whichever silo opens');
+  ok(r&&r.w0===''&&(r.inWin?/starter silo/.test(r.w1):r.w1===''),'starter silo picked as Next: a warning inside its window only, never a block');
+  ok(r&&r.saved===3&&r.back===3,'the choice is saved with the batch (cloud) and read back');
+  ok(r&&r.tag&&r.ebLine,'reading sheet: Next button + badge on the picked silo, "Empty by" on the open silo');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

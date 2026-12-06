@@ -50,6 +50,7 @@ function buildCloudPayload(){
       siloConfidencePct:predState.siloConfidencePct,
       deliveryTiming:predState.deliveryTiming,
       starterSilo:{...predState.starterSilo},
+      nextSilo:{...(predState.nextSilo||{})},
       starterBufferDays:predState.starterBufferDays,
       siloStart:predState.siloStart,
       safetyDays:predState.safetyDays,

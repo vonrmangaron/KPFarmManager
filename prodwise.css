@@ -3869,6 +3869,7 @@ body.theme-dark .sl-b-open{color:#1A2438;}
 .sl-kg{font:800 18px 'Sora',sans-serif;color:var(--ink);}
 .sl-kg.low{color:var(--danger);}
 .sl-win-l{font-size:11.5px;color:var(--muted);}
+.sl-eb{font-size:11.5px;font-weight:700;color:var(--primary-dark);}body.theme-dark .sl-eb{color:var(--primary);}
 .sl-side{flex:0 1 260px;display:flex;flex-direction:column;gap:10px;min-width:220px;}
 .sl-total{font:800 32px 'Sora',sans-serif;color:var(--ink);line-height:1.1;}
 .sl-chip{align-self:flex-start;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap;}
@@ -7220,6 +7221,15 @@ body.theme-dark .sos-btn.sos-open.on{background:var(--primary);color:#1A2438;}
 .sos-btn.sos-closed.on{background:var(--surface-soft);color:var(--ink);}
 .sos-btn.sos-held.on{background:var(--held);color:#fff;}
 body.theme-dark .sos-btn.sos-held.on{color:#101A2C;}
+/* Next silo (2026-12-06): picked to open when the open silo runs out; the open silo shows its empty-by day */
+.sos-btn.sos-next.on{background:var(--primary-soft);color:var(--primary-dark);box-shadow:inset 0 0 0 1.5px var(--primary);}
+body.theme-dark .sos-btn.sos-next.on{color:var(--primary);}
+.silo-next-tag{display:inline-block;padding:1px 7px;border-radius:999px;border:1.5px solid var(--primary);background:var(--primary-soft);color:var(--primary-dark);font:800 9.5px "Sora",sans-serif;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle;margin-left:2px;}
+body.theme-dark .silo-next-tag{color:var(--primary);}
+.silo-next-tag.auto{background:transparent;border-color:var(--line);color:var(--muted);}
+.sms-empty-by{margin-top:8px;font-size:13px;color:var(--ink);}
+.sms-empty-by b{font-weight:800;color:var(--primary-dark);}
+body.theme-dark .sms-empty-by b{color:var(--primary);}
 .sms-silo-row.held{border:1.5px dashed var(--held-line);background:var(--held-soft);border-radius:12px;padding:8px 10px;}
 .silo-held-tag{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--held-soft);border:1px solid var(--held-line);color:var(--held);font:700 11px 'Inter',sans-serif;}
 .sms-held-note{margin-top:6px;font-size:12.5px;color:var(--held);line-height:1.4;}

@@ -732,6 +732,10 @@ function starterWindowStart(g){
   return s;
 }
 function isNextBatchStarter(l,g,win){return l.feedType==='starter'&&win&&dateOnly(l.date)>=win;}
+// Next silo to open (2026-12-06): picked in the Silo reading sheet (Open | Next | Closed | Held). Empty = the app's
+// own order (the oldest feed first). It only changes which silo opens when the open one runs out — the pair's total
+// feed, orders and run-out dates don't depend on which silo the birds eat from.
+function nextSiloChoice(g){const n=Number(predState.nextSilo&&predState.nextSilo[g]);return n>=1&&n<=3?n:null;}
 // opts: {until: Date, excludeLoadId}
 function siloLevelPlan(g,opts){
   const o=opts||{};const r=latestReading(g);if(!r)return null;
@@ -749,6 +753,10 @@ function siloLevelPlan(g,opts){
   if(!open.length){const c=[0,1,2].filter(i=>kg[i]>0&&!held.has(i)).sort((a,b)=>((a===starter-1)-(b===starter-1))||(kg[a]-kg[b]));if(c.length)open=[c[0]];}
   const locked=new Set();// starter silo holding next batch's starter: never drawn
   let queue=[0,1,2].filter(i=>kg[i]>0&&!open.includes(i)&&!held.has(i)).sort((a,b)=>(lastFill[a]-lastFill[b])||(a-b));
+  // the silo picked as Next goes to the front of the queue (also when a load fills it later), until it opens
+  const pickI=nextSiloChoice(g)!=null?nextSiloChoice(g)-1:null;let pickLive=pickI!=null&&!open.includes(pickI)&&!held.has(pickI);
+  const enq=i=>{if(pickLive&&i===pickI)queue.unshift(i);else queue.push(i);};
+  if(pickLive&&queue.includes(pickI))queue=[pickI,...queue.filter(i=>i!==pickI)];
   const pickTarget=(n,amt)=>{
     if(n)return n-1;
     if(open.length&&SILO_CAP_KG-kg[open[0]]>=amt)return open[0];
@@ -764,15 +772,15 @@ function siloLevelPlan(g,opts){
       targets.forEach(i=>{if(left<=0.5||i==null)return;const room=Math.max(0,SILO_CAP_KG-kg[i]);const put=Math.min(room,left);kg[i]+=put;left-=put;
         row.del.push({silo:i+1,kg:put,feedType:l.feedType,loadId:l.id,set:!!list.length});
         if(i===starter-1&&nb){locked.add(i);open=open.filter(x=>x!==i);queue=queue.filter(x=>x!==i);}
-        else if(!open.includes(i)&&!queue.includes(i)&&!locked.has(i)&&!held.has(i))queue.push(i);});
+        else if(!open.includes(i)&&!queue.includes(i)&&!locked.has(i)&&!held.has(i))enq(i);});
       if(left>0.5){const last=targets[targets.length-1];row.overflow.push({silo:last+1,kg:left});
         const j=[0,1,2].filter(x=>!targets.includes(x)&&x!==starter-1&&!held.has(x)).sort((a,b)=>kg[a]-kg[b])[0];
-        if(j!=null){const put=Math.min(left,Math.max(0,SILO_CAP_KG-kg[j]));kg[j]+=put;row.del.push({silo:j+1,kg:put,feedType:l.feedType,loadId:l.id,set:false,spill:true});if(!open.includes(j)&&!queue.includes(j)&&!held.has(j))queue.push(j);}}
+        if(j!=null){const put=Math.min(left,Math.max(0,SILO_CAP_KG-kg[j]));kg[j]+=put;row.del.push({silo:j+1,kg:put,feedType:l.feedType,loadId:l.id,set:false,spill:true});if(!open.includes(j)&&!queue.includes(j)&&!held.has(j))enq(j);}}
     });
     let rem=eatOn?groupDailyFeedOn(sheds,D):0;row.eat=rem;
     let guard=0;
     while(rem>0.5&&guard++<12){
-      if(!open.length){if(!queue.length)break;open=[queue.shift()];row.sw.push(open[0]+1);}
+      if(!open.length){if(!queue.length)break;open=[queue.shift()];if(open[0]===pickI)pickLive=false;row.sw.push(open[0]+1);}
       const per=rem/open.length;
       open.forEach(i=>{const t=Math.min(kg[i],per);kg[i]-=t;rem-=t;});
       open=open.filter(i=>kg[i]>0.5);[0,1,2].forEach(i=>{if(kg[i]<=0.5)kg[i]=0;});
@@ -781,7 +789,7 @@ function siloLevelPlan(g,opts){
     row.total=kg[0]+kg[1]+kg[2];return row;
   };
   const days=[];
-  const start={date:D0,kg:kg.slice(),open:open.map(i=>i+1),marked:!!marked,next:queue.length?queue[0]+1:null,total:kg[0]+kg[1]+kg[2],held:[...held].map(i=>i+1),heldKg:[...held].reduce((a,i)=>a+kg[i],0)};
+  const start={date:D0,kg:kg.slice(),open:open.map(i=>i+1),marked:!!marked,next:queue.length?queue[0]+1:null,nextPicked:pickLive&&queue[0]===pickI,total:kg[0]+kg[1]+kg[2],held:[...held].map(i=>i+1),heldKg:[...held].reduce((a,i)=>a+kg[i],0)};
   if(readingIsMorning(r)){
     // morning reading: today's delivery (if not in yet) and today's feed still to come
     const inc=readingIncludesDayDelivery(r,g);const row=step(D0,!inc,true);days.push(row);
@@ -797,6 +805,14 @@ function heldOutlook(g,plan){
   for(const row of p.days){if(dateOnly(row.date)<today)continue;if(!row.held||!row.held.length)break;if(row.short>0.5){runOut=dateOnly(row.date);break;}}
   const now=siloPlanOn(p,today)||p.start;
   return {g,silos:(now.held||p.start.held),kg:now.held&&now.held.length?now.heldKg:0,release:p.rel,runOut,openSilos:[1,2,3].filter(n=>!(now.held||[]).includes(n)&&now.kg[n-1]>0.5)};
+}
+// The day each open silo is expected to run empty (2026-12-06): from the silo plan (the reading, the loads booked
+// into each silo, the birds' daily feed by age). {n: Date|null} — null = not within the next 45 days.
+function openSiloEmptyBy(g){
+  const today=dateOnly(new Date());const p=siloLevelPlan(g,{until:addDays(today,45)});if(!p)return {};
+  const now=siloPlanOn(p,addDays(today,-1))||p.start;const out={};
+  (now.open||[]).forEach(n=>{out[n]=null;for(const row of p.days){if(dateOnly(row.date)<today)continue;if(row.kg[n-1]<=0.5){out[n]=dateOnly(row.date);break;}}});
+  return out;
 }
 function siloPlanOn(plan,D){if(!plan)return null;const t=iso(D);for(let i=plan.days.length-1;i>=0;i--)if(iso(plan.days[i].date)<=t)return plan.days[i];return iso(plan.start.date)<=t?plan.start:null;}
 // Is the starter silo empty in time for the next batch?

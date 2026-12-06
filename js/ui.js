@@ -2436,13 +2436,28 @@ function siloOpenSegHtml(g,n){
   const r=latestReading(g);if(!r)return '<span class="lbl">This silo</span>';
   const held=heldSilosOf(g,r).includes(n);
   const od=openSilosDisplay(g);const on=!held&&od.set.includes(n);const auto=on&&od.auto;
-  const st=held?'held':on?'open':'closed';
+  const st=held?'held':on?'open':nextSiloChoice(g)===n?'next':'closed';
   const b=(k,lbl,tip)=>`<button type="button" class="sos-btn sos-${k}${st===k?' on':''}${k==='open'&&auto?' auto':''}" data-silo-state="${g}|${n}|${k}" aria-pressed="${st===k&&!(k==='open'&&auto)}" title="${escapeAttr(tip)}">${k==='open'&&auto?'Open?':lbl}</button>`;
-  return `<span class="silo-open-seg" role="group" aria-label="Silo ${siloNumber(g,n)}: open, closed or held">${b('open','Open',auto?'Guessed open — tap to confirm':'The birds are eating from this silo (one or two can be open)')}${b('closed','Closed','Has feed, not open yet — opens when the open silo runs out')}${b('held','Held','Feed kept back (e.g. last batch\'s leftover): counted when you order, not eaten until it opens — on the first Finisher load, or tap Open')}</span>`;
+  return `<span class="silo-open-seg" role="group" aria-label="Silo ${siloNumber(g,n)}: open, next, closed or held">${b('open','Open',auto?'Guessed open — tap to confirm':'The birds are eating from this silo (one or two can be open)')}${b('next','Next','Opens next, when the open silo runs out — tap again to let the app choose (oldest feed first)')}${b('closed','Closed','Has feed, not open yet — opens when the open silo runs out')}${b('held','Held','Feed kept back (e.g. last batch\'s leftover): counted when you order, not eaten until it opens — on the first Finisher load, or tap Open')}</span>`;
 }
 function setSiloState(g,n,k){
   const r=latestReading(g);if(!r){showToast('Record a silo reading first.',true);return;}
   const held=heldSilosOf(g,r);
+  // Next (2026-12-06): which silo opens when the open one runs out. Tap again to clear (the app's own order).
+  const setNext=v=>{predState.nextSilo={1:null,2:null,3:null,4:null,...(predState.nextSilo||{}),[g]:v};savePredState();};
+  if(k==='next'){
+    if(nextSiloChoice(g)===n){setNext(null);delete siloLevelSel[g];schedulePush();render();renderSiloModalBody();showToast(`${pairLabel(g)}: the app picks the next silo again (oldest feed first).`);return;}
+    const od=openSilosDisplay(g);
+    if(od.set.includes(n)&&!od.auto){showToast(`Silo ${siloNumber(g,n)} is open now — pick a closed silo to open next.`,true);return;}
+    const w=nextSiloStarterWarning(g,n);
+    if(w&&!confirm(w+'\n\nOpen it next anyway?'))return;
+    if(held.includes(n)){r.held=held.filter(x=>x!==n);if(!r.held.length)delete r.held;saveSiloData();}
+    // the app had guessed this silo open: the other silo with feed (fewest rings) is the open one instead
+    if(od.auto&&od.set.includes(n)){const h=heldSilosOf(g,r);const o=[1,2,3].filter(x=>x!==n&&!h.includes(x)&&ringsToKg(r['silo'+x+'Rings'])>0.5).sort((a,b)=>ringsToKg(r['silo'+a+'Rings'])-ringsToKg(r['silo'+b+'Rings']))[0];if(o){r.open=[o];saveSiloData();}}
+    setNext(n);delete siloLevelSel[g];schedulePush();render();renderSiloModalBody();
+    showToast(`Silo ${siloNumber(g,n)} opens next, when the open silo runs out.`);return;
+  }
+  if(nextSiloChoice(g)===n)setNext(null);
   if(k==='held'){
     if(ringsToKg(r['silo'+n+'Rings'])<=0.5){showToast('An empty silo can\'t be held.',true);return;}
     r.held=[...new Set([...held,n])].sort();
@@ -2453,6 +2468,12 @@ function setSiloState(g,n,k){
   if(held.includes(n)){r.held=held.filter(x=>x!==n);saveSiloData();}
   setSiloOpen(g,n,k==='open');
   if(held.includes(n)){delete siloLevelSel[g];schedulePush();render();renderSiloModalBody();}
+}
+// Picking the starter silo as Next close to the next batch: a warning, never a block (2026-12-06)
+function nextSiloStarterWarning(g,n){
+  if(starterSiloOf(g)!==n)return '';const win=starterWindowStart(g);const today=dateOnly(new Date());
+  if(!win||today<win)return '';const co=pairCleanoutDate(g);
+  return `Silo ${siloNumber(g,n)} is the starter silo for the next batch${co?` (clean-out ${fmtShortNoYear(co)}, next chicks about a week later)`:''}. Opening it now means it must still empty and be ready for the next Starter — check the feed timing.`;
 }
 // What a held silo holds: the feed type of the last load booked into it (else "leftover feed")
 function heldFeedLabel(g,n){
@@ -2488,13 +2509,23 @@ function siloRowHtml(g,n){
   ).join('');
   const isHeld=!!latest&&!isOff&&heldSilosOf(g,latest).includes(n);
   const rel=isHeld?heldReleaseDay(g,latest):null;
+  // Open silo: the day it runs empty, and which silo opens then (2026-12-06)
+  let nextTag='',emptyLine='';
+  if(latest&&!isOff&&!isHeld){
+    const picked=nextSiloChoice(g);let p=null;try{p=siloLevelPlan(g,{until:addDays(new Date(),45)});}catch(e){}
+    const od=openSilosDisplay(g);
+    if(picked===n)nextTag='<span class="silo-next-tag" title="You picked this silo to open next">Next</span>';
+    else if(!picked&&p&&p.start.next===n&&!od.set.includes(n))nextTag='<span class="silo-next-tag auto" title="The app opens this silo next (oldest feed first). Tap Next on another silo to change it.">Next · auto</span>';
+    if(od.set.includes(n)){const eb=openSiloEmptyBy(g)[n];const nx=p?p.start.next:null;
+      emptyLine=`<div class="sms-empty-by" title="From this reading, the loads booked into each silo and the birds' daily feed for their age">${eb?`Empty by <b>${escapeHtml(fmtShortNoYear(eb))}</b>`:'Lasts 45+ days'}${eb&&nx&&nx!==n?` · then Silo ${siloNumber(g,nx)} opens`:''}</div>`;}
+  }
   const heldNote=isHeld?`<div class="sms-held-note">Held: counted as stock when you order, but the birds don't eat from it. ${rel?`Opens by itself on ${escapeHtml(fmtShortNoYear(rel))} (first Finisher load), or tap Open.`:'Tap Open when you start using it.'}</div>`:'';
   return `<div class="sms-silo-row${carried?' carried':''}${isHeld?' held':''}" id="smsRow-${g}-${n}">
-    <div class="sms-silo-head"><span class="sms-silo-name">Silo ${siloNumber(g,n)}</span>${starterSiloOf(g)===n?'<span class="silo-starter-tag">Starter</span>':''}${isHeld?`<span class="silo-held-tag" title="Held silo">${SVG_LOCK}${escapeHtml(heldFeedLabel(g,n))}</span>`:''}${fromLbl}<span class="sms-head-right">${isOff?'':siloOpenSegHtml(g,n)}<span class="sms-silo-total${isOff?' off':''}">${totalStr}</span></span></div>
+    <div class="sms-silo-head"><span class="sms-silo-name">Silo ${siloNumber(g,n)}</span>${starterSiloOf(g)===n?'<span class="silo-starter-tag">Starter</span>':''}${nextTag}${isHeld?`<span class="silo-held-tag" title="Held silo">${SVG_LOCK}${escapeHtml(heldFeedLabel(g,n))}</span>`:''}${fromLbl}<span class="sms-head-right">${isOff?'':siloOpenSegHtml(g,n)}<span class="sms-silo-total${isOff?' off':''}">${totalStr}</span></span></div>
     <div class="sms-ring-group">
       <button type="button" class="sms-ring-btn sms-ring-off${isOff?' active':''}" data-sms-group="${g}" data-sms-silo="${n}" data-sms-ring="off" aria-pressed="${isOff}" aria-label="Silo ${siloNumber(g,n)} off">Off</button>
       ${ringBtns}
-    </div>${heldNote}
+    </div>${emptyLine}${heldNote}
   </div>`;
 }
 function renderSiloModalBody(){
