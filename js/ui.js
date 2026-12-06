@@ -2148,17 +2148,20 @@ function compareViewHtml(){
     const lowDays=low?daysBetween(today,dateOnly(low.date)):null;
     const out=low?`<span class="cmpv-out ${lowDays<=2?'bad':'warn'}">${lowDays<=0?'Low today':'Low from '+escapeHtml(fmtShortNoYear(low.date))}</span>`:`<span class="cmpv-out ok">Enough for ${days}+ days</span>`;
     return `<button type="button" class="cmpv-card" data-cmp-pair="${x.g}" title="Open ${escapeAttr(pairLabel(x.g))}"><b>${pairLabel(x.g)}</b><span class="cmpv-now">${now!=null?t1(now)+' t now':'—'}</span>${out}<span class="cmpv-next">${nx?'Next load '+escapeHtml(fmtShortNoYear(nx.date))+' · +'+t1(nx.delivery).replace(/\.0$/,'')+' t':'No load booked'}</span></button>`;}).join('');
-  const rows=[];for(let i=0;i<days;i++){const D=addDays(today,i);
-    const cells=fc.map(x=>{if(!x.has)return '<span class="cmpv-c none">—</span>';const r=x.rows[i];if(!r||r.balance==null)return '<span class="cmpv-c none">—</span>';
+  // the first day each pair runs empty (2026-12-06: highlighted)
+  const emptyAt=fc.map(x=>x.has?x.rows.findIndex(r=>r.balance!=null&&r.balance<=0):-1);
+  const rows=[];for(let i=0;i<days;i++){const D=addDays(today,i);const wk=D.getDay()===0||D.getDay()===6;
+    const cells=fc.map((x,k)=>{if(!x.has)return '<span class="cmpv-c none">—</span>';const r=x.rows[i];if(!r||r.balance==null)return '<span class="cmpv-c none">—</span>';
       const lv=r.level==='empty'||r.balance<=0?'bad':r.level==='low'?'warn':'ok';
-      return `<span class="cmpv-c ${lv}" title="${escapeAttr(pairLabel(x.g)+', '+fmtShortNoYear(D)+': '+fmtFeed(r.balance,0)+' left'+(r.delivery>0.5?' after a '+fmtFeed(r.delivery,0)+' load':''))}">${t1(r.balance)}${r.delivery>0.5?`<small>+${t1(r.delivery).replace(/\.0$/,'')}</small>`:''}</span>`;}).join('');
-    rows.push(`<div class="cmpv-row${i===0?' today':''}"><span class="cmpv-day">${escapeHtml(fmtShortNoYear(D).replace(/^(\w+) (\d+).*$/,'$1 $2'))}</span>${cells}</div>`);}
+      const first=emptyAt[k]===i;
+      return `<span class="cmpv-c ${lv}${first?' empty-day':''}" title="${escapeAttr(pairLabel(x.g)+', '+fmtShortNoYear(D)+': '+fmtFeed(r.balance,0)+' left'+(r.delivery>0.5?' after a '+fmtFeed(r.delivery,0)+' load':'')+(first?' — the silos run empty this day':''))}">${first?'<em>Empty</em>':''}${t1(r.balance)}${r.delivery>0.5?`<small>+${t1(r.delivery).replace(/\.0$/,'')}</small>`:''}</span>`;}).join('');
+    rows.push(`<div class="cmpv-row${i===0?' today':''}${wk?' wkend':''}"><span class="cmpv-day">${escapeHtml(fmtShortNoYear(D).replace(/^(\w+) (\d+).*$/,'$1 $2'))}</span>${cells}</div>`);}
   return `<div class="cmpv">
     <p class="cmpv-sub">Feed left in the silos at the end of each day.</p>
     <div class="cmpv-cards">${cards}</div>
     <div class="cmpv-days" role="group" aria-label="Days shown"><button type="button" data-cmp-days="7" class="${days===7?'on':''}" aria-pressed="${days===7}">7 days</button><button type="button" data-cmp-days="14" class="${days===14?'on':''}" aria-pressed="${days===14}">14 days</button></div>
     <div class="cmpv-table"><div class="cmpv-row head"><span class="cmpv-day">Day</span>${[1,2,3,4].map(g=>`<span class="cmpv-h">${SILO_GROUP_SHEDS[g].join('–')}</span>`).join('')}</div>${rows.join('')}</div>
-    <div class="cmpv-key"><span><i class="ok"></i>OK</span><span><i class="warn"></i>Below safety stock</span><span><i class="bad"></i>Runs out</span><span><b>+30</b> load (t) that day</span></div>
+    <div class="cmpv-key"><span><i class="ok"></i>OK</span><span><i class="warn"></i>Below safety stock</span><span><i class="bad"></i>Runs out</span><span><i class="empty"></i>Empty day</span><span><i class="wk"></i>Weekend</span><span><b>+30</b> load (t) that day</span></div>
     <p class="cmpv-note">Tonnes, from the latest silo reading, the booked loads and the birds' daily feed. View only: plan loads in Feed loads or on a computer. Tap a pair for its page.</p>
   </div>`;
 }
