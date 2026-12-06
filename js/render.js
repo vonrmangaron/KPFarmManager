@@ -430,6 +430,7 @@ function renderMoreSheet() {
         ${row('moreMort', 'mortality', 'Mortality', 'Total morts for every shed, one page')}
         ${row('moreLoads', 'loads', 'Feed loads', 'Plan and log deliveries', summary.needsActual > 0 ? `<span class="more-count">${summary.needsActual}</span>` : '')}
         ${row('moreSilo', 'silo', 'Silo readings', 'Record today’s ring levels')}
+        ${row('moreCompare', 'compare', 'Compare feed', 'Every pair’s feed balance, one under the other')}
         ${row('moreShedSetup', 'shed', 'Set up sheds', 'Placement, birds and DOC weight')}
         ${row('moreHistory', 'history', 'History', 'Checkpoints and restore')}
         ${row('moreCluckwise', 'cluckwise', 'Tasks', 'Planner, maintenance, routine and guide')}
@@ -1732,7 +1733,7 @@ function renderSiloForecastTable(forecast,group,opts){
     let balanceCls='';let balanceText='—';
     if(r.balance!==null){balanceText=fmtFeed(r.balance);balanceCls='fb-balance-'+(r.level||(r.isPast?'past':r.balance<=0?'empty':r.safety>0&&r.balance<r.safety*1.5?'low':'ok'));}
     const cells=[];
-    if(c.date)cells.push(`<td class="${dateCls}">${fmtShort(r.date)}${readingBadge}</td>`);
+    if(c.date)cells.push(`<td class="${dateCls}">${typeof comparePhone==='function'&&comparePhone()?fmtShortNoYear(r.date):fmtShort(r.date)}${readingBadge}</td>`);
     if(c.age)cells.push(`<td class="num">${agesStr}</td>`);
     if(c.liveBirds){
       // Test pickups (session what-if) and planned pickups a test moved away

@@ -1,5 +1,7 @@
-function isCompareAvailable(){try{return window.matchMedia(`(min-width: ${COMPARE_MIN_WIDTH}px)`).matches;}catch(e){return true;}}
-function effectiveCompareLayout(){if(feedCompareState.layoutMode==='stacked')return 'stacked';if(feedCompareState.layoutMode==='grid')return 'grid';return 'grid';}
+// Compare feed on a phone too (2026-12-06): the pairs one under the other
+function isCompareAvailable(){return true;}
+function comparePhone(){try{return !window.matchMedia(`(min-width: ${COMPARE_MIN_WIDTH}px)`).matches;}catch(e){return false;}}
+function effectiveCompareLayout(){if(comparePhone())return 'stacked';if(feedCompareState.layoutMode==='stacked')return 'stacked';if(feedCompareState.layoutMode==='grid')return 'grid';return 'grid';}
 function getDefaultSelectedGroups(currentGroup){const partner=[1,2,3,4].find(g=>g!==currentGroup)||currentGroup;const set=new Set([currentGroup,partner]);return [1,2,3,4].filter(g=>set.has(g));}
 function toggleCompareGroup(g){const cur=feedCompareState.selectedGroups.slice();const idx=cur.indexOf(g);if(idx>=0)cur.splice(idx,1);else{cur.push(g);cur.sort((a,b)=>a-b);}feedCompareState.selectedGroups=cur;renderCompareModalBody();}
 function toggleCompareColumn(col){if(col==='date')return;const cols={...feedCompareState.visibleColumns};cols[col]=!cols[col];feedCompareState.visibleColumns=cols;renderCompareModalBody();}

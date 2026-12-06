@@ -525,7 +525,7 @@ function pairOverviewHtml(g){
 }
 document.addEventListener('click',e=>{const f=e.target.closest('[data-mgr-feed]');if(f){const g=Number(f.dataset.mgrFeed);
   // Home's Test a delivery opens Compare feed with that pair selected (tablet and desktop); a phone gets the pair's feed plan
-  if(f.dataset.mgrCompare&&typeof isCompareAvailable==='function'&&isCompareAvailable()){openCompareModal([g]);return;}
+  if(f.dataset.mgrCompare&&typeof comparePhone==='function'&&!comparePhone()){openCompareModal([g]);return;}
   activeTab='g'+g;shedViewByGroup[g]='planner';saveShedViews();render();}});
 
 // Predictions now live on each pair's page: anything that used to open the
