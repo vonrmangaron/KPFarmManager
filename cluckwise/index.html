@@ -5112,6 +5112,34 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   body.cw-slot #cwSettingsDrawer > .st-head, body.cw-slot #settingsTabs, body.cw-slot #csBack, body.cw-slot #settingsBody > .cs2-head{ display:none !important; }
   body.cw-slot #cwSettingsDrawer #settingsBody{ display:block !important; position:absolute !important; inset:0 !important; overflow-y:auto !important; padding:0 0 32px !important; background:transparent !important; }
   body.cw-slot #cwSettingsDrawer #settingsBody > *{ max-width:none !important; }
+
+  /* ── Routine, new look (2026-12-06, approved mockup): groups by how jobs stand, counts on top, phone cards ── */
+  .mg-over{ --mg:var(--mlog-over); } .mg-soon{ --mg:var(--mlog-soon); } .mg-ok{ --mg:var(--mlog-ok); } .mg-none{ --mg:var(--muted); } .mg-reset{ --mg:#F0A21A; }
+  .mlog-counts{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+  .mlog-count{ display:inline-flex; align-items:baseline; gap:6px; padding:6px 12px; border-radius:12px; background:var(--surface); border:1px solid var(--line); font-size:12.5px; color:var(--muted); font-weight:600; }
+  .mlog-count b{ font-family:'Sora',sans-serif; font-size:17px; font-weight:800; color:var(--mg); }
+  .mlog-grp-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--mg); margin-right:7px; vertical-align:middle; }
+  .mlog-table tr.mlog-grp-row th.mlog-grp{ padding:9px 16px 6px; background:var(--surface-soft); font-family:'Sora',sans-serif; font-size:11.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--ink); border-bottom:1px solid var(--line); }
+  .mlog-table tr.mlog-grp-row td.mlog-grp-fill{ background:var(--surface-soft); border-bottom:1px solid var(--line); }
+  .mlog-grp-n{ color:var(--muted); font-weight:700; margin-left:4px; }
+  .mlog-cards{ display:flex; flex-direction:column; gap:8px; }
+  .mlog-grp-h{ margin:8px 2px 0; font:800 12.5px 'Sora',sans-serif; letter-spacing:.05em; text-transform:uppercase; color:var(--ink); }
+  .mlog-jcard{ background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 12px 12px 14px; display:flex; flex-direction:column; gap:10px; }
+  .mlog-jtop{ display:flex; align-items:flex-start; gap:10px; }
+  .mlog-jcard .mlog-open{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:3px; background:none; border:0; padding:0; text-align:left; color:var(--ink); cursor:pointer; }
+  .mlog-jcard .mlog-name{ display:flex; align-items:center; gap:8px; font-family:'Sora',sans-serif; font-weight:700; font-size:15px; }
+  .mlog-jcard .mlog-meta{ font-size:12.5px; color:var(--muted); white-space:normal; }
+  .mlog-jcard .mlog-meta::before{ content:none; margin:0; }
+  .mlog-jcard .mlog-pill{ flex-shrink:0; }
+  .mlog-jbot{ display:flex; align-items:center; gap:10px; }
+  .mlog-strip{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; flex:1 1 auto; }
+  .mlog-sday{ display:flex; flex-direction:column; align-items:center; gap:3px; padding:4px 0 5px; border-radius:10px; }
+  .mlog-sday.is-today{ background:var(--primary-soft, #FFF3DC); box-shadow:inset 0 0 0 1.5px #F0A21A; }
+  .mlog-swd{ font-size:10px; font-weight:700; color:var(--muted); }
+  .mlog-strip .mlog-box{ width:30px; height:30px; border-radius:50%; }
+  .mlog-done-btn{ flex-shrink:0; min-width:74px; min-height:46px; border-radius:12px; border:0; background:var(--ink); color:var(--surface); font:700 14px 'Sora',sans-serif; cursor:pointer; }
+  .mlog-done-btn.is-done{ background:var(--mlog-ok-soft); color:var(--mlog-ok); box-shadow:inset 0 0 0 1.5px var(--mlog-ok); }
+  .mlog-cards-hint{ margin:6px 2px 0; font-size:12px; color:var(--muted); line-height:1.4; }
 </style>
 <script>
 // iPhone home-screen app with a home bar: leave the standard space under the tab bar
@@ -14785,6 +14813,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     }
 
     const today = dateKey(new Date());
+    // Routine, new look (2026-12-06, approved mockup): jobs grouped by how they stand (sorted by urgency), a count line
+    // on top; on a phone one card per job with its last 7 days and a Done button. Same taps, same saving.
+    const grpOf = st=> MLOG_GROUPS.find(g=> g.keys.includes(st.key)) || MLOG_GROUPS[MLOG_GROUPS.length - 1];
+    const grouped = mlogSort === 'urgency';
+    const counts = MLOG_GROUPS.map(g=> ({ g, n: rows.filter(r=> g.keys.includes(r.st.key)).length })).filter(x=> x.n);
+    const countsHtml = `<div class="mlog-counts">${counts.map(x=> `<span class="mlog-count mg-${x.g.id}"><b>${x.n}</b>${x.g.label}</span>`).join('')}</div>`;
+    if(main.clientWidth && main.clientWidth < 640){ main.innerHTML = countsHtml + mlogCardsHtml(rows, today, grouped, grpOf); return; }
     // placement days of reset sheds: the routine starts again there (highlighted column)
     const resumeDays = new Map();
     rows.forEach(r=>{ if(r.m.resetAt && r.m.resumeOn){ const l = resumeDays.get(r.m.resumeOn) || new Set(); mlogShedNums(r.m).forEach(n=> l.add(n)); resumeDays.set(r.m.resumeOn, l); } });
@@ -14795,7 +14830,10 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       head += `<th scope="col" class="mlog-dayhead${wd === 0 || wd === 6 ? ' wkend' : ''}${wd === 6 ? ' wk-sat' : wd === 0 ? ' wk-sun' : ''}${k === today ? ' is-today' : ''}${k > today ? ' future' : ''}${resumeDays.has(k) ? ' mlog-resume' : ''}" title="${escapeHtmlAttr(formatFullWithWeekday(k) + (resumeDays.has(k) ? ' · placement in Shed ' + [...resumeDays.get(k)].join(', ') + ' — the routine starts again' : ''))}">${mon}${d.toLocaleDateString(undefined, { weekday:'short' })}<span class="dnum">${d.getDate()}</span>${resumeDays.has(k) ? '<span class="mlog-plc">placement</span>' : ''}</th>`;
     });
     let body = '';
+    let lastGrp = null;
     rows.forEach(({ m, dates, st })=>{
+      if(grouped){ const g = grpOf(st); if(g !== lastGrp){ lastGrp = g; const n = rows.filter(r=> g.keys.includes(r.st.key)).length;
+        body += `<tr class="mlog-grp-row mg-${g.id}"><th scope="rowgroup" class="mlog-task-col mlog-grp"><span class="mlog-grp-dot"></span>${g.label} <span class="mlog-grp-n">${n}</span></th><td class="mlog-grp-fill" colspan="${keys.length}"></td></tr>`; } }
       const every = mlogEvery(m);
       const doneSet = new Set(dates);
       const inRange = keys.filter(k=> doneSet.has(k)).length;
@@ -14836,7 +14874,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
     const prev = main.querySelector('.mlog-card');
     const keepLeft = prev ? prev.scrollLeft : 0, keepTop = prev ? prev.scrollTop : 0, prevWidth = prev ? prev.scrollWidth : 0;
-    main.innerHTML = `<div class="mlog-card"><table class="mlog-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    main.innerHTML = `${countsHtml}<div class="mlog-card"><table class="mlog-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
       <div class="mlog-legend">
         <span><i class="mlog-box done">✓</i>Done</span>
         <span><i class="mlog-box gap"></i>Overdue gap</span>
@@ -14953,6 +14991,48 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   });
 
   // One tap cycles a day through: empty → planned (open calendar task) → done → removed.
+  const MLOG_GROUPS = [
+    { id:'over', label:'Late', keys:['over'] },
+    { id:'soon', label:'Due soon', keys:['soon'] },
+    { id:'none', label:'Not started', keys:['none'] },
+    { id:'ok', label:'On track', keys:['ok'] },
+    { id:'reset', label:'Shed empty', keys:['reset'] }
+  ];
+  // Phone: one card per job — name, shed, last done, its last 7 days (tap = plan / done / clear) and Done for today
+  function mlogCardsHtml(rows, today, grouped, grpOf){
+    const days = Array.from({ length: 7 }, (_, i)=> addDaysStr(today, i - 6));
+    let h = '', lastGrp = null;
+    rows.forEach(({ m, dates, st })=>{
+      if(grouped){ const g = grpOf(st); if(g !== lastGrp){ lastGrp = g; h += `<h3 class="mlog-grp-h mg-${g.id}"><span class="mlog-grp-dot"></span>${g.label}</h3>`; } }
+      const every = mlogEvery(m), n = mlogNorm(m.name);
+      const planned = new Set(), doneAny = new Set();
+      tasks.forEach(t=>{ if(t.date && mlogNorm(t.name) === n) (t.status === 'done' ? doneAny : planned).add(t.date); });
+      const meta = [m.shed, m.category].filter(Boolean).map(escapeHtml).join(' · ');
+      const pill = st.key === 'reset' ? (st.resumeOn ? 'Starts ' + formatShort(st.resumeOn) : 'Shed empty') : st.key === 'none' ? 'No records' : mlogAgo(st.since);
+      const lastTxt = st.last ? `Last done ${formatShort(st.last)}` : 'Never logged';
+      const strip = days.map(k=>{
+        const done = doneAny.has(k), plan = !done && planned.has(k);
+        const prev = dates.filter(d=> d <= k).pop();
+        const off = !!(m.resetAt && k > m.resetAt && (!m.resumeOn || k < m.resumeOn));
+        const gap = !done && !plan && !off && !!prev && mlogDaysBetween(prev, k) > every;
+        const wd = toDateObj(k).toLocaleDateString(undefined, { weekday:'narrow' });
+        const state = done ? 'done · tap to remove' : plan ? 'planned · tap to mark done' : (gap ? 'overdue · ' : '') + 'tap to plan';
+        return `<span class="mlog-sday${k === today ? ' is-today' : ''}"><span class="mlog-swd">${escapeHtml(wd)}</span><button type="button" class="mlog-box${done ? ' done' : ''}${gap ? ' gap' : ''}${plan ? ' planned' : ''}${off ? ' off' : ''}" data-mid="${escapeHtmlAttr(m.id)}" data-date="${k}" title="${escapeHtmlAttr(m.name + ', ' + formatFull(k) + ': ' + state)}" aria-label="${escapeHtmlAttr(m.name + ', ' + formatFull(k) + ': ' + state)}">${done ? '✓' : ''}</button></span>`;
+      }).join('');
+      const doneToday = doneAny.has(today);
+      h += `<div class="mlog-jcard"><div class="mlog-jtop"><button type="button" class="mlog-open" data-mid="${escapeHtmlAttr(m.id)}" title="Show history"><span class="mlog-name">${taskIconHtml(m.name, m.icon)}<span class="mlog-nm">${escapeHtml(m.name)}</span></span><span class="mlog-meta">${meta ? meta + ' · ' : ''}every ${every} day${every === 1 ? '' : 's'} · ${lastTxt}</span></button><span class="mlog-pill st-${st.key}"><span class="mlog-dot"></span>${pill}</span></div>
+        <div class="mlog-jbot"><div class="mlog-strip" role="group" aria-label="${escapeHtmlAttr(m.name + ', last 7 days')}">${strip}</div><button type="button" class="mlog-done-btn${doneToday ? ' is-done' : ''}" data-mlog-done="${escapeHtmlAttr(m.id)}" title="${doneToday ? 'Done today — tap to undo' : 'Mark done today'}">${doneToday ? 'Done ✓' : 'Done'}</button></div></div>`;
+    });
+    return `<div class="mlog-cards">${h}</div><p class="mlog-cards-hint">Tap a day: once plans it, twice marks it done, three times clears it. Tap a job for its history.</p>`;
+  }
+  // Done today from a phone card: plan + done in one tap; tapping again (done) takes it off, as tapping the day does
+  function mlogDoneToday(id){
+    const m = maintenance.find(x=> x.id === id);if(!m) return;
+    const k = dateKey(new Date()), n = mlogNorm(m.name);
+    const same = tasks.filter(t=> t.date === k && mlogNorm(t.name) === n);
+    if(!same.length){ mlogToggle(id, k); mlogToggle(id, k); return; }
+    mlogToggle(id, k);
+  }
   function mlogToggle(id, key){
     const m = maintenance.find(x=> x.id === id);
     if(!m) return;
@@ -15145,6 +15225,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(mlogSuppressClick){ mlogSuppressClick = false; return; }
     const box = e.target.closest('.mlog-box[data-date]');
     if(box){ mlogToggle(box.dataset.mid, box.dataset.date); return; }
+    const dn = e.target.closest('[data-mlog-done]');
+    if(dn){ mlogDoneToday(dn.dataset.mlogDone); return; }
     const row = e.target.closest('.mlog-open');
     if(row){ openMlogHistory(row.dataset.mid); return; }
     const sug = e.target.closest('[data-suggest]');
