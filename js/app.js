@@ -151,6 +151,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(e.target.closest('#toolsCompareBtn')){openCompareModal();return;}
     const groupCard=e.target.closest('[data-compare-group]');
     if(groupCard){const g=Number(groupCard.dataset.compareGroup);if(Number.isFinite(g)&&g>=1&&g<=4)toggleCompareGroup(g);return;}
+    const cmpView=e.target.closest('[data-cmp-view]');if(cmpView){setCompareDeskView(cmpView.dataset.cmpView);return;}
     const cmpDays=e.target.closest('[data-cmp-days]');if(cmpDays){feedCompareState.phoneDays=Number(cmpDays.dataset.cmpDays);renderCompareModalBody();return;}
     const cmpPair=e.target.closest('[data-cmp-pair]');if(cmpPair){closeCompareModal();activeTab='g'+cmpPair.dataset.cmpPair;render();return;}
     const layoutBtn=e.target.closest('[data-compare-layout]');

@@ -2137,6 +2137,9 @@ function changeSiloSetting(key,delta){
 // Compare feed on a phone: view only (2026-12-06, approved mockup). Four pair cards (now, low from, next load) and one
 // table: a row per day, a column per pair, the feed left at the end of the day coloured by level, loads marked. Same
 // forecast as the computer version (real loads only, no test deliveries); nothing here changes anything.
+function compareDeskView(){try{return localStorage.getItem('pw-compare-view')==='glance'?'glance':'full';}catch(e){return 'full';}}
+function setCompareDeskView(v){try{localStorage.setItem('pw-compare-view',v==='glance'?'glance':'full');}catch(e){}renderCompareModalBody();}
+function compareViewToggleHtml(){const v=compareDeskView();return `<div class="cmp-view-toggle" role="group" aria-label="View"><button type="button" data-cmp-view="glance" class="${v==='glance'?'on':''}" aria-pressed="${v==='glance'}" title="Every pair side by side, a row per day — view only">At a glance</button><button type="button" data-cmp-view="full" class="${v==='full'?'on':''}" aria-pressed="${v==='full'}" title="The full tables: plan loads, test deliveries and pickups">Full table</button></div>`;}
 function compareViewHtml(){
   const days=feedCompareState.phoneDays===14?14:7;const today=dateOnly(new Date());
   const t1=kg=>(Math.round(kg/100)/10).toFixed(1);
@@ -2162,12 +2165,14 @@ function compareViewHtml(){
     <div class="cmpv-days" role="group" aria-label="Days shown"><button type="button" data-cmp-days="7" class="${days===7?'on':''}" aria-pressed="${days===7}">7 days</button><button type="button" data-cmp-days="14" class="${days===14?'on':''}" aria-pressed="${days===14}">14 days</button></div>
     <div class="cmpv-table"><div class="cmpv-row head"><span class="cmpv-day">Day</span>${[1,2,3,4].map(g=>`<span class="cmpv-h">${SILO_GROUP_SHEDS[g].join('–')}</span>`).join('')}</div>${rows.join('')}</div>
     <div class="cmpv-key"><span><i class="ok"></i>OK</span><span><i class="warn"></i>Below safety stock</span><span><i class="bad"></i>Runs out</span><span><i class="empty"></i>Empty day</span><span><i class="wk"></i>Weekend</span><span><b>+30</b> load (t) that day</span></div>
-    <p class="cmpv-note">Tonnes, from the latest silo reading, the booked loads and the birds' daily feed. View only: plan loads in Feed loads or on a computer. Tap a pair for its page.</p>
+    <p class="cmpv-note">Tonnes, from the latest silo reading, the booked loads and the birds' daily feed. View only: ${comparePhone()?'plan loads in Feed loads or on a computer':'switch to Full table to plan loads, test deliveries and pickups'}. Tap a pair for its page.</p>
   </div>`;
 }
 function renderCompareModalBody(){
   const body=document.getElementById('compareFeedBody');if(!body)return;
   if(comparePhone()){body.innerHTML=compareViewHtml();return;}
+  // a computer can switch to the same at-a-glance view (2026-12-06); remembered on this device
+  if(compareDeskView()==='glance'){body.innerHTML=compareViewToggleHtml()+compareViewHtml();return;}
   // Determine the "current" group for highlighting — null when we're not
   // on a group page, so nothing gets wrongly tagged as "Current".
   // (Previously this read activeTab.replace('g','') which became NaN on
@@ -2188,7 +2193,7 @@ function renderCompareModalBody(){
         else statusChip='⚪ No reading';
         return `<div class="compare-col"><div class="compare-col-head ${isCurrent?'current':''}"><span class="cch-name">${pairLabel(g)}${compareSiloChips(g)}${isCurrent?' <span class="cth-tag">Current</span>':''}</span><span class="cch-status">${escapeHtml(statusChip)}</span><div class="cch-deliveries">${renderDeliveriesSummary(g)}</div>${compareTestActions(g)}</div>${renderSiloForecastTable(forecast,g,{inModal:true,columns:cols})}</div>`;
       }).join('');
-  body.innerHTML=`${siloSettingsBarHtml()}${rangeBarHtml(siloRange,'compare')}${renderCompareGroupPicker(currentGroup)}${renderCompareColumnPicker()}<div class="compare-layout-toggle"><span class="clt-label">Layout:</span><button type="button" data-compare-layout="stacked" class="${layout==='stacked'?'active':''}">☰ Stacked</button><button type="button" data-compare-layout="grid" class="${layout==='grid'?'active':''}">▦ Grid</button></div><div class="compare-tables ${layout}">${tablesHtml}</div><div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5;">💡 Click any future weekday row in <strong>any</strong> table to plan a load for that group. Rows with a load already scheduled show a small <strong>✎</strong> button to edit it.</div>`;
+  body.innerHTML=`${compareViewToggleHtml()}${siloSettingsBarHtml()}${rangeBarHtml(siloRange,'compare')}${renderCompareGroupPicker(currentGroup)}${renderCompareColumnPicker()}<div class="compare-layout-toggle"><span class="clt-label">Layout:</span><button type="button" data-compare-layout="stacked" class="${layout==='stacked'?'active':''}">☰ Stacked</button><button type="button" data-compare-layout="grid" class="${layout==='grid'?'active':''}">▦ Grid</button></div><div class="compare-tables ${layout}">${tablesHtml}</div><div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5;">💡 Click any future weekday row in <strong>any</strong> table to plan a load for that group. Rows with a load already scheduled show a small <strong>✎</strong> button to edit it.</div>`;
   if(inlineDeliveryState){const inp=body.querySelector('.inline-del-input');if(inp)requestAnimationFrame(()=>{try{inp.focus();}catch(e){}});}
 }
 
