@@ -743,7 +743,7 @@ function siloLevelPlan(g,opts){
   // What is physically in the silos: rings as read (Reading accuracy only buffers the order forecast)
   const kg=[r.silo1Rings,r.silo2Rings,r.silo3Rings].map(x=>ringsToKg(x));
   const starter=starterSiloOf(g);const win=starterWindowStart(g);
-  const loads=farmLoads.filter(l=>l.date&&l.id!==o.excludeLoadId&&Number(l.splitKg&&l.splitKg[g])>0);
+  const loads=o.noLoads?[]:farmLoads.filter(l=>l.date&&l.id!==o.excludeLoadId&&Number(l.splitKg&&l.splitKg[g])>0);
   const lastFill=[0,0,0];
   loads.forEach(l=>{const d=dateOnly(l.date);if(loadBeforeReading(r,d,g))loadSilosFor(l,g).forEach(n=>{lastFill[n-1]=Math.max(lastFill[n-1],d.getTime());});});
   const marked=readingOpenField(r).open;
@@ -808,11 +808,27 @@ function heldOutlook(g,plan){
 }
 // The day each open silo is expected to run empty (2026-12-06): from the silo plan (the reading, the loads booked
 // into each silo, the birds' daily feed by age). {n: Date|null} — null = not within the next 45 days.
-function openSiloEmptyBy(g){
-  const today=dateOnly(new Date());const p=siloLevelPlan(g,{until:addDays(today,45)});if(!p)return {};
-  const now=siloPlanOn(p,addDays(today,-1))||p.start;const out={};
-  (now.open||[]).forEach(n=>{out[n]=null;for(const row of p.days){if(dateOnly(row.date)<today)continue;if(row.kg[n-1]<=0.5){out[n]=dateOnly(row.date);break;}}});
-  return out;
+function openSiloEmptyBy(g){const o=openSiloOutlook(g);const out={};Object.keys(o.silos).forEach(n=>{out[n]=o.silos[n].date;});return out;}
+// The open silo's empty day with what it counts (2026-12-06, user: "empty by 14 counts the upcoming loads — label it"):
+// the loads booked into it before then, and the day it would empty without them. Plus every load still to come for the
+// pair and where the plan puts it. {silos:{n:{date,loads:[{date,kg,feedType}],dateNoLoads}}, coming:[{date,feedType,kg,into:[{silo,kg}]}]}
+function openSiloOutlook(g){
+  const today=dateOnly(new Date());const p=siloLevelPlan(g,{until:addDays(today,45)});if(!p)return {silos:{},coming:[]};
+  const now=siloPlanOn(p,addDays(today,-1))||p.start;const silos={};
+  let p0=null;
+  (now.open||[]).forEach(n=>{
+    let date=null;const loads=[];
+    for(const row of p.days){const D=dateOnly(row.date);if(D<today)continue;
+      (row.del||[]).filter(d=>d.silo===n&&d.kg>0.5).forEach(d=>loads.push({date:D,kg:d.kg,feedType:d.feedType}));
+      if(row.kg[n-1]<=0.5){date=D;break;}}
+    let dateNoLoads=null;
+    if(loads.length){if(!p0)p0=siloLevelPlan(g,{until:addDays(today,45),noLoads:true});
+      if(p0)for(const row of p0.days){const D=dateOnly(row.date);if(D<today)continue;if(row.kg[n-1]<=0.5){dateNoLoads=D;break;}}}
+    silos[n]={date,loads,dateNoLoads};
+  });
+  const coming=[];const byLoad={};
+  p.days.forEach(row=>{const D=dateOnly(row.date);if(D<today)return;(row.del||[]).filter(d=>d.kg>0.5).forEach(d=>{const k=d.loadId+"|"+iso(D);let c=byLoad[k];if(!c){c=byLoad[k]={date:D,feedType:d.feedType,kg:0,into:[]};coming.push(c);}c.kg+=d.kg;c.into.push({silo:d.silo,kg:d.kg,set:d.set,spill:d.spill});});});
+  return {silos,coming};
 }
 function siloPlanOn(plan,D){if(!plan)return null;const t=iso(D);for(let i=plan.days.length-1;i>=0;i--)if(iso(plan.days[i].date)<=t)return plan.days[i];return iso(plan.start.date)<=t?plan.start:null;}
 // Is the starter silo empty in time for the next batch?

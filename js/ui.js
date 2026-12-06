@@ -2523,8 +2523,10 @@ function siloRowHtml(g,n){
     const od=openSilosDisplay(g);
     if(picked===n)nextTag='<span class="silo-next-tag" title="You picked this silo to open next">Next</span>';
     else if(!picked&&p&&p.start.next===n&&!od.set.includes(n))nextTag='<span class="silo-next-tag auto" title="The app opens this silo next (oldest feed first). Tap Next on another silo to change it.">Next · auto</span>';
-    if(od.set.includes(n)){const eb=openSiloEmptyBy(g)[n];const nx=p?p.start.next:null;
-      emptyLine=`<div class="sms-empty-by" title="From this reading, the loads booked into each silo and the birds' daily feed for their age">${eb?`Empty by <b>${escapeHtml(fmtShortNoYear(eb))}</b>`:'Lasts 45+ days'}${eb&&nx&&nx!==n?` · then Silo ${siloNumber(g,nx)} opens`:''}</div>`;}
+    if(od.set.includes(n)){const so=(openSiloOutlook(g).silos||{})[n]||{};const eb=so.date;const nx=p?p.start.next:null;const ld=so.loads||[];
+      // what the date counts (2026-12-06): the loads booked into this silo before it empties, and the day without them
+      const cnt=ld.length?`<span class="sms-eb-loads">Counts ${ld.length===1?'the load':ld.length+' loads'} going into it: ${ld.map(x=>`${escapeHtml(fmtShortNoYear(x.date))} +${fmtFeedCompact(x.kg)}`).join(', ')}.${so.dateNoLoads?` Without ${ld.length===1?'it':'them'}: empty by ${escapeHtml(fmtShortNoYear(so.dateNoLoads))}.`:''}</span>`:'';
+      emptyLine=`<div class="sms-empty-by" title="From this reading, the loads booked into each silo and the birds' daily feed for their age"><span>${eb?`Empty by <b>${escapeHtml(fmtShortNoYear(eb))}</b>`:'Lasts 45+ days'}${eb&&nx&&nx!==n?` · then Silo ${siloNumber(g,nx)} opens`:''}</span>${cnt}</div>`;}
   }
   const heldNote=isHeld?`<div class="sms-held-note">Held: counted as stock when you order, but the birds don't eat from it. ${rel?`Opens by itself on ${escapeHtml(fmtShortNoYear(rel))} (first Finisher load), or tap Open.`:'Tap Open when you start using it.'}</div>`:'';
   // Compact card (2026-12-06, approved mockup): name + tags + tonnes, one row of ring buttons, Open | Next | Closed | Held
@@ -2552,7 +2554,7 @@ function renderSiloModalBody(){
       :`<button type="button" class="sms-next-btn" data-sms-finish>Finish</button>`;
     return `<div class="sms-group-section${isOpen?' open':''}" data-sms-section="${g}">
       <div class="sms-pair-head"><span class="sms-group-name">${pairLabel(g)}</span><span class="sms-group-total" id="smsGroupTotal-${g}">${fmtFeed(totalKg)}</span><span class="sms-status-wrap" id="smsStatus-${g}">${siloGroupStatusHtml(g)}</span>${sameReadingBtnHtml(g)}</div>
-      <div class="sms-group-body"><div id="smsSilos-${g}" class="sms-silos">${silosHtml}</div>${deliveryInQuestionHtml(g)}${nextBtn}</div>
+      <div class="sms-group-body"><div id="smsSilos-${g}" class="sms-silos">${silosHtml}</div>${smsComingHtml(g)}${deliveryInQuestionHtml(g)}${nextBtn}</div>
     </div>`;
   }).join('');
   const tabs=`<div class="sms-tabs" role="tablist" aria-label="Pair">${[1,2,3,4].map(g=>smsTabHtml(g)).join('')}</div>`;
@@ -2597,6 +2599,13 @@ function renderSiloModalBody(){
     const tog=e.target.closest('[data-sms-toggle]');
     if(tog&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSiloGroup(Number(tog.dataset.smsToggle));}
   });
+}
+// Loads still to come for a pair and which silo each goes into (2026-12-06): from the silo plan, so a load with no silo
+// picked shows where the app expects it to go
+function smsComingHtml(g){
+  let o=null;try{o=openSiloOutlook(g);}catch(e){}const list=o?o.coming.slice(0,4):[];if(!list.length)return '';
+  const rows=list.map(c=>`<li><span class="sms-cm-d">${escapeHtml(fmtShortNoYear(c.date))}</span><span class="sms-cm-t">${c.feedType?escapeHtml(feedTypeLabel(c.feedType))+' ':''}${fmtFeedCompact(c.kg)}</span><span class="sms-cm-into">→ ${c.into.map(x=>`Silo ${siloNumber(g,x.silo)}${c.into.length>1?' '+fmtFeedCompact(x.kg):''}${x.spill?' (overflow)':x.set?'':' (app\'s pick)'}`).join(', then ')}</span></li>`).join('');
+  return `<div class="sms-coming"><span class="sms-cm-h">Loads coming · where they go</span><ul>${rows}</ul></div>`;
 }
 // Pair tabs (2026-12-06): one pair at a time; each tab says whether today's reading is in
 function smsTabHtml(g){const on=siloModalOpenGroups[g]===true,read=siloReadToday(g);return `<button type="button" class="sms-tab${on?' on':''}${read?' read':''}" role="tab" aria-selected="${on}" data-sms-next="${g}" data-sms-tab="${g}" title="${escapeAttr(pairLabel(g))}"><b>${SILO_GROUP_SHEDS[g].join('–')}</b><span>${read?'Read':'To read'}</span></button>`;}

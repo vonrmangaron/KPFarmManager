@@ -661,14 +661,19 @@ console.log('33. Next silo: picked silo opens when the open one runs out; empty-
     predState.nextSilo={1:null,2:null,3:null,4:null};applyStarterPrefs({nextSilo:saved});const back=predState.nextSilo[1];
     // the reading sheet shows it
     predState.nextSilo[1]=2;const row=siloRowHtml(1,2),openRow=siloRowHtml(1,1);
+    farmLoads=[];saveLoad({date:addDays(T,1),feedType:'finisher',plannedKg:20000,splitKg:{1:20000,2:0,3:0,4:0},siloFor:{1:1},note:'',actualKg:null});predState.nextSilo[1]=null;
+    const ol=openSiloOutlook(1),s1=ol.silos[1]||{};const olOk=s1.loads.length===1&&Math.round(s1.loads[0].kg)===20000&&!!s1.dateNoLoads&&s1.date>s1.dateNoLoads&&ol.coming.length===1&&ol.coming[0].into[0].silo===1;
+    const cm=/Loads coming/.test(smsComingHtml(1))&&/Counts the load going into it/.test(siloRowHtml(1,1));
     farmLoads=keepL;siloData[1]=JSON.parse(keepS);predState.nextSilo=JSON.parse(keepP)||{1:null,2:null,3:null,4:null};predState.starterSilo=JSON.parse(keepSt);
-    return {autoNext:auto.start.next,sw2:sw(pick2),sw3:sw(pick3),next3:pick3.start.next,eb:eb&&iso(eb),fe:firstEmpty&&iso(firstEmpty.date),same:tot(auto)===tot(pick3),w0,w1,inWin:!!win&&T>=win,saved:saved&&saved[1],back,tag:/silo-next-tag/.test(row)&&/sos-next on/.test(row),ebLine:/Empty by/.test(openRow)};})()`);
+    return {autoNext:auto.start.next,sw2:sw(pick2),sw3:sw(pick3),next3:pick3.start.next,eb:eb&&iso(eb),fe:firstEmpty&&iso(firstEmpty.date),same:tot(auto)===tot(pick3),w0,w1,inWin:!!win&&T>=win,saved:saved&&saved[1],back,tag:/silo-next-tag/.test(row)&&/sos-next on/.test(row),olOk,cm,ebLine:/Empty by/.test(openRow)};})()`);
   ok(r&&r.sw2===2&&r.sw3===3,'the silo picked as Next opens when the open one runs out (2 → '+(r&&r.sw2)+', 3 → '+(r&&r.sw3)+'; auto '+(r&&r.autoNext)+')');
   ok(r&&r.next3===3,'the plan names the picked silo as next');
   ok(r&&r.eb&&r.eb===r.fe,'empty-by date = the day the open silo runs out ('+(r&&r.eb)+')');
   ok(r&&r.same,'the pair\'s feed total is the same whichever silo opens');
   ok(r&&r.w0===''&&(r.inWin?/starter silo/.test(r.w1):r.w1===''),'starter silo picked as Next: a warning inside its window only, never a block');
   ok(r&&r.saved===3&&r.back===3,'the choice is saved with the batch (cloud) and read back');
+  ok(r&&r.olOk,'empty-by counts the load booked into the open silo, says the day without it, and the load is listed with its silo');
+  ok(r&&r.cm,'reading sheet: "Counts the load going into it" + "Loads coming · where they go"');
   ok(r&&r.tag&&r.ebLine,'reading sheet: Next button + badge on the picked silo, "Empty by" on the open silo');
 }
 
