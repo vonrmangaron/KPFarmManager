@@ -2141,7 +2141,7 @@ function compareDeskView(){try{return localStorage.getItem('pw-compare-view')===
 function setCompareDeskView(v){try{localStorage.setItem('pw-compare-view',v==='glance'?'glance':'full');}catch(e){}renderCompareModalBody();}
 function compareViewToggleHtml(){const v=compareDeskView();return `<div class="cmp-view-toggle" role="group" aria-label="View"><button type="button" data-cmp-view="glance" class="${v==='glance'?'on':''}" aria-pressed="${v==='glance'}" title="Every pair side by side, a row per day — view only">At a glance</button><button type="button" data-cmp-view="full" class="${v==='full'?'on':''}" aria-pressed="${v==='full'}" title="The full tables: plan loads, test deliveries and pickups">Full table</button></div>`;}
 function compareViewHtml(){
-  const days=feedCompareState.phoneDays===14?14:7;const today=dateOnly(new Date());
+  const days=[14,21].includes(feedCompareState.phoneDays)?feedCompareState.phoneDays:7;const today=dateOnly(new Date());
   const t1=kg=>(Math.round(kg/100)/10).toFixed(1);
   const fc=[1,2,3,4].map(g=>{const has=shedsForGroup(g).some(s=>s.placementDate)&&!!latestReading(g);
     if(!has)return {g,has};const f=computeSiloForecast(g,{start:0,end:days-1},{realOnly:true});return {g,has,rows:f.rows};});
@@ -2162,7 +2162,7 @@ function compareViewHtml(){
   return `<div class="cmpv">
     <p class="cmpv-sub">Feed left in the silos at the end of each day.</p>
     <div class="cmpv-cards">${cards}</div>
-    <div class="cmpv-days" role="group" aria-label="Days shown"><button type="button" data-cmp-days="7" class="${days===7?'on':''}" aria-pressed="${days===7}">7 days</button><button type="button" data-cmp-days="14" class="${days===14?'on':''}" aria-pressed="${days===14}">14 days</button></div>
+    <div class="cmpv-days" role="group" aria-label="Days shown"><button type="button" data-cmp-days="7" class="${days===7?'on':''}" aria-pressed="${days===7}">7 days</button><button type="button" data-cmp-days="14" class="${days===14?'on':''}" aria-pressed="${days===14}">14 days</button><button type="button" data-cmp-days="21" class="${days===21?'on':''}" aria-pressed="${days===21}">21 days</button></div>
     <div class="cmpv-table"><div class="cmpv-row head"><span class="cmpv-day">Day</span>${[1,2,3,4].map(g=>`<span class="cmpv-h">${SILO_GROUP_SHEDS[g].join('–')}</span>`).join('')}</div>${rows.join('')}</div>
     <div class="cmpv-key"><span><i class="ok"></i>OK</span><span><i class="warn"></i>Below safety stock</span><span><i class="bad"></i>Runs out</span><span><i class="empty"></i>Empty day</span><span><i class="wk"></i>Weekend</span><span><b>+30</b> load (t) that day</span></div>
     <p class="cmpv-note">Tonnes, from the latest silo reading, the booked loads and the birds' daily feed. View only: ${comparePhone()?'plan loads in Feed loads or on a computer':'switch to Full table to plan loads, test deliveries and pickups'}. Tap a pair for its page.</p>

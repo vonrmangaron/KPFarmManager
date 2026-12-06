@@ -681,6 +681,8 @@ console.log('34. Compare feed on a phone: view only — pair cards, one row per 
 {
   const h=run('compareViewHtml','(()=>{feedCompareState.phoneDays=7;return compareViewHtml();})()');
   ok(typeof h==='string'&&(h.match(/class="cmpv-row(?! head)[^"]*"/g)||[]).length===7,'7 day rows');
+  const h21=run('compareViewHtml 21','(()=>{feedCompareState.phoneDays=21;const x=compareViewHtml();feedCompareState.phoneDays=7;return x;})()');
+  ok(typeof h21==='string'&&(h21.match(/class="cmpv-row(?! head)[^"]*"/g)||[]).length===21&&!/NaN|undefined/.test(h21),'21 days: 21 rows, no NaN');
   ok(h&&(h.match(/data-cmp-pair=/g)||[]).length===4&&!/NaN|undefined/.test(h),'four pair cards, no NaN');
   ok(h&&!/data-load-edit|data-remove-test|data-global-autofill|data-inline/.test(h),'nothing to edit in the phone view');
 }
