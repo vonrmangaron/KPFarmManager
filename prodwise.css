@@ -7335,3 +7335,48 @@ body.theme-dark .sms-pair-head .sms-group-total{color:var(--primary);}
 @media (min-width:900px){.sms-silo-row.sms-card .sms-ring-btn{height:46px;}}
 .sms-silo-row.sms-card.held{border-style:dashed;border-color:var(--held-line);background:var(--held-soft);}
 body.theme-dark .sms-pair-head .sms-group-total,.sms-pair-head .sms-group-total{background:none;padding:0;border:0;box-shadow:none;}
+
+/* ── Edit load: silo cards (2026-12-06, approved mockup): drawing, tonnes in / free, tap in fill order ── */
+.lm-silo-row.lm-cards{display:grid;grid-template-columns:1fr;gap:8px;}
+@media (min-width:900px){.lm-silo-row.lm-cards{grid-template-columns:1fr;}}
+.lm-silo.lm-card{flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border-width:2px;border-radius:14px;min-height:64px;}
+.lm-silo.lm-card.on{background:var(--surface);border-color:var(--primary);}
+.lm-silo.lm-card.on.starter{background:var(--danger-soft);border-color:var(--danger);}
+.lm-card-txt{display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;}
+.lm-card-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.lm-silo.lm-card .lm-card-name b{font:800 14.5px 'Sora',sans-serif;}
+.lm-silo.lm-card span.lm-card-lvl{font-size:12.5px;color:var(--ink);white-space:normal;}
+.lm-silo.lm-card span.lm-fit{font-size:12.5px;font-weight:600;color:var(--muted);white-space:normal;}
+.lm-silo.lm-card.on span.lm-fit{color:var(--primary-dark);}
+body.theme-dark .lm-silo.lm-card.on span.lm-fit{color:var(--primary);}
+.lm-silo.lm-card.tight span.lm-fit{color:var(--danger);}
+.lm-tag{font:700 10.5px 'Sora',sans-serif;padding:2px 7px;border-radius:999px;white-space:nowrap;}
+.lm-silo.lm-card span.lm-tag{font-size:10.5px;color:inherit;overflow:visible;}
+.lm-tag-open{background:var(--ink);color:var(--surface)!important;}
+.lm-tag-next{background:var(--primary-soft);color:var(--primary-dark)!important;box-shadow:inset 0 0 0 1.5px var(--primary);}
+body.theme-dark .lm-tag-next{color:var(--primary)!important;}
+.lm-tag-starter{background:var(--success-soft,#DFF4EF);color:var(--success)!important;}
+.lm-tag-held{background:var(--held-soft);color:var(--held)!important;}
+.lm-ord-badge{width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font:800 16px 'Sora',sans-serif;border:2px dashed var(--line-strong,#CDD2CA);color:var(--muted);}
+.lm-silo.lm-card span.lm-ord-badge{font-size:16px;overflow:visible;}
+.lm-silo.lm-card.on span.lm-ord-badge{border:0;background:var(--primary);color:#16191B;}
+.lm-sd{display:flex;flex-direction:column;align-items:center;width:30px;flex-shrink:0;}
+.lm-silo.lm-card span.lm-sd span{overflow:visible;white-space:normal;}
+.lm-sd-roof{width:34px;height:7px;background:var(--line-strong,#CDD2CA);clip-path:polygon(50% 0,100% 100%,0 100%);}
+.lm-sd-body{position:relative;width:30px;height:40px;background:var(--surface-soft);border:2px solid var(--line-strong,#CDD2CA);border-bottom:0;box-sizing:border-box;overflow:hidden!important;}
+.lm-sd-fill,.lm-sd-add{position:absolute;left:0;right:0;bottom:0;}
+.lm-sd-fill{background:#F0C46E;}
+.lm-sd-add{background:repeating-linear-gradient(135deg,#F0C46E 0 4px,#F7DDA4 4px 8px);}
+.lm-sd-cone{width:30px;height:13px;background:#F0C46E;clip-path:polygon(0 0,100% 0,62% 100%,38% 100%);}
+.lm-fit-line{font-size:12.5px;font-weight:700;color:var(--success);background:var(--success-soft,#DFF4EF);border-radius:10px;padding:7px 10px;}
+body.theme-dark .lm-fit-line{background:rgba(76,195,138,.12);}
+/* Edit load on a computer: wide, two columns — the load on the left, its silos on the right (approved mockup) */
+@media (min-width:900px){
+  #loadModal{width:min(900px,calc(100vw - 48px));}
+  #loadModalBody .lm-layout{display:grid;grid-template-columns:minmax(320px,380px) minmax(0,1fr);grid-template-areas:"l1 r" "l2 r";column-gap:22px;align-items:start;}
+  #loadModalBody .lm-l1{grid-area:l1;}#loadModalBody .lm-r{grid-area:r;}#loadModalBody .lm-l2{grid-area:l2;}
+  #loadModalBody .split-grid{grid-template-columns:repeat(2,1fr);}
+  #loadModalBody .lm-silo-box,#loadModalBody .lm-silo-box:has(.lm-silos:not(:empty)){margin-top:0;padding-top:0;border-top:0;}
+}
+.lm-silo.lm-card.starter span.lm-fit{color:var(--muted);}
+.lm-sd-cone.empty{background:var(--surface-soft);box-shadow:inset 0 0 0 2px var(--line-strong,#CDD2CA);}

@@ -1914,17 +1914,18 @@ function renderLoadModal(){
   const s=loadModalState;if(!s||!body)return;
   if(titleEl)titleEl.innerHTML=s.mode==='add'?'<span>🚛</span> Add Load':'<span>✎</span> Edit Load';
   const siloNotes=[1,2,3,4].map(g=>{const bal=currentBalanceKg(g);return bal!=null?`G${g}: ${fmtFeed(bal)}`:`G${g}: no reading`;});
-  body.innerHTML=`<div class="mp-field"><label>Date</label><input type="date" id="lmDate" value="${s.date}" /></div>
+  body.innerHTML=`<div class="lm-layout"><div class="lm-l1"><div class="mp-field"><label>Date</label><input type="date" id="lmDate" value="${s.date}" /></div>
     <div class="mp-field"><label>Feed type</label><select id="lmType"><option value="" ${s.feedType===''?'selected':''}>— Unspecified —</option>${FEED_TYPES.map(f=>`<option value="${f.id}" ${s.feedType===f.id?'selected':''}>${f.label}</option>`).join('')}</select></div>
     <div class="mp-field"><label>Planned total (${feedUnit()})</label><input type="number" id="lmPlanned" step="${feedStep(true)}" min="0" value="${s.planned}" /></div>
     <div class="load-form-section"><div class="load-form-section-title"><span>Split across groups</span><button type="button" class="btn-split-evenly" id="lmSplitEven">⚖ Split evenly</button></div>
       <div class="split-grid">${[1,2,3,4].map(g=>`<div class="split-input-group"><label>${pairLabel(g)}</label><input type="number" min="0" step="${feedStep(true)}" data-lm-split="${g}" value="${s.split[g]}" /><span class="silo-note">${escapeHtml(siloNotes[g-1])}</span></div>`).join('')}</div>
       <div class="split-sum" id="lmSum"></div>
-      <div class="lm-silo-box">${[1,2,3,4].map(g=>`<div class="lm-silos" id="lmSilos-${g}"></div>`).join('')}</div>
-    </div>
-    <div class="lm-dk-row"><div class="mp-field"><label for="lmDocket">Docket no.</label><input type="text" id="lmDocket" maxlength="30" value="${escapeAttr(s.docket)}" placeholder="e.g. D-48602" /></div>
+    </div></div>
+    <div class="lm-r"><div class="lm-silo-box">${[1,2,3,4].map(g=>`<div class="lm-silos" id="lmSilos-${g}"></div>`).join('')}</div></div>
+    <div class="lm-l2"><div class="lm-dk-row"><div class="mp-field"><label for="lmDocket">Docket no.</label><input type="text" id="lmDocket" maxlength="30" value="${escapeAttr(s.docket)}" placeholder="e.g. D-48602" /></div>
       <div class="mp-field"><label for="lmActual">Actual delivery (${feedUnit()})</label><input type="number" id="lmActual" min="0" step="${feedStep()}" value="${s.actual}" placeholder="from the docket" /></div></div>
     <div class="mp-hint">One load = one truck = one docket. The <strong>planned split</strong> drives the feed balance forecast for each group. Add the <strong>docket no.</strong> and its weight when the truck arrives — the load can only be ticked received once both are in.</div>
+    </div></div>
     <div class="load-modal-actions">
       <button type="button" class="primary grow" id="lmSaveBtn">${s.mode==='add'?'💾 Save load':'✓ Save changes'}</button>
       ${s.mode==='add'?`<button type="button" class="ghost" id="lmSaveAnotherBtn">＋ Save &amp; add another</button>`:''}
@@ -1974,21 +1975,27 @@ function renderLoadModal(){
       const list=L(s.siloFor[g]);s.siloFor[g]=list;
       // how much goes where: fill the first, the rest into the second
       let left=amt;const share=list.map(n=>{const put=Math.min(roomOf(n),left);left-=put;return put;});
+      // Silo cards (2026-12-06, approved mockup): a small silo drawing (now + what this load adds), tonnes in and free,
+      // tap in fill order (1, 2). Same picking rules and saving as before.
+      const pctOf=v=>Math.max(0,Math.min(1,(v-CONE_KG)/(RING_KG*MAX_RINGS)))*100;
       const chips=[1,2,3].map(n=>{
-        const kg=before?before.kg[n-1]:null;const room=kg!=null?SILO_CAP_KG-kg:null;
+        const kg=before?before.kg[n-1]:null;const room=kg!=null?Math.max(0,SILO_CAP_KG-kg):null;
         const fits=room==null||room>=amt;const isOpen=before&&(before.open||[]).includes(n);
-        const pos=list.indexOf(n);
-        const sub=kg==null?'no reading':starterLocked(n)?'Starter silo':kg>0.5?`${fmtFeedCompact(kg)}${isOpen?' · open':''}`:'empty';
-        const fit=pos>=0&&list.length>1?`${pos===0?'1st':'then'} ${fmtFeedCompact(share[pos])}`:kg==null?'':starterLocked(n)?'Next batch':fits?`room ${fmtFeedCompact(room)} ✓`:`room ${fmtFeedCompact(Math.max(0,room))} ✗`;
-        return `<button type="button" class="lm-silo${pos>=0?' on':''}${starterLocked(n)?' starter':''}${!fits&&!(pos>=0&&list.length>1)?' tight':''}" data-lm-silo="${g}|${n}" aria-pressed="${pos>=0}"><b>Silo ${siloNumber(g,n)}</b><span>${sub}</span><span class="lm-fit">${fit}</span></button>`;}).join('');
+        const pos=list.indexOf(n);const held=before&&(before.held||[]).includes(n);
+        const tag=isOpen?['open','Open']:held?['held','Held']:starterLocked(n)||st===n?['starter','Starter']:before&&before.next===n?['next','Next']:null;
+        const level=kg==null?'No reading yet':kg<=0.5?`Empty · ${fmtFeedCompact(room)} free`:`${fmtFeedCompact(kg)} in · ${fmtFeedCompact(room)} free`;
+        const gets=pos>=0&&list.length>1&&pos>0&&share[pos]<=0.5?'Not needed: the first silo takes it all':pos>=0?(list.length>1?(pos===0?'Fills first: +':'Then: +'):'Gets +')+fmtFeedCompact(share[pos]):starterLocked(n)?'Kept for the next Starter · tap to use':kg==null?'Tap to add':fits?'Tap to add':'Not enough room for all of it';
+        const add=pos>=0&&kg!=null?Math.min(SILO_CAP_KG,kg+share[pos]):kg;
+        const draw=kg==null?'':`<span class="lm-sd" aria-hidden="true"><span class="lm-sd-roof"></span><span class="lm-sd-body"><span class="lm-sd-add" style="height:${pctOf(add).toFixed(0)}%"></span><span class="lm-sd-fill" style="height:${pctOf(kg).toFixed(0)}%"></span></span><span class="lm-sd-cone${add>0.5?'':' empty'}"></span></span>`;
+        return `<button type="button" class="lm-silo lm-card${pos>=0?' on':''}${starterLocked(n)?' starter':''}${!fits&&!(pos>=0&&list.length>1)?' tight':''}" data-lm-silo="${g}|${n}" aria-pressed="${pos>=0}" title="${escapeAttr(`Silo ${siloNumber(g,n)}: ${level}${pos>=0?' — '+gets:''}`)}">${draw}<span class="lm-card-txt"><span class="lm-card-name"><b>Silo ${siloNumber(g,n)}</b>${tag?`<span class="lm-tag lm-tag-${tag[0]}">${tag[1]}</span>`:''}</span><span class="lm-card-lvl">${level}</span><span class="lm-fit">${gets}</span></span><span class="lm-ord-badge">${pos>=0?pos+1:'+'}</span></button>`;}).join('');
       let warn='',info='';
       if(list.length&&before){
         const bad=list.filter(starterLocked);
         if(bad.length)warn=`Silo ${siloNumber(g,bad[0])} is the starter silo for next batch — it should be empty by ${fmtShortNoYear(pairCleanoutDate(g))}. You can still save; the app will watch it until it's empty.`;
         else if(left>0.5)warn=list.length>1?`Still ${fmtFeed(left,0)} over — both silos are too full.`:`Silo ${siloNumber(g,list[0])} has room for ${fmtFeed(share[0],0)}. Tap another silo for the rest (e.g. ${siloListLabel([list[0],[1,2,3].find(n=>n!==list[0]&&!starterLocked(n))].filter(Boolean),g)}).`;
-        if(list.length>1){const lbl=siloListLabel(list,g);info=`<div class="lm-silo-info"><span><b>${lbl}</b> · fill Silo ${siloNumber(g,list[0])} (${fmtFeed(share[0],0)}), the rest into Silo ${siloNumber(g,list[1])} (${fmtFeed(share[1],0)}).</span></div>`;}
+        if(!warn&&left<=0.5)info=`<div class="lm-fit-line">All ${fmtFeedCompact(amt)} fit${list.length>1?': '+list.filter((n,i)=>share[i]>0.5).map(n=>`Silo ${siloNumber(g,n)} +${fmtFeedCompact(share[list.indexOf(n)])}`).join(', then '):' in Silo '+siloNumber(g,list[0])}</div>`;
       }
-      box.innerHTML=`<div class="lm-silo-lbl">${pairLabel(g)} · ${fmtFeed(amt,0)} into</div><div class="lm-silo-row">${chips}</div>${info}${warn?`<div class="lm-silo-warn">${warn}</div>`:''}`;
+      box.innerHTML=`<div class="lm-silo-lbl">${pairLabel(g)} · ${fmtFeed(amt,0)} · tap silos in the order they fill</div><div class="lm-silo-row lm-cards">${chips}</div>${info}${warn?`<div class="lm-silo-warn">${warn}</div>`:''}`;
     });
   };
   if(body._lmSilo)body.removeEventListener('click',body._lmSilo);
