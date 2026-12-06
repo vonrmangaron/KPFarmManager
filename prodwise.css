@@ -7302,3 +7302,36 @@ body.theme-dark .sl-held-btn{color:#101A2C;}
 /* EST pickup re-worked from a real weight (2026-12-02) */
 @keyframes pkEstMoved{0%{background:rgba(224,163,57,.38)}100%{background:transparent}}
 .pk-est-moved,.pk-est-moved>td{animation:pkEstMoved 3.2s ease-out 1;}
+
+/* ── Silo reading, compact (2026-12-06, approved mockup): pair tabs, one pair at a time, one card per silo ── */
+.sms-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px;}
+.sms-tab{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:4px 2px;}
+.sms-tab b{font:700 13.5px 'Sora',sans-serif;}
+.sms-tab span{font-size:11px;color:var(--muted);}
+.sms-tab.read span{color:var(--success);font-weight:600;}
+.sms-tab.on{border-color:var(--primary);background:var(--primary-soft);}
+.sms-group-section{border:0!important;border-radius:0!important;overflow:visible!important;background:transparent!important;}
+.sms-group-section:not(.open){display:none!important;}
+.sms-group-section .sms-group-body{display:flex!important;flex-direction:column;gap:8px;padding:0!important;animation:none!important;}
+.sms-pair-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;}
+.sms-pair-head .sms-group-name{font:800 17px 'Sora',sans-serif;color:var(--ink);}
+.sms-pair-head .sms-group-total{font:800 17px 'Sora',sans-serif;color:var(--primary-dark);}
+body.theme-dark .sms-pair-head .sms-group-total{color:var(--primary);}
+.sms-pair-head .sms-status-wrap{flex-grow:1;}
+.sms-pair-head .same-reading-btn{margin:0;}
+.sms-silos{display:flex;flex-direction:column;gap:8px;}
+.sms-silo-row.sms-card{display:flex!important;flex-direction:column;gap:8px;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 10px 12px;}
+.sms-silo-row.sms-card.is-open{border-color:var(--primary);}
+.sms-silo-row.sms-card .sms-silo-head{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;margin:0;}
+.sms-silo-row.sms-card .sms-silo-name{font:800 15px 'Sora',sans-serif;}
+.sms-silo-row.sms-card .sms-silo-total{margin-left:auto;font:800 16px 'Sora',sans-serif;}
+.sms-silo-row.sms-card .sms-ring-group{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.sms-silo-row.sms-card .sms-ring-btn{height:44px;min-height:44px;border-radius:10px;font:800 16px 'Sora',sans-serif;padding:0;}
+.sms-silo-row.sms-card .sms-ring-btn.sms-ring-off{font-size:12px;}
+.sms-state-row .silo-open-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;border-radius:10px;}
+.sms-state-row .sos-btn{min-height:38px;padding:0 4px;font-size:12.5px;}
+.sms-silo-row.sms-card .sms-empty-by{margin:0;font-size:12.5px;font-weight:600;color:var(--ink);background:var(--primary-soft);border-radius:8px;padding:6px 9px;}
+.sms-silo-row.sms-card .sms-held-note{margin:0;}
+@media (min-width:900px){.sms-silo-row.sms-card .sms-ring-btn{height:46px;}}
+.sms-silo-row.sms-card.held{border-style:dashed;border-color:var(--held-line);background:var(--held-soft);}
+body.theme-dark .sms-pair-head .sms-group-total,.sms-pair-head .sms-group-total{background:none;padding:0;border:0;box-shadow:none;}

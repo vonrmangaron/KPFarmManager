@@ -2520,12 +2520,14 @@ function siloRowHtml(g,n){
       emptyLine=`<div class="sms-empty-by" title="From this reading, the loads booked into each silo and the birds' daily feed for their age">${eb?`Empty by <b>${escapeHtml(fmtShortNoYear(eb))}</b>`:'Lasts 45+ days'}${eb&&nx&&nx!==n?` · then Silo ${siloNumber(g,nx)} opens`:''}</div>`;}
   }
   const heldNote=isHeld?`<div class="sms-held-note">Held: counted as stock when you order, but the birds don't eat from it. ${rel?`Opens by itself on ${escapeHtml(fmtShortNoYear(rel))} (first Finisher load), or tap Open.`:'Tap Open when you start using it.'}</div>`:'';
-  return `<div class="sms-silo-row${carried?' carried':''}${isHeld?' held':''}" id="smsRow-${g}-${n}">
-    <div class="sms-silo-head"><span class="sms-silo-name">Silo ${siloNumber(g,n)}</span>${starterSiloOf(g)===n?'<span class="silo-starter-tag">Starter</span>':''}${nextTag}${isHeld?`<span class="silo-held-tag" title="Held silo">${SVG_LOCK}${escapeHtml(heldFeedLabel(g,n))}</span>`:''}${fromLbl}<span class="sms-head-right">${isOff?'':siloOpenSegHtml(g,n)}<span class="sms-silo-total${isOff?' off':''}">${totalStr}</span></span></div>
-    <div class="sms-ring-group">
-      <button type="button" class="sms-ring-btn sms-ring-off${isOff?' active':''}" data-sms-group="${g}" data-sms-silo="${n}" data-sms-ring="off" aria-pressed="${isOff}" aria-label="Silo ${siloNumber(g,n)} off">Off</button>
-      ${ringBtns}
-    </div>${emptyLine}${heldNote}
+  // Compact card (2026-12-06, approved mockup): name + tags + tonnes, one row of ring buttons, Open | Next | Closed | Held
+  const isOpenNow=!!latest&&!isOff&&!isHeld&&openSilosDisplay(g).set.includes(n);
+  const ringRow=['off',0,1,2,3,4,5].map(r=>{const off=r==='off';const on=off?isOff:r===rings;
+    return `<button type="button" class="sms-ring-btn${off?' sms-ring-off':''}${on?' active':''}" data-sms-group="${g}" data-sms-silo="${n}" data-sms-ring="${r}" aria-pressed="${on}" title="${off?'Silo off (empty, not in use)':r+' ring'+(r===1?'':'s')+' = '+fmtFeed(ringsToKg(r),0)}" aria-label="Silo ${siloNumber(g,n)} ${off?'off':'at '+r+' rings, '+fmtFeed(ringsToKg(r),0)}">${off?'Off':r}</button>`;}).join('');
+  return `<div class="sms-silo-row sms-card${carried?' carried':''}${isHeld?' held':''}${isOpenNow?' is-open':''}" id="smsRow-${g}-${n}">
+    <div class="sms-silo-head"><span class="sms-silo-name">Silo ${siloNumber(g,n)}</span>${starterSiloOf(g)===n?'<span class="silo-starter-tag">Starter</span>':''}${nextTag}${isHeld?`<span class="silo-held-tag" title="Held silo">${SVG_LOCK}${escapeHtml(heldFeedLabel(g,n))}</span>`:''}${fromLbl}<span class="sms-silo-total${isOff?' off':''}">${totalStr}</span></div>
+    <div class="sms-ring-group" role="group" aria-label="Silo ${siloNumber(g,n)} rings">${ringRow}</div>
+    ${isOff?'':`<div class="sms-state-row">${siloOpenSegHtml(g,n)}</div>`}${emptyLine}${heldNote}
   </div>`;
 }
 function renderSiloModalBody(){
@@ -2542,21 +2544,18 @@ function renderSiloModalBody(){
       ?`<button type="button" class="sms-next-btn" data-sms-next="${g+1}">Next: ${pairLabel(g+1)} →</button>`
       :`<button type="button" class="sms-next-btn" data-sms-finish>Finish</button>`;
     return `<div class="sms-group-section${isOpen?' open':''}" data-sms-section="${g}">
-      <div class="sms-group-head gvh-p${g}" style="background:${SILO_GROUP_COLORS[g]}" data-sms-toggle="${g}" role="button" tabindex="0" aria-expanded="${isOpen?'true':'false'}" aria-label="Toggle ${pairLabel(g)}">
-        <span class="sms-group-caret" aria-hidden="true">▶</span>
-        <span class="sms-group-titles"><span class="sms-group-name">${pairLabel(g)}</span></span>
-        <span class="sms-status-wrap" id="smsStatus-${g}">${siloGroupStatusHtml(g)}</span>
-        <span class="sms-group-total" id="smsGroupTotal-${g}">${fmtFeed(totalKg)}</span>
-      </div>
-      <div class="sms-group-body">${deliveryInQuestionHtml(g)}<div class="sms-same">${sameReadingBtnHtml(g)}</div><div id="smsSilos-${g}" class="sms-silos">${silosHtml}</div>${nextBtn}</div>
+      <div class="sms-pair-head"><span class="sms-group-name">${pairLabel(g)}</span><span class="sms-group-total" id="smsGroupTotal-${g}">${fmtFeed(totalKg)}</span><span class="sms-status-wrap" id="smsStatus-${g}">${siloGroupStatusHtml(g)}</span>${sameReadingBtnHtml(g)}</div>
+      <div class="sms-group-body"><div id="smsSilos-${g}" class="sms-silos">${silosHtml}</div>${deliveryInQuestionHtml(g)}${nextBtn}</div>
     </div>`;
   }).join('');
+  const tabs=`<div class="sms-tabs" role="tablist" aria-label="Pair">${[1,2,3,4].map(g=>smsTabHtml(g)).join('')}</div>`;
   body.innerHTML=`<div class="sms-date-bar">
       <div class="sms-date-main"><span class="sms-date-label">Recording for</span><span class="sms-date-value">${fmtShort(new Date())}</span></div>
       ${readTimeToggleHtml()}
       <span class="sms-date-hint">${siloReadTime()==='am'?`Morning = stock <strong>before</strong> today's feeding${deliveryTimingEarly()?', after an early delivery':' and delivery'}`:'Evening = stock at <strong>end of day</strong>, after today\'s delivery'} · tap the ring level for each silo · saves instantly</span>
     </div>
     ${siloSettingsBarHtml()}
+    ${tabs}
     ${groupsHtml}
     <div class="sms-grand-total"><span class="sms-gt-label">Total feed on hand</span><span class="sms-gt-value" id="smsGrandTotal">${fmtFeed(grandTotalKg)}</span></div>
     <div class="sms-actions"><button type="button" class="sms-done-btn" id="siloModalDone">✓ Done</button></div>`;
@@ -2592,6 +2591,9 @@ function renderSiloModalBody(){
     if(tog&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSiloGroup(Number(tog.dataset.smsToggle));}
   });
 }
+// Pair tabs (2026-12-06): one pair at a time; each tab says whether today's reading is in
+function smsTabHtml(g){const on=siloModalOpenGroups[g]===true,read=siloReadToday(g);return `<button type="button" class="sms-tab${on?' on':''}${read?' read':''}" role="tab" aria-selected="${on}" data-sms-next="${g}" data-sms-tab="${g}" title="${escapeAttr(pairLabel(g))}"><b>${SILO_GROUP_SHEDS[g].join('–')}</b><span>${read?'Read':'To read'}</span></button>`;}
+function refreshSmsTabs(){const body=document.getElementById('siloBody');if(!body)return;body.querySelectorAll('[data-sms-tab]').forEach(t=>{t.outerHTML=smsTabHtml(Number(t.dataset.smsTab));});}
 function toggleSiloGroup(g,force){
   if(!Number.isFinite(g))return;
   siloModalOpenGroups[g]=force===undefined?!siloModalOpenGroups[g]:force;
@@ -2600,6 +2602,7 @@ function toggleSiloGroup(g,force){
   if(section)section.classList.toggle('open',siloModalOpenGroups[g]);
   const head=body.querySelector(`[data-sms-toggle="${g}"]`);
   if(head)head.setAttribute('aria-expanded',siloModalOpenGroups[g]?'true':'false');
+  refreshSmsTabs();
   // Desktop: a pair page behind the window follows the pair being read
   if(siloModalOpenGroups[g]&&/^g[1-4]$/.test(activeTab)&&activeTab!=='g'+g&&window.matchMedia('(min-width:769px)').matches){activeTab='g'+g;render();}
 }
@@ -2628,6 +2631,7 @@ function setSiloRingFromModal(group,siloNum,rings){
   if(silos)silos.innerHTML=[1,2,3].map(n=>siloRowHtml(group,n)).join('');
   const st=document.getElementById(`smsStatus-${group}`);
   if(st)st.innerHTML=siloGroupStatusHtml(group);
+  refreshSmsTabs();
   const gTotalEl=document.getElementById(`smsGroupTotal-${group}`);
   if(gTotalEl){
     const latest=latestReading(group);
