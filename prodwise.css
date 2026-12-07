@@ -7676,7 +7676,7 @@ body.theme-dark .pkl-st.wait,[data-theme="dark"] .pkl-st.wait{background:var(--p
 @media (prefers-reduced-motion:reduce){.pkl-bar i,.pkl-row,.pkl-card,.pkl-pick{transition:none;animation:none}}
 
 /* ── Settings (2026-12-07, approved mockup round 2) ── 8 px grid; cards 16 px, controls 8 px; weights 500/700 */
-.st2{grid-template-columns:288px minmax(0,1fr);background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-family:Inter,system-ui,sans-serif;font-weight:500}
+.st2{grid-template-columns:288px minmax(0,1fr);background:var(--bg);font-family:Inter,system-ui,sans-serif;font-weight:500}
 .st2-nav{background:var(--surface);padding:24px 16px;gap:16px}
 .st2-navlist{gap:16px}
 .st2-who{gap:16px;padding:8px;border:0;background:none}
@@ -7837,3 +7837,11 @@ body.theme-dark .st3-note{background:var(--primary-soft);border-color:var(--line
 .st3-row.set-npd .adj-hint{font:500 13px Inter,sans-serif;color:var(--muted)}
 @media (max-width:768px){.st3-row:has(.st3-sel) .st3-ctl{justify-content:stretch}.st3-row:has(.st3-sel) .st3-sel{flex:1}}
 @media (max-width:768px){.co2-hero,.co3-hd{position:relative}.co2-hero .co-tog,.co3-hd .co-tog{position:absolute;top:16px;right:16px;margin:0}.co2-head>div:first-child,.co3-hd>div:first-child{padding-right:56px}}
+
+/* Settings full page (fix 2026-12-07): no clipping box, so the Settings bar and Apply bar stay put;
+   the menu stays in view while the settings scroll */
+@media (min-width:769px){
+  .st2{overflow:visible;border:0;border-radius:0}
+  .st2-nav{position:sticky;top:70px;align-self:start;max-height:calc(100vh - 70px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;min-height:calc(100vh - 70px)}
+  .st2 .set-apply{position:sticky;bottom:16px}
+}
