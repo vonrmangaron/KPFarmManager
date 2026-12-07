@@ -687,6 +687,30 @@ console.log('34. Compare feed on a phone: view only — pair cards, one row per 
   ok(h&&!/data-load-edit|data-remove-test|data-global-autofill|data-inline/.test(h),'nothing to edit in the phone view');
 }
 
+console.log('35. Pickups list, Settings rows + Apply, Danger zone, Change Over minimize (2026-12-07 redesign)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','batches.js'),'utf8'),ctx,{filename:'batches.js'});passed++;}catch(e){failed++;console.log('  ✗ batches.js:',e.message);}
+  const r=run('pickups list',`(()=>{const sh=farmData.sheds[3],keep=sh.predictedPickups;sh.predictedPickups=[{id:'t35',date:addDays(T,33),birds:9000}];const nReal=farmData.sheds.reduce((n,x)=>n+(x.pickups||[]).length,0);
+    pkSearch='';pkShed='all';pkStatus='all';const all=pkAllRows(),h=pkListHtml(),st=pkStatsHtml(all);
+    pkStatus='plan';const hp=pkListHtml();pkStatus='all';pkSearch='shed 1';const hs=pkListHtml();pkSearch='';
+    sh.predictedPickups=keep;return {h,st,hp,hs,nPlan:all.filter(x=>x.st==='plan').length,nLog:all.filter(x=>x.st!=='plan').length,nReal};})()`);
+  ok(r&&r.nPlan===1&&r.nLog===r.nReal,'rows: every logged pickup + the 1 planned ('+(r&&r.nLog)+' + '+(r&&r.nPlan)+')');
+  ok(r&&/data-pickup-field="birds"/.test(r.h)&&/data-pickup-field="total"/.test(r.h)&&/data-pickup-field="avg"/.test(r.h),'birds, total and average still edit in the row');
+  ok(r&&/data-pickup-edit=/.test(r.h)&&/data-pickup-delete=/.test(r.h)&&/data-pickup-add=/.test(r.h)&&/data-pk-goto-shed=/.test(r.h),'edit, delete, add and shed page are all there');
+  ok(r&&!/NaN|undefined/.test(r.h+r.st+r.hp+r.hs),'no NaN or undefined in the list or totals');
+  ok(r&&(r.hp.match(/class="pkl-row /g)||[]).length===1&&/Planned/.test(r.hp),'status filter: Planned shows only the planned row');
+  ok(r&&/Shed 1/.test(r.hs)&&!/>Shed 2</.test(r.hs),'search "shed 1" keeps only Shed 1');
+  const s=run('settings rows',`(()=>{render=function(){};const keep=predState.siloConfidencePct;
+    const h=renderFarmSettingsView(true,'Silos and feed');setDraft={scale:{},mort:{},notif:{},fs:{acc:95}};
+    const ch=sdChanges().join('|');sdApply();const after=predState.siloConfidencePct;predState.siloConfidencePct=keep;
+    return {h,ch,after,dz:setDangerHtml('pickups')+setDangerHtml('feed'),draft:setDraft};})()`);
+  ok(s&&/data-fs3="acc"/.test(s.h)&&/data-fs3="timing"/.test(s.h)&&/<select/.test(s.h)&&!/NaN|undefined/.test(s.h),'feed settings: inline number box and dropdown');
+  ok(s&&/Reading accuracy: 95%/.test(s.ch)&&s.after===95&&s.draft===null,'a change waits as a draft, Apply saves it and clears the draft');
+  ok(s&&/data-dz="clearplan"/.test(s.dz)&&/data-dz="normal-feed"/.test(s.dz),'Danger zone: clear planned pickups, reset to normal');
+  const c=run('change over minimize','coMinBarHtml("Batch Change Over","3 of 8 out",0.5,"8 of 16 steps done")+coTogHtml()');
+  ok(c&&/data-co-min[^>]*aria-expanded="false"/.test(c)&&/aria-expanded="true"/.test(c)&&/title="Expand"/.test(c)&&/title="Collapse"/.test(c),'Change Over: whole bar opens it, round chevron with Expand / Collapse');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

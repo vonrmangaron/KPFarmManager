@@ -2881,9 +2881,6 @@ const PK_PHONE=window.matchMedia?matchMedia('(max-width:768px)'):{matches:false}
 function pkPhone(){return PK_PHONE.matches;}
 if(PK_PHONE.addEventListener)PK_PHONE.addEventListener('change',()=>{if(typeof refreshPickupsModal==='function')refreshPickupsModal();});
 let pkView=(()=>{try{return localStorage.getItem('pw-pk-view')==='cal'?'cal':'list';}catch(e){return 'list';}})(),pkMonth=null,pkAddDate=null;
-function pkViewBarHtml(){
-  return `<div class="pk-viewbar"><span class="pk-seg" role="group" aria-label="View"><button type="button" class="${pkView==='list'?'on':''}" data-pk-view="list" aria-pressed="${pkView==='list'}">List</button><button type="button" class="${pkView==='cal'?'on':''}" data-pk-view="cal" aria-pressed="${pkView==='cal'}">Calendar</button></span><button type="button" class="btn-load-sum pk-sum-btn" data-pk-summary title="Average live weight and total weight per shed and for the farm, from the plant's kill sheets — ready to copy">Generate summary</button></div>`;
-}
 function pkCalendarHtml(){
   const today=dateOnly(new Date());
   if(!pkMonth)pkMonth=new Date(today.getFullYear(),today.getMonth(),1);
@@ -2913,52 +2910,167 @@ function pkCalendarHtml(){
     <div class="pkc-grid">${head}${rows}</div>
     <div class="pkc-legend"><span><i class="pkc-chip"></i>Weighed</span><span><i class="pkc-chip est"></i>Weight to come</span><span><i class="pkc-chip final"></i>Final</span><span>Tap a pickup to edit · bin to delete · + to add · predicted pickups aren't shown</span></div>`;
 }
+// ── Pickups List (2026-12-07, approved mockup round 2): totals + progress, one toolbar (search, shed, status),
+// one table on a computer (a group per shed, sticky header), cards on a phone with Add pickup fixed at the bottom.
+// Same data and the same edit hooks as before; planned rows are the shed's saved pickup plan (predictedPickups).
+let pkSearch='',pkShed='all',pkStatus='all',pkAddPick=false;
+const PK_IC={
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  cal:'<path d="M3 5h18v16H3zM16 3v4M8 3v4M3 10h18"/>',
+  share:'<path d="M4 12v8h16v-8M16 6l-4-4-4 4M12 2v13"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  search:'<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  clock:'<path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"/>',
+  edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  del:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  open:'<path d="M7 17 17 7M8 7h9v9"/>',
+  next:'<path d="m9 6 6 6-6 6"/>',
+  truck:'<path d="M1 6h13v10H1zM14 10h4l3 3v3h-7M5.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/>',
+  scale:'<path d="M6 7h12l2 13H4zM9 7a3 3 0 0 1 6 0"/>',
+  trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>'
+};
+function pkIc(k,s){return `<svg viewBox="0 0 24 24" width="${s||18}" height="${s||18}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PK_IC[k]}</svg>`;}
+const PK_ST={done:['Done','check','A weighed pickup from the kill sheet'],wait:['Weight to come','clock','Logged; the kill-sheet weight is still to come'],plan:['Planned','cal',"From the shed's pickup plan; not picked up yet"]};
+function pkStatusPill(st){const s=PK_ST[st];return `<span class="pkl-st ${st}" title="${escapeAttr(s[2])}">${pkIc(s[1],14)}${s[0]}</span>`;}
+function pkViewBarHtml(){
+  const v=k=>pkView===k;
+  return `<div class="pk-viewbar pkl-viewbar"><span class="pkl-seg" role="group" aria-label="View"><button type="button" class="${v('list')?'on':''}" data-pk-view="list" aria-pressed="${v('list')}" title="Every pickup as a list">${pkIc('list')}List</button><button type="button" class="${v('cal')?'on':''}" data-pk-view="cal" aria-pressed="${v('cal')}" title="Pickups on a calendar">${pkIc('cal')}Calendar</button></span><button type="button" class="pkl-btn pk-sum-btn" data-pk-summary title="Average live weight and total weight per shed and for the farm, from the plant's kill sheets — ready to copy">${pkIc('share')}Share summary</button></div>`;
+}
+// every row the list can show: logged pickups (done / weight to come) and the shed's saved plan
+function pkAllRows(){
+  const out=[];
+  (farmData.sheds||[]).forEach(shed=>{
+    const real=(shed.pickups||[]).slice().sort((a,b)=>dateOnly(a.date)-dateOnly(b.date));
+    const rd=new Set(real.map(p=>iso(p.date)));
+    real.forEach(p=>{const b=Number(p.birds)||0,tot=p.totalWeightKg!=null&&p.totalWeightKg>0?Number(p.totalWeightKg):null;
+      out.push({shed,p,date:dateOnly(p.date),d:iso(p.date),birds:b,tot,avg:tot!=null&&b>0?tot/b:null,age:pickupAge(shed,p),st:(tot==null||p.weightEstimated)?'wait':'done',final:!!p.isFinal,est:!!p.weightEstimated});});
+    (shed.predictedPickups||[]).filter(pp=>pp.date&&!rd.has(iso(pp.date))).forEach(pp=>{
+      out.push({shed,pp,date:dateOnly(pp.date),d:iso(pp.date),birds:Number(pp.birds)||0,tot:null,avg:null,age:shed.placementDate?daysBetween(shed.placementDate,pp.date):0,st:'plan',final:!!pp.isFinal});});
+  });
+  return out;
+}
+function pkMatches(r){
+  if(pkShed!=='all'&&String(r.shed.id)!==String(pkShed))return false;
+  if(pkStatus!=='all'&&r.st!==pkStatus)return false;
+  let q=pkSearch.trim().toLowerCase();if(!q)return true;
+  // "shed 3" / "s3" means that shed exactly (a bare "3" would also match dates)
+  const m=q.match(/\b(?:shed\s*|s)(\d+)\b/);if(m){if(String(r.shed.id)!==m[1])return false;q=q.replace(m[0],'').trim();if(!q)return true;}
+  const hay=[`shed ${r.shed.id}`,`s${r.shed.id}`,fmtShortNoYear(r.date),r.date.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}),iso(r.date),PK_ST[r.st][0],r.final?'final':''].join(' ').toLowerCase();
+  return q.split(/\s+/).every(w=>hay.includes(w));
+}
+function pkStatsHtml(all){
+  const placed=(farmData.sheds||[]).filter(s=>s.placementDate).reduce((n,s)=>n+(Number(s.initialPopulation)||0),0);
+  const logged=all.filter(r=>r.st!=='plan'),planned=all.filter(r=>r.st==='plan'),done=all.filter(r=>r.st==='done');
+  const birds=logged.reduce((n,r)=>n+r.birds,0),planBirds=planned.reduce((n,r)=>n+r.birds,0);
+  const kg=done.reduce((n,r)=>n+r.tot,0),wB=done.reduce((n,r)=>n+r.birds,0);
+  const closed=(farmData.sheds||[]).filter(s=>s.placementDate&&s.closed).length,nSheds=(farmData.sheds||[]).filter(s=>s.placementDate).length;
+  const pct=placed>0?Math.min(100,birds/placed*100):0,pPct=placed>0?Math.min(100-pct,planBirds/placed*100):0;
+  const waitN=all.filter(r=>r.st==='wait').length;
+  const tile=(ic,k,v,s)=>`<div class="pkl-tile"><span class="pkl-k">${pkIc(ic)}${k}</span><b>${v}</b><span class="pkl-s">${s}</span></div>`;
+  return `<div class="pkl-stats">
+    <div class="pkl-tile pkl-hero"><span class="pkl-k">Birds picked up</span><span class="pkl-big"><b>${birds.toLocaleString()}</b>${placed>0?`<span>of ${placed.toLocaleString()} placed</span>`:''}</span>
+      <span class="pkl-prog" title="${pct.toFixed(0)}% of the birds placed are picked up${planBirds?`; ${planBirds.toLocaleString()} more are planned`:''}"><span class="pkl-bar"><i class="d" style="width:${pct.toFixed(2)}%"></i><i class="p" style="width:${pPct.toFixed(2)}%"></i></span><b>${pct.toFixed(0)}%</b></span>
+      <span class="pkl-lg"><span><i class="d"></i>Picked up</span>${planBirds?`<span><i class="p"></i>Planned ${planBirds.toLocaleString()}</span>`:''}<span>${closed} of ${nSheds} shed${nSheds===1?'':'s'} closed</span></span></div>
+    ${tile('scale','Total weight',kg>0?(kg/1000).toLocaleString(undefined,{maximumFractionDigits:1,minimumFractionDigits:1})+' t':'—','weighed pickups')}
+    ${tile('trend','Average weight',wB>0?(kg/wB).toFixed(3)+' kg':'—','weighed pickups')}
+    ${tile('check','Pickups',`${logged.length} done`,[planned.length?`${planned.length} planned`:'',waitN?`${waitN} waiting for a weight`:''].filter(Boolean).join(' · ')||'none planned')}
+  </div>`;
+}
+function pkToolbarHtml(all){
+  const n=k=>k==='all'?all.length:all.filter(r=>r.st===k).length;
+  const sheds=(farmData.sheds||[]);
+  const seg=[['all','All'],['done','Done'],['wait','Weight to come'],['plan','Planned']].map(([k,l])=>`<button type="button" class="${pkStatus===k?'on':''}" data-pk-status="${k}" aria-pressed="${pkStatus===k}" title="${k==='all'?'Show every pickup':'Show only: '+l}">${l}<span class="pkl-n">${n(k)}</span></button>`).join('');
+  const pick=pkAddPick?`<div class="pkl-pick" role="group" aria-label="Add a pickup to which shed?"><span>Add to which shed?</span>${sheds.map(s=>`<button type="button" data-pickup-add="${s.id}" ${(s.pickups||[]).length>=MAX_LOGGED_PICKUPS_PER_SHED?'disabled':''} title="Add a pickup to Shed ${s.id}">Shed ${s.id}</button>`).join('')}<button type="button" class="pkl-pick-x" data-pk-addpick="0" aria-label="Cancel" title="Cancel">${pkIc('x')}</button></div>`:'';
+  return `<div class="pkl-tools">
+    <label class="pkl-search">${pkIc('search',20)}<input type="search" data-pk-search value="${escapeAttr(pkSearch)}" placeholder="Search a date or shed" aria-label="Search a date or shed"></label>
+    <span class="pkl-sel">${'<select data-pk-shed aria-label="Shed" title="Show one shed or all sheds">'+`<option value="all">All sheds</option>`+sheds.map(s=>`<option value="${s.id}" ${String(pkShed)===String(s.id)?'selected':''}>Shed ${s.id}</option>`).join('')+'</select>'}</span>
+    <span class="pkl-sel pkl-sel-st"><select data-pk-status-sel aria-label="Status" title="Show pickups with this status">${[['all','All statuses'],['done','Done'],['wait','Weight to come'],['plan','Planned']].map(([k,l])=>`<option value="${k}" ${pkStatus===k?'selected':''}>${l} (${n(k)})</option>`).join('')}</select></span>
+    <span class="pkl-seg pkl-stseg" role="group" aria-label="Status">${seg}</span>
+    <span class="pkl-sp"></span>
+    <button type="button" class="pkl-btn primary pkl-add" data-pk-addpick="1" title="Add a pickup from the kill sheet">${pkIc('plus',20)}Add pickup</button>
+  </div>${pick}`;
+}
+function pkShedHeadBits(shed,rows){
+  const lg=rows.filter(r=>r.st!=='plan'),pl=rows.length-lg.length,birds=lg.reduce((n,r)=>n+r.birds,0);
+  const w=lg.filter(r=>r.st==='done'),wB=w.reduce((n,r)=>n+r.birds,0),avg=wB>0?w.reduce((n,r)=>n+r.tot,0)/wB:null;
+  const sum=`${lg.length} done${pl?` · ${pl} planned`:''} · ${birds.toLocaleString()} birds${avg!=null?` · avg ${avg.toFixed(3)} kg`:''}`;
+  const day=shed.placementDate&&!shed.closed?`<span class="pkl-pill" title="Bird age today">Day ${daysBetween(shed.placementDate,dateOnly(new Date()))}</span>`:'';
+  const chip=shed.closed?(typeof csChipHtml==='function'?csChipHtml(shed.id):'<span class="cs-chip">Closed</span>'):'';
+  const close=!shed.closed&&typeof shedNeedsClosing==='function'&&shedNeedsClosing(shed)?`<button type="button" class="pkl-btn pk-close" data-cs-open="${shed.id}" title="Enter the birds taken out and the final mortality for Shed ${shed.id}">Close shed</button>`:'';
+  const canAdd=(shed.pickups||[]).length<MAX_LOGGED_PICKUPS_PER_SHED;
+  return {sum,day,chip,close,canAdd};
+}
+function pkListHtml(){
+  const all=pkAllRows(),vis=all.filter(pkMatches),phone=pkPhone();
+  const sheds=(farmData.sheds||[]).filter(s=>pkShed==='all'||String(s.id)===String(pkShed));
+  const filtering=!!pkSearch.trim()||pkStatus!=='all';
+  const groups=sheds.map(shed=>({shed,rows:vis.filter(r=>r.shed===shed).sort((a,b)=>a.date-b.date)})).filter(g=>g.rows.length||!filtering);
+  if(!groups.length)return `<div class="pkl-empty pkl-none"><span class="pkl-empty-ic">${pkIc('search',24)}</span><b>No pickups match</b><span>Try another date, shed or status.</span><button type="button" class="pkl-btn" data-pk-clear-filter title="Show every pickup again">Clear search and filters</button></div>`;
+  const today=dateOnly(new Date());
+  const emptyHtml=shed=>{const nextPlan=(shed.predictedPickups||[]).filter(pp=>pp.date).map(pp=>dateOnly(pp.date)).sort((a,b)=>a-b)[0];
+    return `<div class="pkl-empty"><span class="pkl-empty-ic">${pkIc('truck',24)}</span><b>No pickups yet</b><span>${nextPlan?`The first one is planned for ${escapeHtml(fmtShortNoYear(nextPlan))}.`:shed.placementDate?'Add one when the kill sheet comes in.':'This shed has no chicks placed.'}</span>${shed.placementDate?`<button type="button" class="pkl-btn" data-pickup-add="${shed.id}" title="Add a pickup to Shed ${shed.id}">Add a pickup to Shed ${shed.id}</button>`:''}</div>`;};
+  if(phone){
+    return groups.map(({shed,rows})=>{const h=pkShedHeadBits(shed,rows);
+      const cards=rows.map(r=>{
+        const plan=r.st==='plan',when=escapeHtml(r.date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}));
+        const cell=(k,v,cls)=>`<span class="pkl-cell"><span>${k}</span><b class="${cls||''}">${v}</b></span>`;
+        const grid=plan?cell('Age',`${r.age} days`)+cell('From','Shed pickup plan','mu')
+          :cell(r.est?'Avg weight (est)':'Avg weight',r.avg!=null?r.avg.toFixed(3)+' kg':'—',r.st==='wait'?'wt':'')
+           +cell('Total weight',r.tot!=null&&!r.est?Math.round(r.tot).toLocaleString()+' kg':'Kill sheet to come',r.tot!=null&&!r.est?'':'mu')
+           +cell('Age',`${r.age} days`)
+           +`<span class="pkl-cell"><span>vs standard</span>${r.st==='done'?pkVsStdHtml(r.age,r.avg):'<b class="mu">After weighing</b>'}</span>`;
+        const attrs=plan?`data-pk-goto-shed="${shed.id}" aria-label="Planned pickup ${when}: open Shed ${shed.id}'s page" title="Planned: open it on Shed ${shed.id}'s page"`:`data-pickup-edit="${shed.id}|${r.d}" aria-label="Edit the Shed ${shed.id} pickup on ${when}" title="Tap to change this pickup"`;
+        return `<button type="button" class="pkl-card ${r.st}" ${attrs}><span class="pkl-ctop"><span class="pkl-cl"><span class="pkl-cd">${when}${r.final?'<span class="pkl-fin">Final</span>':''}</span><span class="pkl-cb"><b>${plan?'≈ ':''}${r.birds.toLocaleString()}</b><span>birds</span></span></span>${pkStatusPill(r.st)}</span><span class="pkl-grid">${grid}</span></button>`;}).join('');
+      return `<section class="pkl-shed"><div class="pkl-shead"><b>Shed ${shed.id}</b>${h.day}${h.chip}<span class="pkl-sp"></span>${h.close}<button type="button" class="pkl-link" data-pk-goto-shed="${shed.id}" title="Open Shed ${shed.id}'s page">Shed page${pkIc('next',16)}</button></div>
+        ${rows.length?`<div class="pkl-ssum">${h.sum}</div>${cards}`:emptyHtml(shed)}</section>`;}).join('');
+  }
+  const body=groups.map(({shed,rows})=>{const h=pkShedHeadBits(shed,rows);
+    const head=`<tr class="pkl-grp"><td colspan="8"><div class="pkl-grp-in"><b>Shed ${shed.id}</b>${h.day}${h.chip}<span class="pkl-gsum">${h.sum}</span><span class="pkl-sp"></span>${h.close}<button type="button" class="pkl-link" data-pk-goto-shed="${shed.id}" title="Open Shed ${shed.id}'s pickup list on its shed page">Shed page${pkIc('next',16)}</button><button type="button" class="pkl-btn sm" data-pickup-add="${shed.id}" ${h.canAdd?'':'disabled'} title="Add a pickup to Shed ${shed.id}">${pkIc('plus',16)}Add</button></div></td></tr>`;
+    if(!rows.length)return head+`<tr class="pkl-erow"><td colspan="8">${emptyHtml(shed)}</td></tr>`;
+    return head+rows.map(r=>{
+      const plan=r.st==='plan';
+      const inp=(f,v,step,ph,lbl,cls)=>`<input class="pred-pickup-input pkl-in${cls?' '+cls:''}" type="number" min="${f==='birds'?1:0}" step="${step}" inputmode="${f==='birds'?'numeric':'decimal'}" value="${v}" placeholder="${ph}" data-pickup-shed="${shed.id}" data-pickup-date="${r.d}" data-pickup-field="${f}" aria-label="${lbl}" title="${lbl}: change it here, it saves when you leave the box">`;
+      const cells=plan
+        ?`<td class="num"><span class="pkl-plan-n" title="Planned birds">≈ ${r.birds.toLocaleString()}</span></td><td class="num mu">—</td><td class="num mu">—</td><td class="c mu">—</td>`
+        :`<td class="num">${inp('birds',r.birds||'',1,'birds','Birds','pk-birds')}</td>
+          <td class="num"><span class="pkl-u">${inp('total',r.tot!=null?Math.round(r.tot):'',1,'total','Total weight kg')}<i>kg</i></span></td>
+          <td class="num"><span class="pkl-u">${inp('avg',r.avg!=null?r.avg.toFixed(3):'','0.001','avg','Average weight kg',r.est?'est':'')}<i>kg</i></span></td>
+          <td class="c">${r.st==='done'?pkVsStdHtml(r.age,r.avg):'<span class="pk-vs-none" title="Shown once the kill-sheet weight is in">—</span>'}</td>`;
+      const acts=plan?`<button type="button" class="pkl-ib" data-pk-goto-shed="${shed.id}" title="Planned pickup: open it on Shed ${shed.id}'s page" aria-label="Open on Shed ${shed.id}'s page">${pkIc('open')}</button>`
+        :`<button type="button" class="pkl-ib pk-edit" data-pickup-edit="${shed.id}|${r.d}" title="Edit date, age or final" aria-label="Edit pickup">${pkIc('edit')}</button><button type="button" class="pkl-ib del pk-del" data-pickup-delete="${shed.id}|${r.d}" title="Delete pickup" aria-label="Delete pickup">${pkIc('del')}</button>`;
+      return `<tr class="pkl-row ${r.st}${r.final?' is-final':''}"><td><span class="pkl-date">${escapeHtml(fmtShortNoYear(r.date))}${r.final?'<span class="pkl-fin">Final</span>':''}${r.date.getTime()===today.getTime()?'<span class="pkl-today">Today</span>':''}</span></td><td class="num mu">${r.age} d</td>${cells}<td>${pkStatusPill(r.st)}</td><td class="pkl-acts"><div>${acts}</div></td></tr>`;}).join('');}).join('');
+  return `<div class="pkl-tw"><table class="pkl-t"><thead><tr><th>Date</th><th class="num">Age</th><th class="num">Birds</th><th class="num">Total weight</th><th class="num">Avg weight</th><th class="c" title="Days vs the growth standard at that weight: −2 = 2 days behind, +1 = 1 day ahead">vs standard</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="pkl-note">Birds, total and average are changed right in the row and save when you leave the box. The pencil changes the date, age or final. Planned rows come from the shed's pickup plan and open on its shed page.</p>`;
+}
 function refreshPickupsModal(){
   if(!pickupsModalOpen)return;
   const body=document.getElementById('pickupsBody');if(!body)return;
-  if(!farmData){body.innerHTML='<div class="bi-note">Load a batch first.</div>';return;}
+  if(!farmData){body.innerHTML=`<div class="pkl-empty pkl-none"><span class="pkl-empty-ic">${pkIc('truck',24)}</span><b>No batch loaded</b><span>Load a batch to see its pickups.</span></div>`;return;}
   if(pkView==='cal'){const keep=body.scrollTop;body.innerHTML=pkViewBarHtml()+pkCalendarHtml();body.scrollTop=keep;return;}
-  const keepScroll=body.scrollTop;
-  let farmBirds=0,farmKg=0,farmWeighed=0;
-  const sheds=(farmData.sheds||[]).map(shed=>{
-    const ps=(shed.pickups||[]).slice().sort((a,b)=>dateOnly(a.date)-dateOnly(b.date));
-    let birds=0,kg=0,wBirds=0;
-    const rows=ps.map(p=>{
-      const b=Number(p.birds)||0;birds+=b;
-      const tot=p.totalWeightKg!=null&&p.totalWeightKg>0?Number(p.totalWeightKg):null;
-      if(tot!=null&&!p.weightEstimated){kg+=tot;wBirds+=b;}
-      const avg=tot!=null&&b>0?tot/b:null;
-      const d=iso(p.date);
-      if(pkPhone())return `<button type="button" class="pkm-row" data-pickup-edit="${shed.id}|${d}" aria-label="Edit the pickup on ${escapeAttr(fmtShortNoYear(p.date))}"><span class="pkm-d"><b>${escapeHtml(dateOnly(p.date).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}${p.isFinal?'<i class="pkm-tag">Final</i>':''}</b><small>Day ${pickupAge(shed,p)}</small></span><span class="pkm-n"><b>${b.toLocaleString()}</b><small>${tot!=null?Math.round(tot).toLocaleString()+' kg':'no weight yet'}</small></span><span class="pkm-n pkm-avg"><b>${avg!=null?avg.toFixed(3):'—'}${p.weightEstimated?'<i class="pkm-est">est</i>':''}</b>${pkVsStdHtml(pickupAge(shed,p),avg)}</span><span class="pkm-chev" aria-hidden="true">›</span></button>`;
-      return `<tr class="${p.isFinal?'is-final':''}">
-        <td>${escapeHtml(fmtShortNoYear(p.date))}${p.isFinal?' <span class="pk-final">Final</span>':''}${p.weightEstimated?' <span class="est-chip">est</span>':''}</td>
-        <td class="num pk-age">${pickupAge(shed,p)}d</td>
-        <td class="num" data-label="Birds"><input class="pred-pickup-input pk-birds" type="number" min="1" step="1" inputmode="numeric" value="${b||''}" data-pickup-shed="${shed.id}" data-pickup-date="${d}" data-pickup-field="birds" aria-label="Birds"></td>
-        <td class="num" data-label="Total kg"><input class="pred-pickup-input" type="number" min="0" step="1" inputmode="decimal" value="${tot!=null?Math.round(tot):''}" placeholder="total kg" data-pickup-shed="${shed.id}" data-pickup-date="${d}" data-pickup-field="total" aria-label="Total weight kg"></td>
-        <td class="num" data-label="Avg kg"><input class="pred-pickup-input" type="number" min="0" step="0.001" inputmode="decimal" value="${avg!=null?Number(avg.toFixed(3)):''}" placeholder="kg/bird" data-pickup-shed="${shed.id}" data-pickup-date="${d}" data-pickup-field="avg" aria-label="Average weight kg"></td>
-        <td class="num pk-vs">${pkVsStdHtml(pickupAge(shed,p),avg)}</td>
-        <td class="num pk-acts"><div class="pk-acts-in"><button type="button" class="pk-edit" data-pickup-edit="${shed.id}|${d}" title="Edit date, age or final" aria-label="Edit pickup">✎</button><button type="button" class="pk-del" data-pickup-delete="${shed.id}|${d}" title="Delete pickup" aria-label="Delete pickup"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></div></td>
-      </tr>`;}).join('');
-    farmBirds+=birds;farmKg+=kg;farmWeighed+=wBirds;
-    const avgAll=wBirds>0?kg/wBirds:null;
-    const canAdd=ps.length<MAX_LOGGED_PICKUPS_PER_SHED;
-    if(pkPhone())return `<section class="pkm-shed">
-      <div class="pkm-head"><b>Shed ${shed.id}</b>${shed.closed?`<span class="pkm-closed">${typeof pwPrepReady==='function'&&pwPrepReady(shed.id)?'✓ Ready for chicks':'Closed'}</span>`:typeof shedNeedsClosing==='function'&&shedNeedsClosing(shed)?`<button type="button" class="pk-close" data-cs-open="${shed.id}">Close shed</button>`:''}<button type="button" class="pkm-add" data-pickup-add="${shed.id}" ${canAdd?'':'disabled'}>+ Add</button></div>
-      <div class="pkm-sum"><span>${ps.length} pickup${ps.length===1?'':'s'} · ${birds.toLocaleString()} birds${avgAll!=null?` · avg ${avgAll.toFixed(3)} kg`:''}</span><button type="button" class="pkm-go" data-pk-goto-shed="${shed.id}">Shed page ›</button></div>
-      ${ps.length?rows:'<div class="pkm-empty">No pickups yet.</div>'}
-    </section>`;
-    return `<section class="pk-shed">
-      <div class="pk-shed-head"><b>Shed ${shed.id}</b><span class="pk-sum">${ps.length} pickup${ps.length===1?'':'s'} · ${birds.toLocaleString()} birds${avgAll!=null?` · avg ${avgAll.toFixed(3)} kg`:''}</span>
-        ${shed.closed?(typeof csChipHtml==='function'?csChipHtml(shed.id):'<span class="cs-chip">Closed</span>'):typeof shedNeedsClosing==='function'&&shedNeedsClosing(shed)?`<button type="button" class="pk-close" data-cs-open="${shed.id}" title="Enter the birds taken out and the final mortality for Shed ${shed.id}">Close shed</button>`:''}
-        <button type="button" class="pk-go" data-pk-goto-shed="${shed.id}" title="Open Shed ${shed.id}'s pickup list on its shed page">Shed ${shed.id} list<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button type="button" class="pk-add" data-pickup-add="${shed.id}" ${canAdd?'':'disabled'}>＋ Add</button></div>
-      ${ps.length?`<div class="pk-scroll"><table class="pk-table"><thead><tr><th>Date</th><th class="num">Age</th><th class="num">Birds</th><th class="num">Total kg</th><th class="num">Avg kg</th><th class="num" title="Days vs the growth standard (Settings › Predictions) at that weight: −2 = 2 days behind, +1 = 1 day ahead">vs std</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="pk-empty">No pickups yet.</div>'}
-    </section>`;
-  }).join('');
-  if(pkPhone()){body.innerHTML=pkViewBarHtml()+`<div class="pkm-total"><span>All sheds</span><span><b>${farmBirds.toLocaleString()}</b> birds${farmWeighed>0?` · avg <b>${(farmKg/farmWeighed).toFixed(2)}</b> kg`:''}</span></div><div class="pkm-list">${sheds}</div><p class="pkm-hint">Tap a pickup to change it.</p>`;body.scrollTop=keepScroll;return;}
-  body.innerHTML=pkViewBarHtml()+`<div class="pk-top"><span><b>${farmBirds.toLocaleString()}</b> birds picked up</span>${farmWeighed>0?`<span>avg <b>${(farmKg/farmWeighed).toFixed(3)} kg</b> (weighed pickups)</span>`:''}<span class="pk-hint">Change birds, total or average right in the list — it saves when you leave the box.</span></div>${sheds}`;
+  const keepScroll=body.scrollTop,all=pkAllRows(),phone=pkPhone();
+  const foc=document.activeElement&&document.activeElement.matches&&document.activeElement.matches('[data-pk-search]')?document.activeElement.selectionStart:null;
+  body.innerHTML=`<div class="pkl${phone?' pkl-phone':''}">${pkViewBarHtml()}${pkStatsHtml(all)}${pkToolbarHtml(all)}<div id="pkList">${pkListHtml()}</div>
+    ${phone?`<div class="pkl-dock"><button type="button" class="pkl-btn pkl-dock-share" data-pk-summary aria-label="Share summary" title="Share summary: average and total weight per shed, ready to copy">${pkIc('share',20)}</button><button type="button" class="pkl-btn primary" data-pk-addpick="1" title="Add a pickup from the kill sheet">${pkIc('plus',20)}Add pickup</button></div>`:''}</div>`;
   body.scrollTop=keepScroll;
+  if(foc!=null){const s=body.querySelector('[data-pk-search]');if(s){s.focus();try{s.setSelectionRange(foc,foc);}catch(e){}}}
 }
+// toolbar: search re-draws only the list (the box keeps focus); shed / status re-draw the page
+document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches('[data-pk-search]'))return;pkSearch=t.value;const l=document.getElementById('pkList');if(l)l.innerHTML=pkListHtml();});
+document.addEventListener('change',e=>{const t=e.target;if(!t.matches)return;
+  if(t.matches('[data-pk-shed]')){pkShed=t.value;refreshPickupsModal();}
+  else if(t.matches('[data-pk-status-sel]')){pkStatus=t.value;refreshPickupsModal();}});
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-pk-status]');if(s){pkStatus=s.dataset.pkStatus;refreshPickupsModal();return;}
+  const a=e.target.closest('[data-pk-addpick]');if(a){
+    const shed=pkShed!=='all'?(farmData.sheds||[]).find(x=>String(x.id)===String(pkShed)):null;
+    if(a.dataset.pkAddpick==='1'&&shed){openManualPickupModal(Number(shed.id));return;}
+    pkAddPick=a.dataset.pkAddpick==='1'&&!pkAddPick;refreshPickupsModal();
+    if(pkAddPick){const p=document.querySelector('#pickupsBody .pkl-pick');if(p)p.scrollIntoView({block:'nearest'});}return;}
+  if(e.target.closest('[data-pk-clear-filter]')){pkSearch='';pkShed='all';pkStatus='all';refreshPickupsModal();return;}
+  if(pkAddPick&&e.target.closest('#pickupsBody [data-pickup-add]')){pkAddPick=false;setTimeout(refreshPickupsModal,0);}
+});
 
 // Pickups tool → that shed's pickup list on its pair page (the Pickups tab, scrolled to the shed)
 document.addEventListener('click',e=>{

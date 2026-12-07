@@ -311,28 +311,85 @@ function fsReset(key){
 }
 function fsResetAll(){const keys=farmSettingsNotNormal().map(o=>o.key);keys.forEach(k=>{if(k==='target'){const c=fsMostCommon([1,2,3,4].map(pairTargetKg));[1,2,3,4].forEach(g=>{predState.targetHarvestWeightKg[g]=c;});}else if(k.startsWith('feed:')){const s=farmData&&farmData.sheds[Number(k.slice(5))-1];if(s)s.feedAdjustPct=null;}else{const i=fsItem(k);if(i&&i.normal!=null)i.set(i.normal);}});fsAfterChange('All settings back to normal.');}
 
-function renderFarmSettingsView(embedded,onlySec){
-  // onlySec: the Settings page shows one section (Feed & silos, Weights & result, Pickup planning) at a time
-  const inSec=k=>!onlySec||(fsItem(k)||{}).sec===onlySec;
-  const off=farmSettingsNotNormal().filter(o=>inSec(o.key));
-  const secs=[...new Set(FS_ITEMS.map(i=>i.sec))].filter(x=>!onlySec||x===onlySec);
-  const chev='<svg class="fs-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
-  const offHtml=off.length?`<section class="fs-group fs-off">
-      <div class="fs-off-head"><span class="fs-sec-title">Not at normal</span><span class="fs-off-sub">these change your numbers</span>${off.length>1?'<button type="button" class="fs-reset" data-fs-reset-all>Reset all</button>':''}</div>
-      <div class="fs-list">${off.map(o=>`<div class="fs-row fs-off-row"><span class="fs-row-text"><b>${escapeHtml(o.label)}</b><span><strong>${escapeHtml(o.value)}</strong> · normal ${escapeHtml(o.normal)}</span></span><button type="button" class="fs-reset" data-fs-reset="${escapeAttr(o.key)}">Reset</button></div>`).join('')}</div>
-    </section>`:`<p class="fs-allnormal">Every setting is at normal.</p>`;
-  const offKeys=new Set(off.map(o=>o.key));
-  const secHtml=secs.map(sec=>`<section class="fs-group"><span class="fs-sec-label">${escapeHtml(sec)}</span><div class="fs-list">
-      ${FS_ITEMS.filter(i=>i.sec===sec).map(i=>`<button type="button" class="fs-row" data-fs-edit="${i.key}"><span class="fs-row-text"><b>${escapeHtml(i.label)}</b>${i.hint?`<span>${escapeHtml(i.hint)}</span>`:''}${(()=>{const r=i.rec&&i.rec();return r?`<span class="fs-rec">Closed sheds: ${r.each.map(x=>`Shed ${x.id} ${x.pct>=0?'+':''}${x.pct.toFixed(1)}%`).join(' · ')} — average +${r.pct.toFixed(1)}%</span>`:'';})()}</span><span class="fs-val${offKeys.has(i.key)?' off':''}">${escapeHtml(i.fmt(i.get()))}</span>${chev}</button>`).join('')}
-    </div></section>`).join('');
-  return `<div class="fs-page">
-    ${onlySec?'':'<div class="fs-intro">These only change how ProdWise projects and plans. Your recorded data never changes, and every change is kept in History.</div>'}
-    ${offHtml}
-    <div class="fs-grid">${secHtml}
-      ${embedded?'':`<section class="fs-group"><span class="fs-sec-label">Per pair and per shed</span><div class="fs-list"><button type="button" class="fs-row" data-toggle-adjustments="1"><span class="fs-row-text"><b>More adjustments</b><span>Scale correction per shed, mortality rate, no-pickup days</span></span>${chev}</button></div></section>`}
-    </div>
-  </div>`;
+// Settings rows (2026-12-07, approved mockup round 2): the control sits on the row (number with its unit, or a
+// dropdown) and changes wait for Apply like every other setting (setDraft.fs). The old one-at-a-time sheet stays for
+// other callers (openFarmSettingEdit).
+const FS_UNIT={acc:'%',safety:'days',carry:'t',bias:'%',uplift:'%',trig:'kg/m²',tgt:'kg/m²',max:'kg/m²'};
+const FS_SUB={acc:'Silo forecast',safety:'Silo forecast',timing:'Silo forecast',carry:'Start of the batch',target:'Targets',bias:'Plant weight',uplift:'Plant weight',trig:'Thinning',tgt:'Thinning',max:'Thinning',tp:'Pickups'};
+function fsSame(i,a,b){return i.kind==='pairs'?a.every((x,ix)=>Math.abs(Number(x)-Number(b[ix]))<1e-9):String(a)===String(b);}
+function fsDraftVal(i){const d=setDraft&&setDraft.fs;return d&&(i.key in d)?d[i.key]:i.get();}
+function fsDraftFmt(i,v){return i.kind==='pairs'?v.map(x=>Number(x).toFixed(2)).join(' · ')+' kg':i.fmt(v);}
+function fsCtlHtml(i){
+  const v=fsDraftVal(i),dirty=setDraft&&setDraft.fs&&(i.key in setDraft.fs)&&!fsSame(i,v,i.get());
+  const off=i.normal!=null&&String(v)!==String(i.normal);
+  const tip=`${i.label}${i.hint?' — '+i.hint:''}. Changes wait for Apply.`;
+  if(i.kind==='seg')return `<span class="st3-sel${dirty?' dirty':''}"><select data-fs3="${i.key}" aria-label="${escapeAttr(i.label)}" title="${escapeAttr(tip)}">${i.options.map(([k,l])=>`<option value="${escapeAttr(k)}" ${k===v?'selected':''}>${escapeHtml(l)}</option>`).join('')}</select></span>`;
+  if(i.key==='tp'){const o=[];for(let n=i.min;n<=i.max;n++)o.push(`<option value="${n}" ${Number(v)===n?'selected':''}>${n} pickup${n===1?'':'s'}</option>`);
+    return `<span class="st3-sel${dirty?' dirty':''}"><select data-fs3="tp" aria-label="${escapeAttr(i.label)}" title="${escapeAttr(tip)}">${o.join('')}</select></span>`;}
+  if(i.kind==='pairs')return `<span class="st3-pairs">${[1,2,3,4].map((g,ix)=>`<label class="st3-num sm${dirty&&Math.abs(Number(v[ix])-Number(i.get()[ix]))>1e-9?' dirty':''}" title="${escapeAttr(pairLabel(g)+' target weight — changes wait for Apply')}"><span class="st3-pre">${g*2-1}–${g*2}</span><input type="number" inputmode="decimal" step="0.05" min="0.5" max="5" data-fs3="target" data-ix="${ix}" value="${Number(v[ix]).toFixed(2)}" aria-label="${escapeAttr(pairLabel(g))} target weight"><i>kg</i></label>`).join('')}</span>`;
+  const unit=FS_UNIT[i.key]||'';
+  return `<label class="st3-num${dirty?' dirty':''}${off?' off':''}" title="${escapeAttr(tip)}"><input type="number" inputmode="decimal" step="${i.typeIn?'0.1':i.step}" min="${i.min}" max="${i.max}" data-fs3="${i.key}" value="${escapeAttr(String(v))}" aria-label="${escapeAttr(i.label)}${unit?' ('+unit+')':''}">${unit?`<i>${escapeHtml(unit)}</i>`:''}</label>`;
 }
+function fsRowHtml(i){
+  const v=fsDraftVal(i),off=i.normal!=null&&String(v)!==String(i.normal);
+  const r=i.rec&&i.rec();
+  const rec=r?`<span class="st3-rec">Closed sheds: ${r.each.map(x=>`Shed ${x.id} ${x.pct>=0?'+':''}${x.pct.toFixed(1)}%`).join(' · ')} — average +${r.pct.toFixed(1)}%${Number(v)!==r.use?` <button type="button" class="st3-link" data-fs3-use="${i.key}|${r.use}" title="Use +${r.use}% (waits for Apply)">Use +${r.use}%</button>`:''}</span>`:'';
+  const ch=(i.changes||[]).length?`<span class="st3-ch">Changes: ${escapeHtml(i.changes.join(' · '))}</span>`:'';
+  return `<div class="st3-row${i.kind==='pairs'?' st3-wide':''}"><div class="st3-rt"><span class="st3-lb">${escapeHtml(i.label)}</span>${i.hint?`<span class="st3-hint">${escapeHtml(i.hint)}</span>`:''}${ch}${rec}
+      ${off?`<span class="st3-nn">${setIcon('info',14)}Normal is ${escapeHtml(i.fmt(i.normal))}<button type="button" class="st3-link" data-fs3-normal="${i.key}" title="Back to ${escapeAttr(i.fmt(i.normal))} (waits for Apply)">Reset</button></span>`:''}</div>
+    <div class="st3-ctl">${fsCtlHtml(i)}</div></div>`;
+}
+function renderFarmSettingsView(embedded,onlySec){
+  const items=FS_ITEMS.filter(i=>!onlySec||i.sec===onlySec);
+  // per-shed feed intake changes aren't rows here: list them (with Reset) when any are set
+  const extra=farmSettingsNotNormal().filter(o=>o.key.startsWith('feed:'));
+  const extraHtml=extra.length&&(!onlySec||onlySec==='Silos and feed')?`<section class="st3-sec"><div class="st3-note">${setIcon('info')}<div><b>${extra.length} shed${extra.length===1?'':'s'} not at normal feed intake</b>${extra.map(o=>`<span>${escapeHtml(o.label)}: <b>${escapeHtml(o.value)}</b> · normal ${escapeHtml(o.normal)} <button type="button" class="st3-link" data-fs-reset="${escapeAttr(o.key)}" title="Back to normal now">Reset</button></span>`).join('')}</div></div></section>`:'';
+  const subs=[];items.forEach(i=>{const t=FS_SUB[i.key]||i.sec;if(!subs.includes(t))subs.push(t);});
+  const secHtml=subs.map(t=>`<section class="st3-sec"><h3 class="st3-h">${escapeHtml(t)}</h3><div class="st3-card">${items.filter(i=>(FS_SUB[i.key]||i.sec)===t).map(fsRowHtml).join('')}</div></section>`).join('');
+  return `<div class="fs-page st3">${embedded&&onlySec?'':'<p class="st3-intro">These only change how ProdWise projects and plans. Your recorded data never changes, and every change is kept in History.</p>'}${extraHtml}${secHtml}</div>`;
+}
+// Danger zone (2026-12-07): actions that remove or reset things, in a red card at the end, each asks first
+let setDz=null;
+function setDzItems(k){
+  const out=[];
+  if(k==='feed'||k==='weights'){const keys=new Set(FS_ITEMS.filter(i=>i.sec===SET_SEC[k]&&i.normal!=null).map(i=>i.key));
+    const off=farmSettingsNotNormal().filter(o=>keys.has(o.key));
+    out.push({key:'normal-'+k,title:'Reset this page to normal',hint:off.length?`${off.length} setting${off.length===1?' is':'s are'} not at normal: ${off.map(o=>o.label).join(', ')}.`:'Every setting on this page is at normal.',btn:'Reset to normal',icon:'undo',disabled:!off.length,
+      ask:`Reset ${off.length} setting${off.length===1?'':'s'} to normal? ${off.map(o=>`${o.label} goes back to ${o.normal}`).join('; ')}.`,run:()=>{off.forEach(o=>{const i=fsItem(o.key);if(i&&i.normal!=null)i.set(i.normal);});if(setDraft&&setDraft.fs)off.forEach(o=>delete setDraft.fs[o.key]);fsAfterChange(`Saved · ${off.length} setting${off.length===1?'':'s'} back to normal.`);}});}
+  if(k==='pickups'&&farmData){const n=farmData.sheds.reduce((a,s)=>a+(s.predictedPickups||[]).length,0);
+    out.push({key:'clearplan',title:'Clear all planned pickups',hint:n?`Removes the ${n} planned pickup${n===1?'':'s'} in every shed. Logged pickups are kept.`:'There are no planned pickups to clear.',btn:'Clear planned pickups',icon:'trash',disabled:!n,
+      ask:`Clear ${n} planned pickup${n===1?'':'s'} from every shed? Logged pickups are kept.`,run:()=>setNoConfirm(clearAllPredictedPickups)});}
+  if(k==='sync'&&syncFarmName)out.push({key:'disconnect',title:'Disconnect this device',hint:'Stops this device syncing. Your data stays on this device and in the cloud; you can reconnect with the same farm name any time.',btn:'Disconnect',icon:'unplug',
+    ask:`Disconnect this device from ${syncFarmName}? Your data stays on this device and in the cloud.`,run:()=>setNoConfirm(disconnectSync)});
+  return out;
+}
+// the old actions ask with confirm(); the danger zone has already asked
+function setNoConfirm(fn){const c=window.confirm;window.confirm=()=>true;try{fn();}finally{window.confirm=c;}}
+function setDangerHtml(k){
+  const items=setDzItems(k);if(!items.length)return '';
+  return `<section class="st3-sec st3-dz"><h3 class="st3-h">${setIcon('warn')}Danger zone</h3><div class="st3-card">${items.map(x=>setDz===x.key
+    ?`<div class="st3-row st3-ask" role="alertdialog" aria-label="${escapeAttr(x.title)}"><div class="st3-askbox"><span><b>${escapeHtml(x.title)}?</b> ${escapeHtml(x.ask)}</span><span class="st3-askbtns"><button type="button" class="st3-btn" data-dz-cancel title="Keep everything as it is">Cancel</button><button type="button" class="st3-btn danger solid" data-dz-go="${x.key}" title="${escapeAttr(x.title)} now">Yes, ${escapeHtml(x.btn.toLowerCase())}</button></span></div></div>`
+    :`<div class="st3-row"><div class="st3-rt"><span class="st3-lb">${escapeHtml(x.title)}</span><span class="st3-hint">${escapeHtml(x.hint)}</span></div><div class="st3-ctl"><button type="button" class="st3-btn danger" data-dz="${x.key}" ${x.disabled?'disabled':''} title="${escapeAttr(x.title)} (asks you first)">${setIcon(x.icon)}${escapeHtml(x.btn)}</button></div></div>`).join('')}</div></section>`;
+}
+document.addEventListener('click',e=>{
+  if(activeTab!=='farmsettings')return;
+  const d=e.target.closest('[data-dz]');if(d){setDz=d.dataset.dz;renderSettingsTabBody(true);return;}
+  if(e.target.closest('[data-dz-cancel]')){setDz=null;renderSettingsTabBody(true);return;}
+  const g=e.target.closest('[data-dz-go]');if(g){const it=setDzItems(setTab).find(x=>x.key===g.dataset.dzGo);setDz=null;if(it)it.run();renderSettingsTabBody(true);return;}
+  const nm=e.target.closest('[data-fs3-normal]');if(nm){const i=fsItem(nm.dataset.fs3Normal);if(i&&i.normal!=null){sdTouch().fs=sdTouch().fs||{};setDraft.fs[i.key]=i.normal;sdRefresh();}return;}
+  const us=e.target.closest('[data-fs3-use]');if(us){const [k,v]=us.dataset.fs3Use.split('|');sdTouch().fs=sdTouch().fs||{};setDraft.fs[k]=Number(v);sdRefresh();return;}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t.matches||!t.matches('[data-fs3]'))return;
+  const i=fsItem(t.dataset.fs3);if(!i)return;
+  const d=sdTouch();d.fs=d.fs||{};
+  if(i.kind==='seg'){d.fs[i.key]=t.value;}
+  else if(i.kind==='pairs'){const cur=(d.fs.target||i.get()).slice(),n=Number(t.value);if(Number.isFinite(n)&&n>0)cur[Number(t.dataset.ix)]=Math.max(0.5,Math.min(5,Math.round(n*100)/100));d.fs.target=cur;}
+  else{let n=Number(t.value);if(!Number.isFinite(n)){sdRefresh();return;}n=Math.max(i.min,Math.min(i.max,n));
+    n=i.typeIn?Math.round(n*10)/10:Math.round(n/i.step)*i.step;n=Math.round(n*100)/100;d.fs[i.key]=n;}
+  if(fsSame(i,d.fs[i.key],i.get()))delete d.fs[i.key];
+  sdRefresh();
+});
 
 // One setting at a time, in a small sheet (phone) or dialog (desktop)
 let fsEditKey=null,fsDraft=null;
@@ -772,14 +829,15 @@ function settingsPickupExtrasHtml(){
   if(!farmData)return '';
   const p=historyDensityPrior(),dg=predState.densityGlobal||DEFAULT_DENSITY_GLOBAL;
   const same=p&&Number(dg.triggerDensity)===p.trig&&Number(dg.targetDensity)===p.tgt&&Number(dg.maxDensity)===p.max&&(!p.tp||Number(dg.targetPickups)===p.tp);
-  const hist=p?`<div class="set-card set-pad set-hist"><div><b>From your last batch${p.n>1?'es':''}</b><span class="set-muted"> ${escapeHtml(p.batches.slice(0,3).join(', '))}: thin at ${p.trig} · down to ${p.tgt} · max ${p.max} kg/m²${p.tp?` · ${p.tp} pickups`:''}</span></div><button type="button" class="set-btn" data-set-use-history ${same?'disabled':''}>${same?'In use':'Use these'}</button></div>`
-    :`<p class="set-muted">Finished batches in Farm history will suggest pickup planning numbers here.</p>`;
   let blocked=0;farmData.sheds.forEach(s=>{blocked+=countPredictedPickupsOnBlockedDays(s);});
-  return `<section class="fs-group set-wide"><span class="fs-sec-label">Pickups · farm-wide</span>
-    <div class="set-npd">${renderNoPickupDaysRow(setDraft&&setDraft.npd)}</div>
-    ${hist}
-    <div class="set-actions"><button type="button" class="set-btn primary" data-global-autofill="1">Auto-fill all sheds</button><button type="button" class="set-btn" data-global-clear-pickups="1">Clear all planned pickups</button>${blocked?`<button type="button" class="set-btn" data-replan-blocked="1">Re-plan ${blocked} on blocked days</button>`:''}<span class="set-muted">Planned pickups only — recorded pickups never change.</span></div>
-  </section>`;
+  const row=(lb,hint,ctl,cls)=>`<div class="st3-row${cls?' '+cls:''}"><div class="st3-rt"><span class="st3-lb">${lb}</span>${hint?`<span class="st3-hint">${hint}</span>`:''}</div>${ctl?`<div class="st3-ctl">${ctl}</div>`:''}</div>`;
+  return `<section class="st3-sec"><h3 class="st3-h">Plan every shed</h3><div class="st3-card">
+    <div class="st3-row st3-wide set-npd"><div class="st3-rt"><span class="st3-lb">No-pickup days</span><span class="st3-hint">The plan never puts a pickup on these days. Changes wait for Apply.</span></div><div class="st3-ctl">${renderNoPickupDaysRow(setDraft&&setDraft.npd)}</div></div>
+    ${p?row('From your last batch'+(p.n>1?'es':''),`${escapeHtml(p.batches.slice(0,3).join(', '))}: thin at ${p.trig} · down to ${p.tgt} · max ${p.max} kg/m²${p.tp?` · ${p.tp} pickups`:''}`,`<button type="button" class="st3-btn" data-set-use-history ${same?'disabled':''} title="${same?'These numbers are already in use':'Use the numbers from your last batches'}">${same?'In use':'Use these'}</button>`)
+      :row('From your last batches','Finished batches in Farm history will suggest pickup planning numbers here.','')}
+    ${row('Auto-fill all sheds',`Fills in planned pickups for all ${farmData.sheds.length} sheds from the numbers above. Recorded pickups never change.`,`<button type="button" class="st3-btn" data-global-autofill="1" title="Plan pickups for every shed now">${setIcon('spark')}Auto-fill all sheds</button>`)}
+    ${blocked?row('Planned pickups on blocked days',`${blocked} planned pickup${blocked===1?' is':'s are'} on a no-pickup day.`,`<button type="button" class="st3-btn" data-replan-blocked="1" title="Move them off the blocked days">Re-plan ${blocked}</button>`):''}
+  </div></section>`;
 }
 function settingsSectionHtml(t){
   if(t==='predictions')return renderFarmSettingsView(true)+settingsGrowthStdHtml()+settingsPickupExtrasHtml();
@@ -870,14 +928,28 @@ async function organiseCloudFiles(btn){
 // ── Settings (2026-10-18, mockup LnK1BcQbq1kWjDnzbab8s4): one page with a grouped side menu.
 // Account (profile, security) lives here too: the Account buttons open Settings › Account.
 // Works without a batch loaded (Account, Sync, App pages); production pages then say so.
-const SET_GROUPS=[
-  ['Account',[['profile','Profile','Your farm’s name, its manager and the silo numbers. Shared by Production, Tasks and the Crew app.'],['security','Security','Passwords keep your farm’s data to you and your crew.']]],
-  ['Production',[['feed','Feed & silos','How the feed forecast plans deliveries. Changes wait for Apply.'],['weights','Weights & result','Target weights and how shed weights turn into plant weights.'],['pickups','Pickup planning','When sheds are thinned and how many pickups to plan.'],['pairs','Per pair & shed','Scale corrections and normal daily mortality, shed by shed.']]],
-  ['Tasks',[['calendar','Calendar','What opens first.'],['weather','Weather','The forecast on the calendar, board and list.']]],
-  ['Crew',[['workers','Workers','Who uses the Crew app on your farm.'],['notify','Notifications','Phone notifications for you and the crew: quiet hours, schedule and recipients.']]],
-  ['Farm',[['sync','Sync & cloud','Where this farm’s files live and how this device syncs.'],['batches','Batches & history','Past batches and the farm’s results over time.']]],
-  ['App',[['alerts','Alerts','What ProdWise tells you about, in Production and in Tasks.'],['backup','Backup & reports','Copies and reports for both sections in one place.'],['appearance','Display','Theme, text size and units on this device. Production and Tasks use the same.'],['about','About','Version and credits.']]]
+const SET_GROUPS=[   // regrouped 2026-12-07 (approved mockup round 2); page keys unchanged
+  ['Farm & Sheds',[['profile','Farm profile','Your farm’s name, its manager and the silo numbers. Shared by Production, Tasks and the Crew app.'],['pairs','Per pair & shed','Scale corrections and normal daily mortality, shed by shed.'],['security','Security','Passwords keep your farm’s data to you and your crew.'],['workers','Crew workers','Who uses the Crew app on your farm.']]],
+  ['Silos & Feed',[['feed','Feed forecast','How the feed forecast plans deliveries. Your recorded readings never change.']]],
+  ['Flock & Placement',[['weights','Weights & result','Target weights and how shed weights turn into plant weights.'],['pickups','Pickup planning','When sheds are thinned and how many pickups to plan. Logged pickups never change.'],['batches','Batches & history','Past batches and the farm’s results over time.']]],
+  ['Alerts',[['alerts','Alerts','What ProdWise tells you about, in Production and in Tasks.'],['notify','Phone notifications','Phone notifications for you and the crew: quiet hours, schedule and recipients.']]],
+  ['App & Display',[['appearance','Display','Theme, text size and units on this device. Production and Tasks use the same.'],['calendar','Calendar','What opens first.'],['weather','Weather','The forecast on the calendar, board and list.']]],
+  ['Data & Backup',[['sync','Sync & cloud','Where this farm’s files live and how this device syncs.'],['backup','Backup & reports','Copies and reports for both sections in one place.'],['about','About','Version and credits.']]]
 ];
+// Icon and one short line per page, for the menu and the phone's Settings home
+const SET_META={profile:['home','Name, manager, silo numbers'],pairs:['grid','Scale and normal mortality'],security:['lock','Passwords and devices'],workers:['users','Who uses the Crew app'],
+  feed:['silo','Accuracy, safety stock, trucks'],weights:['trend','Targets, shed to plant weight'],pickups:['truck','Thinning density, pickups'],batches:['archive','Past batches and results'],
+  alerts:['bell','What the app tells you about'],notify:['phone','Quiet hours and who gets them'],appearance:['display','Theme, text size, units'],calendar:['cal','What opens first'],weather:['cloud','Forecast location'],
+  sync:['sync','Farm folder, this device'],backup:['down','Copies, PDF and Excel'],about:['info','Version and credits']};
+const SET_IC={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',silo:'M6 21V8a6 6 0 0 1 12 0v13M4 21h16M6 13h12',
+  trend:'M3 17l6-6 4 4 8-8M15 7h6v6',truck:'M1 6h13v10H1zM14 10h4l3 3v3h-7M5.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+  archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',phone:'M7 2h10v20H7zM11 18h2',display:'M3 4h18v12H3zM8 20h8M12 16v4',
+  cal:'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18',cloud:'M17.5 19H7a5 5 0 1 1 1.2-9.9A6 6 0 0 1 19.5 11a4 4 0 0 1-2 8z',sync:'M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8M19 2v4h-4M5 22v-4h4',
+  down:'M12 3v12M7 10l5 5 5-5M4 21h16',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v6M12 7.5v.5',warn:'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
+  trash:'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',unplug:'M18 6 6 18M7 7l-3 3a4 4 0 0 0 6 6l3-3M17 17l3-3a4 4 0 0 0-6-6l-3 3',undo:'M3 7v6h6M3.5 13a9 9 0 1 0 2.1-9.4L3 7',
+  spark:'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',chev:'m9 6 6 6-6 6'};
+function setIcon(k,sz){return `<svg viewBox="0 0 24 24" width="${sz||20}" height="${sz||20}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SET_IC[k]||SET_IC.info}"/></svg>`;}
 // One Settings for Production and Tasks (2026-10-18, mockup 92VKxtw5Nx3ATsHzDrygn5): Tasks has the same menu.
 // These pages belong to Tasks: picking one opens the Tasks section on that page.
 const SET_TASKS_PAGES=['appearance','calendar','weather','workers','alerts','backup'];
@@ -922,9 +994,9 @@ function setPageBody(k){
   if(SET_TASKS_PAGES.includes(k)&&setTasksInPage())return `<div class="st2-slot" id="stTasksSlot"><span class="st2-slot-wait">Loading…</span></div>`;
   if(k==='profile')return `<div id="accBody">${accProfileHtml()}</div>`;
   if(k==='security')return `<div id="accBody">${accSecurityHtml()}</div>`;
-  if(SET_SEC[k])return renderFarmSettingsView(true,SET_SEC[k])+(k==='weights'?settingsGrowthStdHtml():'')+(k==='pickups'?settingsPickupExtrasHtml():'');
+  if(SET_SEC[k])return renderFarmSettingsView(true,SET_SEC[k])+(k==='weights'?settingsGrowthStdHtml():'')+(k==='pickups'?settingsPickupExtrasHtml():'')+setDangerHtml(k);
   if(k==='pairs')return settingsPairsHtml();
-  if(k==='sync'){if(aiLink.state==='idle')setTimeout(aiLinkLoad,0);return `<div class="set-cards">${settingsCloudFolderHtml()}${settingsAiLinkHtml()}${renderSettingsSyncCard()}</div>`;}
+  if(k==='sync'){if(aiLink.state==='idle')setTimeout(aiLinkLoad,0);return `<div class="set-cards">${settingsCloudFolderHtml()}${settingsAiLinkHtml()}${renderSettingsSyncCard()}</div>`+setDangerHtml(k);}
   if(k==='batches')return `<div class="set-cards">${setBatchListHtml()}${renderSettingsFarmHistoryCard()}</div>`;
   if(k==='alerts')return `<div class="set-cards">${renderSettingsNotificationsCard()}</div>`;
   if(k==='notify')return pnHtml();
@@ -939,7 +1011,8 @@ function setNavHtml(){
   let wn=0;try{wn=(cwFrame&&cwFrame.contentWindow&&cwFrame.contentWindow.__cwWorkersCount)||0;}catch(e){}
   const groups=SET_GROUPS.map(([g,items])=>{const vis=items.filter(([k])=>!q||setKeywords(k).includes(q));if(!vis.length)return '';
     return `<div class="st2-grp"><span class="st2-k">${escapeHtml(g)}</span>${vis.map(([k,l])=>{const off=setOffCount(k),sec=k==='security'&&typeof accInfo!=='undefined'&&accInfo&&accInfo.setup,bd=off||(k==='workers'?wn:0);
-      return `<button type="button" class="st2-it${k===setTab?' on':''}" data-set-tab="${k}"${k===setTab?' aria-current="page"':''}><span>${escapeHtml(l)}</span>${bd?`<span class="st2-bd"${off?` title="${off} not at normal"`:''}>${bd}</span>`:sec?'<span class="st2-dot" title="Passwords on"></span>':''}</button>`;}).join('')}</div>`;}).join('');
+      const m=SET_META[k]||['info',''];
+      return `<button type="button" class="st2-it${k===setTab?' on':''}" data-set-tab="${k}"${k===setTab?' aria-current="page"':''} title="${escapeAttr(l+' — '+m[1])}"><span class="st2-ic">${setIcon(m[0])}</span><span class="st2-lt"><span class="st2-lb">${escapeHtml(l)}</span><span class="st2-ds">${escapeHtml(m[1])}</span></span>${bd?`<span class="st2-bd${off?' warn':''}"${off?` title="${off} not at normal"`:''}>${bd}</span>`:sec?'<span class="st2-dot" title="Passwords on"></span>':''}<span class="st2-chev">${setIcon('chev')}</span></button>`;}).join('')}</div>`;}).join('');
   return `<div class="st2-who"><span class="st2-av">${escapeHtml(ini)}</span><div><b>${escapeHtml(mgr||'Manager')}</b><span>${escapeHtml(syncFarmName?'Manager · '+syncFarmName:'Not connected')}</span></div></div>
     ${groups||`<p class="st2-none">No setting matches “${escapeHtml(setSearch)}”.</p>`}`;
 }
@@ -952,8 +1025,8 @@ function renderSettingsPage(){
     <div class="st2-hdr"><b>Settings</b>${search('st2-search-top')}</div>
     <aside class="st2-nav" aria-label="Settings menu">${search('st2-search-m')}<div class="st2-navlist">${setNavHtml()}</div></aside>
     <section class="st2-main">
-      <button type="button" class="st2-back" data-set-back>‹ Settings</button>
-      <div class="st2-top"><div class="st2-topt"><span class="st2-crumb">${escapeHtml(p.group)}</span>
+      <button type="button" class="st2-back" data-set-back aria-label="Back to Settings" title="Back to Settings">${setIcon('chev')}Settings</button>
+      <div class="st2-top"><span class="st2-tic">${setIcon((SET_META[setTab]||['info'])[0],24)}</span><div class="st2-topt"><span class="st2-crumb">${escapeHtml(p.group)}</span>
       <h2 class="st2-title">${escapeHtml(p.label)}${off?`<span class="st2-nn">${off} not at normal</span>`:''}</h2>
       <p class="st2-sub">${escapeHtml(p.sub)}</p></div></div>
       ${setApplyBarHtml()}<div class="set-body st2-body set-${setTab}" id="setBody">${setPageBody(setTab)}</div>
@@ -1045,6 +1118,7 @@ function sdChanges(){
   }
   Object.keys(d.notif||{}).forEach(k=>{if(d.notif[k]!==!!notifPrefs[k])out.push(`${k==='feedBalance'?'Feed balance':k==='emptyShed'?'Empty shed':'Shed performance'} alerts ${d.notif[k]?'on':'off'}`);});
   if(d.unit&&d.unit!==feedUnit())out.push(`Feed in ${d.unit==='t'?'tonnes':'kg'}`);
+  Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get()))out.push(`${i.label}: ${fsDraftFmt(i,d.fs[k])}`);});
   if(d.days&&'feed' in d.days&&d.days.feed!==feedWarnDays())out.push(`Feed alerts ${d.days.feed} day${d.days.feed===1?'':'s'} ahead`);
   if(d.days&&'starter' in d.days&&d.days.starter!==starterAlertDays())out.push(`Starter silo alerts ${d.days.starter} day${d.days.starter===1?'':'s'} before clean-out`);
   return out;
@@ -1070,10 +1144,12 @@ function sdApply(){
   if(d.days&&'feed' in d.days)predState.feedWarnDays=d.days.feed;
   if(d.days&&'starter' in d.days)predState.starterAlertDays=d.days.starter;
   const unitChanged=d.unit&&d.unit!==feedUnit();if(unitChanged)setFeedUnit(d.unit);
+  let fsN=0;Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get())){i.set(d.fs[k]);fsN++;}});
+  if(fsN){autoPlanCache=new Map();farmRangeCache=null;}
   if(n)pwActivity('settings',chList.join(' · '));
   setDraft=null;gompertzCache=new Map();
   savePredState();saveState();schedulePush();render();if(unitChanged)refreshLoadsViews();
-  showToast(n?`${n} change${n===1?'':'s'} applied — forecast updated.`:'Nothing to apply.');
+  showToast(n?`Saved ✓ ${n} change${n===1?'':'s'} applied — forecast updated.`:'Nothing to apply.');
 }
 function sdDiscard(){setDraft=null;render();showToast('Changes discarded.');}
 // Leaving Settings with changes not applied: ask first
