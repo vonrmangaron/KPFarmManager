@@ -711,6 +711,29 @@ console.log('35. Pickups list, Settings rows + Apply, Danger zone, Change Over m
   ok(c&&/data-co-min[^>]*aria-expanded="false"/.test(c)&&/aria-expanded="true"/.test(c)&&/title="Expand"/.test(c)&&/title="Collapse"/.test(c),'Change Over: whole bar opens it, round chevron with Expand / Collapse');
 }
 
+console.log('36. Round 3: Pickups shed cards, one target weight, Thinning back to default (2026-12-08)');
+{
+  const p=run('shed cards',`(()=>{pkSearch='';pkShed='all';pkStatus='all';const h=pkListHtml();const n=(farmData.sheds||[]).length;
+    pkPhone=()=>true;pkFold=new Set([1]);const ph=pkListHtml();pkSearch='shed 1';const phs=pkListHtml();pkSearch='';pkFold=new Set();return {h,ph,phs,n};})()`);
+  ok(p&&(p.h.match(/class="pkl-sc"/g)||[]).length===p.n&&(p.h.match(/class="pkl-cols"/g)||[]).length===p.n,'computer: one card with its own column headings per shed ('+(p&&p.n)+')');
+  ok(p&&/--sc:var\(--pair1\)/.test(p.h)&&/--sc:var\(--pair4\)/.test(p.h)&&/class="pkl-sub"/.test(p.h)&&/Birds picked up/.test(p.h)&&/Total weight/.test(p.h),'pair-colour edge and shed subtotals in the header');
+  ok(p&&/pkl-shed folded/.test(p.ph)&&/data-pk-fold="1"[^>]*aria-expanded="false"/.test(p.ph)&&!/pkl-shed folded/.test(p.phs),'phone: Shed 1 folds (remembered), a search opens it');
+  ok(p&&!/NaN|undefined/.test(p.h+p.ph),'no NaN or undefined in the shed cards');
+  const t=run('one target',`(()=>{const keep={...predState.targetHarvestWeightKg};predState.targetHarvestWeightKg={1:2.7,2:2.7,3:2.5,4:2.7};const a=farmTargetKg(),b=[1,2,3,4].map(pairTargetKg);
+    const n=setFarmTargetKg(2.814);const c={...predState.targetHarvestWeightKg};const h=renderFarmSettingsView(true,'Weights and result');predState.targetHarvestWeightKg=keep;
+    return {a,b,n,c,h};})()`);
+  ok(t&&t.a===2.7&&t.b.every(v=>v===2.7),'old farms with different pairs read the value most pairs use (2.70)');
+  ok(t&&t.n===2.81&&[1,2,3,4].every(g=>t.c[g]===2.81),'setting it writes the one value to every pair (same sync format)');
+  ok(t&&(t.h.match(/data-fs3="target"/g)||[]).length===1&&/aiming for/.test(t.h)&&!/data-ix=/.test(t.h),'Settings shows one Target weight box with helper text');
+  const z=run('thin reset',`(()=>{render=function(){};const keep={...predState.densityGlobal};predState.densityGlobal={...DEFAULT_DENSITY_GLOBAL,triggerDensity:33,targetPickups:4};setDraft=null;
+    const off=thinAtDefault(),h1=renderFarmSettingsView(true,'Pickup planning');thinAsk=true;const h2=renderFarmSettingsView(true,'Pickup planning');thinAsk=false;
+    const d=sdTouch();d.fs={};Object.entries(THIN_KEYS).forEach(([k,dk])=>{const i=fsItem(k);const v=Number(DEFAULT_DENSITY_GLOBAL[dk]);if(!fsSame(i,v,i.get()))d.fs[k]=v;});
+    const at=thinAtDefault();sdApply();const after={...predState.densityGlobal};predState.densityGlobal=keep;setDraft=null;
+    return {off,h1,h2,at,after};})()`);
+  ok(z&&!z.off&&/data-thin-reset(?![^>]*disabled)/.test(z.h1)&&/Reset thinning settings to default\?/.test(z.h2)&&/data-thin-go/.test(z.h2),'Back to default asks first, in the card');
+  ok(z&&z.at&&z.after.triggerDensity===31&&z.after.targetDensity===25.5&&z.after.maxDensity===32&&z.after.targetPickups===5,'after Apply the thinning settings are 31 / 25.5 / 32 kg/m², 5 pickups');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

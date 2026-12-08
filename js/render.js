@@ -1768,7 +1768,7 @@ function computePredictionsInner(shed,group){
   const liveNow=liveAtStartOfDay(shed,today);
   const pickups=computeEffectivePickups(shed);
   const finalAge=shed.cleanoutDate?Math.max(currentAge,ageInDays(shed,shed.cleanoutDate)):currentAge+30;
-  const targetALW=Number(predState.targetHarvestWeightKg[group])||2.65;
+  const targetALW=farmTargetKg();
   const beta=CFCR_BAIADA_BETA;
   let perfSum=0,perfCount=0;
   for(const p of pickups){if(p.weightEstimated)continue;const avg=pickupAvgKg(p);if(avg&&avg>0){const pAge=pickupAge(shed,p);const curveW=rossWeightKg(pAge);if(curveW>0){perfSum+=(avg/curveW);perfCount++;}}}
@@ -2108,7 +2108,7 @@ let adjDraft=null,adjDraftBase='';
 function adjDraftFromState(g){
   const dg=predState.densityGlobal||{...DEFAULT_DENSITY_GLOBAL};
   const ovr={};shedsForGroup(g).forEach(s=>{ovr[s.id]=(s.scaleOverride!=null&&Number(s.scaleOverride)>0)?Math.round(Number(s.scaleOverride)*1000)/10:null;});
-  return {group:g,beta:Number(predState.beta)||0,scale:Math.round(currentBiasFactor()*1000)/10,target:Number(predState.targetHarvestWeightKg[g])||2.65,
+  return {group:g,beta:Number(predState.beta)||0,scale:Math.round(currentBiasFactor()*1000)/10,target:farmTargetKg(),
     trig:Number(dg.triggerDensity),tgt:Number(dg.targetDensity),max:Number(dg.maxDensity),
     tp:Number.isFinite(Number(dg.targetPickups))?Number(dg.targetPickups):DEFAULT_DENSITY_GLOBAL.targetPickups,
     npd:[...(predState.noPickupDays||[])].sort((a,b)=>a-b),ovr,uplift:Math.round((finalUpliftFactor()-1)*100)};
@@ -2196,7 +2196,7 @@ function applyAdjDraft(){
   const d=adjDraft;if(!d)return;
   const cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number(v)));
   if(farmData)farmData.biasFactor=cl(d.scale/100,MIN_BIAS_FACTOR,MAX_BIAS_FACTOR);
-  predState.targetHarvestWeightKg[d.group]=cl(d.target,0.5,5);
+  setFarmTargetKg(cl(d.target,0.5,5));
   const dg={...(predState.densityGlobal||DEFAULT_DENSITY_GLOBAL)};
   dg.triggerDensity=cl(d.trig,20,45);dg.targetDensity=cl(d.tgt,15,35);dg.maxDensity=cl(d.max,28,45);dg.targetPickups=Math.round(cl(d.tp,MIN_PICKUPS_PER_SHED,MAX_PICKUPS_PER_SHED));
   predState.densityGlobal=dg;

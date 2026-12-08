@@ -275,8 +275,8 @@ const FS_ITEMS=[
     fmt:v=>v==='early'?'Early morning':'During the day',get:()=>deliveryTimingEarly()?'early':'day',set:v=>{predState.deliveryTiming=v;},changes:['Silo stock on delivery days'],not:'FCR or cFCR'},
   {key:'carry',sec:'Silos and feed',label:'Carried over from last batch',hint:'Feed left in the silos when the chicks arrived',kind:'step',min:0,max:300,step:1,fmt:v=>`${v} t`,normal:null,
     get:()=>Math.round(carryoverTotalKg()/100)/10,set:v=>{predState.carryoverFarmKg=Math.round(v*1000);predState.carryoverKg={1:0,2:0,3:0,4:0};predState.carryoverMode='manual';predState.carryoverAuto=null;},changes:['Feed eaten, and FCR once the batch is finished','Silo stock'],typeIn:true},
-  {key:'target',sec:'Weights and result',label:'Target weight',hint:'Per pair, used for cFCR (Industry)',kind:'pairs',normal:null,
-    fmt:()=>[1,2,3,4].map(g=>pairTargetKg(g).toFixed(2)).join(' · '),get:()=>[1,2,3,4].map(g=>pairTargetKg(g)),set:v=>{[1,2,3,4].forEach((g,i)=>{const n=Number(v[i]);if(Number.isFinite(n)&&n>0)predState.targetHarvestWeightKg[g]=Math.max(0.5,Math.min(5,n));});},changes:['cFCR (Industry)'],not:'FCR or Cfcr2.45'},
+  {key:'target',sec:'Weights and result',label:'Target weight',hint:"The average bird weight you're aiming for at the end of the batch. Used for cFCR (Industry), and, when a shed has no clean-out date, to forecast the day its birds reach this weight (its last pickup).",kind:'step',min:0.5,max:5,step:0.01,normal:null,
+    fmt:v=>`${Number(v).toFixed(2)} kg`,get:()=>farmTargetKg(),set:v=>{setFarmTargetKg(v);},changes:['cFCR (Industry)','Last pickup date of sheds without a clean-out date'],not:'FCR, cFCR (Baiada) or your recorded weights'},
   {key:'bias',sec:'Weights and result',label:'Shed weight to plant weight',hint:'Shed weighings × this = plant weight; set from your kill sheets',kind:'step',min:Math.round(MIN_BIAS_FACTOR*100),max:Math.round(MAX_BIAS_FACTOR*100),step:0.5,fmt:v=>`${v}%`,normal:null,
     get:()=>Math.round(currentBiasFactor()*1000)/10,set:v=>{if(farmData){farmData.biasFactor=Math.max(MIN_BIAS_FACTOR,Math.min(MAX_BIAS_FACTOR,v/100));saveState();}},changes:['Projected weights and the result'],not:'Your recorded weighings'},
   {key:'uplift',sec:'Weights and result',label:'Last pickup heavier',hint:'Final birds vs thinning birds at the same age',rec:()=>{const l=typeof learnedFinalUplift==='function'?learnedFinalUplift():null;return l?{pct:l.pct,each:l.each,use:Math.max(0,Math.min(15,Math.round(l.pct)))}:null;},kind:'step',min:0,max:15,step:1,fmt:v=>`+${v}%`,normal:DEFAULT_FINAL_UPLIFT_PCT,
@@ -291,11 +291,6 @@ function fsItem(key){return FS_ITEMS.find(i=>i.key===key);}
 function farmSettingsNotNormal(){
   const out=[];
   FS_ITEMS.forEach(i=>{if(i.normal==null)return;const v=i.get();if(v!==i.normal)out.push({key:i.key,label:i.label,short:`${i.label.toLowerCase()} ${i.fmt(v)}`,value:i.fmt(v),normal:i.fmt(i.normal)});});
-  const tw=[1,2,3,4].map(pairTargetKg);
-  if(new Set(tw.map(v=>v.toFixed(2))).size>1){
-    const common=fsMostCommon(tw);const odd=[1,2,3,4].filter(g=>pairTargetKg(g).toFixed(2)!==common.toFixed(2));
-    out.push({key:'target',label:`Target weight, ${odd.map(pairLabel).join(', ')}`,short:`${odd.map(pairLabel).join(', ')} target weight ${odd.map(g=>pairTargetKg(g).toFixed(2)).join('/')} kg`,value:odd.map(g=>pairTargetKg(g).toFixed(2)+' kg').join(', '),normal:`${common.toFixed(2)} kg like the other pairs`});
-  }
   mgrPlaced().filter(s=>typeof hasManualFeedPct==='function'&&hasManualFeedPct(s)&&Number(s.feedAdjustPct)!==100).forEach(s=>out.push({key:'feed:'+s.id,label:`Feed intake, Shed ${s.id}`,short:`Shed ${s.id} feed ${Math.round(Number(s.feedAdjustPct))}%`,value:`${Math.round(Number(s.feedAdjustPct))}% of Ross`,normal:'100%'}));
   return out;
 }
@@ -314,7 +309,7 @@ function fsResetAll(){const keys=farmSettingsNotNormal().map(o=>o.key);keys.forE
 // Settings rows (2026-12-07, approved mockup round 2): the control sits on the row (number with its unit, or a
 // dropdown) and changes wait for Apply like every other setting (setDraft.fs). The old one-at-a-time sheet stays for
 // other callers (openFarmSettingEdit).
-const FS_UNIT={acc:'%',safety:'days',carry:'t',bias:'%',uplift:'%',trig:'kg/m²',tgt:'kg/m²',max:'kg/m²'};
+const FS_UNIT={target:'kg',acc:'%',safety:'days',carry:'t',bias:'%',uplift:'%',trig:'kg/m²',tgt:'kg/m²',max:'kg/m²'};
 const FS_SUB={acc:'Silo forecast',safety:'Silo forecast',timing:'Silo forecast',carry:'Start of the batch',target:'Targets',bias:'Plant weight',uplift:'Plant weight',trig:'Thinning',tgt:'Thinning',max:'Thinning',tp:'Pickups'};
 function fsSame(i,a,b){return i.kind==='pairs'?a.every((x,ix)=>Math.abs(Number(x)-Number(b[ix]))<1e-9):String(a)===String(b);}
 function fsDraftVal(i){const d=setDraft&&setDraft.fs;return d&&(i.key in d)?d[i.key]:i.get();}
@@ -345,9 +340,27 @@ function renderFarmSettingsView(embedded,onlySec){
   const extra=farmSettingsNotNormal().filter(o=>o.key.startsWith('feed:'));
   const extraHtml=extra.length&&(!onlySec||onlySec==='Silos and feed')?`<section class="st3-sec"><div class="st3-note">${setIcon('info')}<div><b>${extra.length} shed${extra.length===1?'':'s'} not at normal feed intake</b>${extra.map(o=>`<span>${escapeHtml(o.label)}: <b>${escapeHtml(o.value)}</b> · normal ${escapeHtml(o.normal)} <button type="button" class="st3-link" data-fs-reset="${escapeAttr(o.key)}" title="Back to normal now">Reset</button></span>`).join('')}</div></div></section>`:'';
   const subs=[];items.forEach(i=>{const t=FS_SUB[i.key]||i.sec;if(!subs.includes(t))subs.push(t);});
-  const secHtml=subs.map(t=>`<section class="st3-sec"><h3 class="st3-h">${escapeHtml(t)}</h3><div class="st3-card">${items.filter(i=>(FS_SUB[i.key]||i.sec)===t).map(fsRowHtml).join('')}</div></section>`).join('');
+  const secHtml=subs.map(t=>`<section class="st3-sec">${t==='Thinning'?thinHeadHtml():`<h3 class="st3-h">${escapeHtml(t)}</h3>`}<div class="st3-card">${items.filter(i=>(FS_SUB[i.key]||i.sec)===t).map(fsRowHtml).join('')}${t==='Thinning'&&thinAsk?thinAskHtml():''}</div></section>`).join('');
   return `<div class="fs-page st3">${embedded&&onlySec?'':'<p class="st3-intro">These only change how ProdWise projects and plans. Your recorded data never changes, and every change is kept in History.</p>'}${extraHtml}${secHtml}</div>`;
 }
+// Thinning › Back to default (2026-12-08, round 3): the defaults every new batch starts with (DEFAULT_DENSITY_GLOBAL).
+// Asks first, in the card; then puts the values in the boxes, and Apply saves them like any other change.
+let thinAsk=false;
+const THIN_KEYS={trig:'triggerDensity',tgt:'targetDensity',max:'maxDensity',tp:'targetPickups'};
+function thinAtDefault(){return Object.entries(THIN_KEYS).every(([k,d])=>{const i=fsItem(k);return i&&Number(fsDraftVal(i))===Number(DEFAULT_DENSITY_GLOBAL[d]);});}
+function thinHeadHtml(){const at=thinAtDefault();
+  return `<div class="st3-hrow"><h3 class="st3-h">Thinning</h3><button type="button" class="st3-btn sec" data-thin-reset ${at?'disabled':''} title="${at?'Thinning is already at the default':'Put the default thinning settings back (asks first, then waits for Apply)'}">${setIcon('undo',16)}Back to default</button></div>`;}
+function thinAskHtml(){const D=DEFAULT_DENSITY_GLOBAL;
+  return `<div class="st3-ask" role="alertdialog" aria-label="Reset thinning settings to default?"><b>Reset thinning settings to default?</b><span>Thin at <b>${D.triggerDensity}</b> kg/m² · down to <b>${D.targetDensity}</b> kg/m² · never above <b>${D.maxDensity}</b> kg/m² · <b>${D.targetPickups}</b> pickups per shed. Logged pickups don't change; planned pickups are worked out again after you press Apply.</span>
+    <span class="st3-ask-b"><button type="button" class="st3-btn dark" data-thin-go title="Put these values in the boxes (press Apply to save)">Reset to default</button><button type="button" class="st3-btn" data-thin-cancel title="Keep the current values">Cancel</button></span></div>`;}
+document.addEventListener('click',e=>{
+  if(activeTab!=='farmsettings'||!e.target.closest)return;
+  if(e.target.closest('[data-thin-reset]')){thinAsk=true;renderSettingsTabBody(true);return;}
+  if(e.target.closest('[data-thin-cancel]')){thinAsk=false;renderSettingsTabBody(true);return;}
+  if(e.target.closest('[data-thin-go]')){thinAsk=false;const d=sdTouch();d.fs=d.fs||{};
+    Object.entries(THIN_KEYS).forEach(([k,dk])=>{const i=fsItem(k);const v=Number(DEFAULT_DENSITY_GLOBAL[dk]);if(fsSame(i,v,i.get()))delete d.fs[k];else d.fs[k]=v;});
+    sdRefresh();showToast('Default thinning settings filled in. Press Apply to save.');return;}
+});
 // Danger zone (2026-12-07): actions that remove or reset things, in a red card at the end, each asks first
 let setDz=null;
 function setDzItems(k){
@@ -931,14 +944,14 @@ async function organiseCloudFiles(btn){
 const SET_GROUPS=[   // regrouped 2026-12-07 (approved mockup round 2); page keys unchanged
   ['Farm & Sheds',[['profile','Farm profile','Your farm’s name, its manager and the silo numbers. Shared by Production, Tasks and the Crew app.'],['pairs','Per pair & shed','Scale corrections and normal daily mortality, shed by shed.'],['security','Security','Passwords keep your farm’s data to you and your crew.'],['workers','Crew workers','Who uses the Crew app on your farm.']]],
   ['Silos & Feed',[['feed','Feed forecast','How the feed forecast plans deliveries. Your recorded readings never change.']]],
-  ['Flock & Placement',[['weights','Weights & result','Target weights and how shed weights turn into plant weights.'],['pickups','Pickup planning','When sheds are thinned and how many pickups to plan. Logged pickups never change.'],['batches','Batches & history','Past batches and the farm’s results over time.']]],
+  ['Flock & Placement',[['weights','Weights & result','The target weight and how shed weights turn into plant weights.'],['pickups','Pickup planning','When sheds are thinned and how many pickups to plan. Logged pickups never change.'],['batches','Batches & history','Past batches and the farm’s results over time.']]],
   ['Alerts',[['alerts','Alerts','What ProdWise tells you about, in Production and in Tasks.'],['notify','Phone notifications','Phone notifications for you and the crew: quiet hours, schedule and recipients.']]],
   ['App & Display',[['appearance','Display','Theme, text size and units on this device. Production and Tasks use the same.'],['calendar','Calendar','What opens first.'],['weather','Weather','The forecast on the calendar, board and list.']]],
   ['Data & Backup',[['sync','Sync & cloud','Where this farm’s files live and how this device syncs.'],['backup','Backup & reports','Copies and reports for both sections in one place.'],['about','About','Version and credits.']]]
 ];
 // Icon and one short line per page, for the menu and the phone's Settings home
 const SET_META={profile:['home','Name, manager, silo numbers'],pairs:['grid','Scale and normal mortality'],security:['lock','Passwords and devices'],workers:['users','Who uses the Crew app'],
-  feed:['silo','Accuracy, safety stock, trucks'],weights:['trend','Targets, shed to plant weight'],pickups:['truck','Thinning density, pickups'],batches:['archive','Past batches and results'],
+  feed:['silo','Accuracy, safety stock, trucks'],weights:['trend','Target weight, shed to plant weight'],pickups:['truck','Thinning density, pickups'],batches:['archive','Past batches and results'],
   alerts:['bell','What the app tells you about'],notify:['phone','Quiet hours and who gets them'],appearance:['display','Theme, text size, units'],calendar:['cal','What opens first'],weather:['cloud','Forecast location'],
   sync:['sync','Farm folder, this device'],backup:['down','Copies, PDF and Excel'],about:['info','Version and credits']};
 const SET_IC={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',

@@ -96,7 +96,7 @@ function aiReportMd(){
       const age=ageInDays(s,D);return w?`${w.toFixed(3)} kg (std ${stdWeightKg(age).toFixed(3)}) · ${dn!=null?dn.toFixed(1)+' kg/m²':''}`:'';};
     const rows=act.map(s=>{const outD=typeof shedOutDate==='function'?shedOutDate(s):null;return [`Shed ${s.id}`,cell(s,today),cell(s,addDays(today,3)),cell(s,addDays(today,7)),cell(s,addDays(today,14)),outD?`${arD(outD)} (day ${ageInDays(s,outD)}): ${cell(s,outD)}`:''];});
     out.push(arTable(['Shed','Today','In 3 days','In 7 days','In 14 days','Last birds out'],rows),'');
-    out.push(`Density = birds in the shed × weight ÷ ${arN(FIXED_FLOOR_AREA_M2)} m², counted before that day's pickup. Farm limits: thin when it reaches ${dens.triggerDensity} kg/m², thin down to ${dens.targetDensity} kg/m², never above ${dens.maxDensity} kg/m². Target harvest weight per pair: ${[1,2,3,4].map(g=>pairShort(g)+' '+pairTargetKg(g).toFixed(2)+' kg').join(', ')}. Today is the latest weighing carried forward on the growth curve; coming days are the app's growth forecast (the same one its pickup plan and "forecast finish" use), so the two can differ by a few % on the first day. Weights are the shed average; at the final pickup the plant weight is forecast ${Math.round((finalUpliftFactor()-1)*100)}% higher (final-catch uplift, see Pickups).`,'');
+    out.push(`Density = birds in the shed × weight ÷ ${arN(FIXED_FLOOR_AREA_M2)} m², counted before that day's pickup. Farm limits: thin when it reaches ${dens.triggerDensity} kg/m², thin down to ${dens.targetDensity} kg/m², never above ${dens.maxDensity} kg/m². Target weight (whole farm): ${farmTargetKg().toFixed(2)} kg. Today is the latest weighing carried forward on the growth curve; coming days are the app's growth forecast (the same one its pickup plan and "forecast finish" use), so the two can differ by a few % on the first day. Weights are the shed average; at the final pickup the plant weight is forecast ${Math.round((finalUpliftFactor()-1)*100)}% higher (final-catch uplift, see Pickups).`,'');
     const ages=[...new Set(act.map(s=>ageInDays(s,today)))].sort((a,b)=>a-b);
     out.push(`Standard (${stdName()}) at today's ages: `+ages.map(a=>`day ${a} ${stdWeightKg(a).toFixed(3)} kg`).join(' · ')+'.','');
   });
@@ -247,7 +247,7 @@ function aiReportMd(){
   safe('Settings',()=>{
     out.push(H('Farm settings the forecasts use'),'');
     const dens=predState.densityGlobal||DEFAULT_DENSITY_GLOBAL,L=[];
-    L.push(`- Growth standard: ${stdName()}; target harvest weight per pair: ${[1,2,3,4].map(g=>pairShort(g)+' '+pairTargetKg(g).toFixed(2)+' kg').join(', ')}; final-catch uplift ${Math.round((finalUpliftFactor()-1)*100)}%`);
+    L.push(`- Growth standard: ${stdName()}; target weight (whole farm): ${farmTargetKg().toFixed(2)} kg; final-catch uplift ${Math.round((finalUpliftFactor()-1)*100)}%`);
     L.push(`- Density: thin at ${dens.triggerDensity} kg/m², down to ${dens.targetDensity} kg/m², max ${dens.maxDensity} kg/m², up to ${dens.targetPickups} pickups a shed; floor ${arN(FIXED_FLOOR_AREA_M2)} m² a shed`);
     L.push(`- Silo reading accuracy: plan as if the silos hold ${Math.round(siloConfidence()*100)}% of what was read; safety stock ${siloSafetyDays()} day(s) of feed`);
     L.push(`- Deliveries usually arrive: ${deliveryTimingEarly()?'early morning (before the morning reading)':'during the day (after the morning reading)'}; a load ticked Received after a reading was saved counts as after it`);

@@ -155,8 +155,8 @@ function resultPlanEndDate(shed){
     return end;
   }
   if(co){if(projEndShiftDays>0){const tomorrow=addDays(dateOnly(new Date()),1);const e=addDays(co,-projEndShiftDays);return e<tomorrow?(co<tomorrow?co:tomorrow):e;}return co;}
-  // No clean-out date: when birds reach the pair's target harvest weight
-  const g=Math.ceil(shed.id/2);const target=Number(predState.targetHarvestWeightKg&&predState.targetHarvestWeightKg[g])||2.65;
+  // No clean-out date: when birds reach the farm's target weight
+  const target=farmTargetKg();
   let d=addDays(dateOnly(new Date()),1);
   for(let i=0;i<80;i++){const w=forecastWeightModeAware(shed,d);if(w&&w.kg>=target)return d;d=addDays(d,1);}
   return addDays(dateOnly(shed.placementDate),52);
@@ -610,7 +610,12 @@ function finalPickupCheck(s){
   return {proj,actual,gap:(actual/proj-1)*100,birds:Number(fin.birds)||0,curve:cur};
 }
 function finalUpliftFactor(){const v=Number(predState.finalUpliftPct);return 1+(Number.isFinite(v)&&v>=0&&v<=20?v:DEFAULT_FINAL_UPLIFT_PCT)/100;}
-function pairTargetKg(g){return Number(predState.targetHarvestWeightKg&&predState.targetHarvestWeightKg[g])||2.65;}
+// One target weight for the farm (2026-12-08, round 3). Stored on every pair (same sync format as before);
+// a farm whose pairs had different values reads the value most pairs use.
+function farmTargetKg(){const o=predState.targetHarvestWeightKg||{};const vs=[1,2,3,4].map(g=>Number(o[g])).filter(v=>Number.isFinite(v)&&v>0);if(!vs.length)return 2.65;
+  const c=new Map();vs.forEach(v=>{const k=v.toFixed(2);c.set(k,(c.get(k)||0)+1);});return Number([...c.entries()].sort((a,b)=>b[1]-a[1])[0][0]);}
+function setFarmTargetKg(v){let n=Number(v);if(!Number.isFinite(n)||n<=0)n=2.65;n=Math.max(0.5,Math.min(5,Math.round(n*100)/100));predState.targetHarvestWeightKg={1:n,2:n,3:n,4:n};return n;}
+function pairTargetKg(g){return farmTargetKg();}
 // CAge2.45 (Baiada "corrected age"): the age the flock reaches 2.45 kg — read off each shed's own
 // growth curve (the fitted curve from its weighings, Ross 308 only when there is no fit yet),
 // interpolated to a tenth of a day. Lower is better: the birds got to 2.45 kg sooner.

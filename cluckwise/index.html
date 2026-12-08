@@ -5264,6 +5264,33 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     .mlog-tile-lb{ font:500 12px 'Inter',sans-serif; margin:0; }
   }
   @media (prefers-reduced-motion:reduce){ .mlog-ring .rg-fg, .mlog-today .td-fg, .mlog-box, .mlog-tile{ transition:none; } }
+  /* Round 3 (2026-12-08, approved mockup): slim chip row instead of the big Today card and tiles; folded 'not done lately' row */
+  .mlog-main{ padding-top:16px; }
+  .mlog-chips{ display:flex; align-items:center; gap:8px; margin:0 0 16px; flex-shrink:0; overflow-x:auto; scrollbar-width:none; }
+  .mlog-chips::-webkit-scrollbar{ display:none; }
+  .mlog-chip{ display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 12px; border-radius:18px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:500 13px 'Inter',sans-serif; white-space:nowrap; flex-shrink:0; cursor:pointer; transition:border-color .15s ease, background-color .15s ease; }
+  .mlog-chip b{ font:700 14px 'Inter',sans-serif; font-variant-numeric:tabular-nums; }
+  button.mlog-chip:hover{ border-color:var(--mg, var(--ink)); }
+  .mlog-chip:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+  .mlog-chip-dot{ width:8px; height:8px; border-radius:50%; background:var(--mg); }
+  .mlog-chip.on{ background:var(--ink); color:var(--surface); border-color:var(--ink); }
+  .mlog-chip.on .mlog-chip-dot{ box-shadow:0 0 0 2px var(--surface); }
+  .mlog-chip-today{ background:#16191B; color:#fff; border-color:#16191B; cursor:default; }
+  .mlog-chip-today b{ color:#F0A21A; }
+  body.theme-dark .mlog-chip-today{ background:#0F1626; border-color:var(--line); }
+  .mlog-chip-sep{ width:1px; height:24px; background:var(--line); margin:0 8px; flex-shrink:0; }
+  .mlog-old-tog{ display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:0 24px; border:0; background:none; color:var(--ink); font:500 14px 'Inter',sans-serif; text-align:left; cursor:pointer; }
+  .mlog-old-tog svg{ flex-shrink:0; transition:transform .2s ease; }
+  .mlog-old-tog[aria-expanded="true"] svg{ transform:rotate(90deg); }
+  .mlog-old-tog span{ font-size:13px; color:var(--muted); }
+  .mlog-old-tog:focus-visible{ outline:2px solid var(--primary); outline-offset:-2px; }
+  .mlog-table tr.mlog-old-row th.mlog-task-col{ padding:0; background:var(--surface-soft); border-top:1px solid var(--line); }
+  .mlog-table tr.mlog-old-row td{ background:var(--surface-soft); border-top:1px solid var(--line); }
+  .mlog-old{ display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+  .mlog-old .mlog-old-tog{ min-height:56px; padding:0 16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  .mlog-old .mlog-cards-hint{ display:none; }
+  @media (max-width:640px){ .mlog-chip{ height:44px; padding:0 16px; border-radius:22px; } .mlog-chips{ margin:0 -16px 16px; padding:0 16px; } }
+  @media (prefers-reduced-motion:reduce){ .mlog-chip, .mlog-old-tog svg{ transition:none; } }
 </style>
 <script>
 // iPhone home-screen app with a home bar: leave the standard space under the tab bar
@@ -5507,6 +5534,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         <select id="mlogShedFilter" aria-label="Filter by shed"></select>
         <select id="mlogCatFilter" aria-label="Filter by category"></select>
         <select id="mlogSort" aria-label="Sort">
+          <option value="recent">Last done, newest first</option>
           <option value="urgency">Most urgent first</option>
           <option value="name">Name A–Z</option>
           <option value="shed">By shed</option>
@@ -13274,17 +13302,15 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   const MLOG_STATUS_ORDER = { over:0, soon:1, none:2, ok:3, reset:4 };
   // Catch = birds picked up (truck)
   const MLOG_CATCH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2z"/><path d="M13 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="1.8"/><circle cx="16" cy="18" r="1.8"/></svg>';
-  let mlogRange = '7', mlogFrom = null, mlogTo = null;   // opens on the last 7 days every time (2026-10-28)
-  let mlogSearch = '', mlogShed = '', mlogCat = '', mlogSort = 'urgency';
+  // Round 3 (2026-12-08, approved mockup): opens on the last 30 days, last done newest first, every time.
+  // Jobs not done in the days shown fold into one closed row at the bottom (mlogOldOpen).
+  let mlogRange = '30', mlogFrom = null, mlogTo = null;
+  let mlogSearch = '', mlogShed = '', mlogCat = '', mlogSort = 'recent', mlogOldOpen = false;
   let mlogStF = '';   // Routine v2 (2026-12-07): status tile filter ('' = all, or a MLOG_GROUPS id)
   let mlogHistId = null, mlogEditId = null, mlogScrollToEnd = false, mlogShedTouched = false;
   // Continuous scroll: days added past the chosen range as the user swipes to either edge.
   const MLOG_EXTEND_BY = 14, MLOG_EDGE_PX = 160, MLOG_MAX_DAYS = 731, MLOG_FUTURE_DAYS = 7, MLOG_FUTURE_LIMIT = 365;
   let mlogExtraBefore = 0, mlogExtraAfter = 0, mlogExtending = false, mlogDrag = null, mlogSuppressClick = false;
-  try{
-    const so = localStorage.getItem('cw-mlog-sort');
-    if(so) mlogSort = so;
-  }catch(e){}
 
 
   // ===== Shed preparation (2026-10-21, mockup QGh6Csh4LEmAQN72TWLLPV) =====
@@ -14885,6 +14911,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     closeOverlays();
     $('#mlogPage').classList.add('open');
     mlogScrollToEnd = true; mlogExtraBefore = 0; mlogExtraAfter = 0;
+    mlogRange = '30'; mlogSort = 'recent'; mlogOldOpen = false;
     renderMlog();
   }
   function closeMlog(){
@@ -14928,7 +14955,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         && (!mlogShed || (r.m.shed || '').trim() === mlogShed)
         && (!mlogCat || (r.m.category || '').trim() === mlogCat));
     const byName = (a,b)=> a.m.name.localeCompare(b.m.name, undefined, { numeric:true, sensitivity:'base' });
-    if(mlogSort === 'name') rows.sort(byName);
+    if(mlogSort === 'recent') rows.sort((a,b)=> (b.st.last || '').localeCompare(a.st.last || '') || byName(a,b));
+    else if(mlogSort === 'name') rows.sort(byName);
     else if(mlogSort === 'shed') rows.sort((a,b)=> (a.m.shed || '￿').localeCompare(b.m.shed || '￿', undefined, { numeric:true, sensitivity:'base' }) || byName(a,b));
     else rows.sort((a,b)=> (MLOG_STATUS_ORDER[a.st.key] - MLOG_STATUS_ORDER[b.st.key])
       || ((b.st.since || 0) / mlogEvery(b.m) - (a.st.since || 0) / mlogEvery(a.m)) || byName(a,b));
@@ -14946,7 +14974,15 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const countsHtml = mlogTopHtml(rows, today);
     if(mlogStF){ const g = MLOG_GROUPS.find(x=> x.id === mlogStF); if(g) rows = rows.filter(r=> g.keys.includes(r.st.key)); }
     if(!rows.length){ main.innerHTML = countsHtml + `<div class="mlog-empty"><div class="mlog-empty-ic">✓</div><h3>Nothing here</h3><p>No jobs with this status right now.</p><button type="button" class="btn-app" data-mlog-stf="">Show all jobs</button></div>`; return; }
-    if(main.clientWidth && main.clientWidth < 640){ main.innerHTML = countsHtml + mlogCardsHtml(rows, today, grouped, grpOf); return; }
+    // Last done, newest first: jobs not done in the days shown go in one folded row at the bottom (a status chip shows them all)
+    const pastKeys = keys.filter(k=> k <= today), shownFrom = pastKeys[0] || today, nDays = pastKeys.length;
+    let oldRows = [];
+    if(mlogSort === 'recent' && !mlogStF){ oldRows = rows.filter(r=> !r.st.last || r.st.last < shownFrom); rows = rows.filter(r=> !oldRows.includes(r)); }
+    const oldLbl = `Not done in the last ${nDays} day${nDays === 1 ? '' : 's'}`;
+    const oldBtn = oldRows.length ? `<button type="button" class="mlog-old-tog" data-mlog-old aria-expanded="${mlogOldOpen}" title="${mlogOldOpen ? 'Hide' : 'Show'} the jobs not done since ${escapeHtmlAttr(formatShort(shownFrom))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><b>${oldLbl}</b><span>${oldRows.length} job${oldRows.length === 1 ? '' : 's'} · ${mlogOldOpen ? 'tap to hide' : 'tap to show'}</span></button>` : '';
+    if(main.clientWidth && main.clientWidth < 640){ main.innerHTML = countsHtml + (rows.length ? mlogCardsHtml(rows, today, grouped, grpOf) : '') + (oldRows.length ? `<div class="mlog-old">${oldBtn}${mlogOldOpen ? mlogCardsHtml(oldRows, today, false, grpOf) : ''}</div>` : ''); return; }
+    const oldStart = rows.length;
+    if(mlogOldOpen) rows = rows.concat(oldRows);
     // placement days of reset sheds: the routine starts again there (highlighted column)
     const resumeDays = new Map();
     rows.forEach(r=>{ if(r.m.resetAt && r.m.resumeOn){ const l = resumeDays.get(r.m.resumeOn) || new Set(); mlogShedNums(r.m).forEach(n=> l.add(n)); resumeDays.set(r.m.resumeOn, l); } });
@@ -14958,7 +14994,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     });
     let body = '';
     let lastGrp = null;
-    rows.forEach(({ m, dates, st })=>{
+    const oldRowHtml = oldBtn ? `<tr class="mlog-old-row"><th scope="rowgroup" class="mlog-task-col">${oldBtn}</th><td class="mlog-grp-fill" colspan="${keys.length}"></td></tr>` : '';
+    rows.forEach(({ m, dates, st }, ri)=>{
+      if(ri === oldStart && oldRowHtml) body += oldRowHtml;
       if(grouped){ const g = grpOf(st); if(g !== lastGrp){ lastGrp = g; const n = rows.filter(r=> g.keys.includes(r.st.key)).length;
         body += `<tr class="mlog-grp-row mg-${g.id}"><th scope="rowgroup" class="mlog-task-col mlog-grp"><span class="mlog-grp-dot"></span>${g.label} <span class="mlog-grp-n">${n} job${n === 1 ? '' : 's'}</span></th><td class="mlog-grp-fill" colspan="${keys.length}"></td></tr>`; } }
       const every = mlogEvery(m);
@@ -14998,6 +15036,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       });
       body += '</tr>';
     });
+    if(oldRowHtml && oldStart >= rows.length) body += oldRowHtml;
 
     const prev = main.querySelector('.mlog-card');
     const keepLeft = prev ? prev.scrollLeft : 0, keepTop = prev ? prev.scrollTop : 0, prevWidth = prev ? prev.scrollWidth : 0;
@@ -15150,24 +15189,21 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     rows.forEach(({ m, st })=>{ if(st.key === 'reset') return; const v = n.get(mlogNorm(m.name)) || {};
       const isDue = v.done || v.plan || st.key === 'over' || (st.since != null && st.since >= mlogEvery(m));
       if(isDue){ due++; if(v.done) done++; } });
-    const C = 2 * Math.PI * 26, frac = due ? done / due : 1;
+    // Round 3 (2026-12-08): one slim row of chips — today's progress, then the status filters with their counts
     const day = toDateObj(today).toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
-    const todayCard = `<div class="mlog-today" title="Jobs due today (or late), and how many are done">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" class="td-bg"/><circle cx="32" cy="32" r="26" class="td-fg" stroke-dasharray="${(frac * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle">${due ? done + '/' + due : '✓'}</text></svg>
-      <span class="mlog-today-tx"><span>Today, ${escapeHtml(day)}</span><b>${due ? `${done} of ${due} done` : 'Nothing due today'}</b><span>${due - done > 0 ? `${due - done} job${due - done === 1 ? '' : 's'} still due today` : due ? 'All done for today' : 'Every job is on track'}</span></span></div>`;
-    const IC = { over:'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01', soon:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2', none:'M12 5v14M5 12h14', ok:'M20 6 9 17l-5-5', reset:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' };
-    const tiles = MLOG_GROUPS.map(g=>{
-      const list = rows.filter(r=> g.keys.includes(r.st.key)); if(!list.length && g.id !== 'over' && g.id !== 'ok') return '';
-      let sub = '';
-      if(g.id === 'over') sub = list.length ? 'oldest ' + Math.max(...list.map(r=> r.st.since - mlogEvery(r.m))) + ' days late' : 'nothing late';
-      else if(g.id === 'soon') sub = 'in the next ' + Math.max(...list.map(r=> Math.max(0, mlogEvery(r.m) - r.st.since))) + ' days';
-      else if(g.id === 'ok') sub = list.length ? 'nothing to do yet' : 'none yet';
-      else if(g.id === 'none') sub = 'no record yet';
-      else { const d = list.map(r=> r.st.resumeOn).filter(Boolean).sort()[0]; sub = d ? 'starts again ' + formatShort(d) : 'shed empty'; }
-      const on = mlogStF === g.id;
-      return `<button type="button" class="mlog-tile mg-${g.id}${on ? ' on' : ''}" data-mlog-stf="${on ? '' : g.id}" aria-pressed="${on}" title="${on ? 'Show all jobs' : 'Show only: ' + g.label}"><span class="mlog-tile-top"><span class="mlog-tile-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[g.id]}"/></svg></span><b>${list.length}</b></span><span class="mlog-tile-lb">${g.label}</span><span class="mlog-tile-sub">${escapeHtml(sub)}</span></button>`;
-    }).join('');
-    return `<div class="mlog-top">${todayCard}<div class="mlog-tiles" role="group" aria-label="Show jobs by status">${tiles}</div></div>`;
+    const todayChip = `<span class="mlog-chip mlog-chip-today" title="Today, ${escapeHtmlAttr(day)}: ${due ? `${done} of ${due} jobs due today (or late) are done` : 'nothing due today'}"><b>${due ? done + ' of ' + due : '✓'}</b>${due ? 'done today' : 'nothing due today'}</span>`;
+    const chip = (id, label, n, tip, on)=> `<button type="button" class="mlog-chip${id ? ' mg-' + id : ''}${on ? ' on' : ''}" data-mlog-stf="${on || !id ? '' : id}" aria-pressed="${on}" title="${escapeHtmlAttr(tip)}">${id ? '<i class="mlog-chip-dot"></i>' : ''}${label}<b>${n}</b></button>`;
+    const chips = chip('', 'All jobs', rows.length, 'Show every job', !mlogStF)
+      + MLOG_GROUPS.map(g=>{ const list = rows.filter(r=> g.keys.includes(r.st.key)); if(!list.length && g.id !== 'over' && g.id !== 'ok') return '';
+        let sub = '';
+        if(g.id === 'over') sub = list.length ? 'oldest ' + Math.max(...list.map(r=> r.st.since - mlogEvery(r.m))) + ' days late' : 'nothing late';
+        else if(g.id === 'soon') sub = 'in the next ' + Math.max(...list.map(r=> Math.max(0, mlogEvery(r.m) - r.st.since))) + ' days';
+        else if(g.id === 'ok') sub = list.length ? 'nothing to do yet' : 'none yet';
+        else if(g.id === 'none') sub = 'no record yet';
+        else { const d = list.map(r=> r.st.resumeOn).filter(Boolean).sort()[0]; sub = d ? 'starts again ' + formatShort(d) : 'shed empty'; }
+        const on = mlogStF === g.id;
+        return chip(g.id, g.label, list.length, (on ? 'Show all jobs' : 'Show only: ' + g.label) + ' (' + sub + ')', on); }).join('');
+    return `<div class="mlog-chips" role="group" aria-label="Today and jobs by status">${todayChip}<span class="mlog-chip-sep" aria-hidden="true"></span>${chips}</div>`;
   }
   // Phone: one card per job — ring, name, status, its last 7 days (tap = plan / done / clear) and Mark done today
   function mlogCardsHtml(rows, today, grouped, grpOf){
@@ -15399,6 +15435,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(box){ mlogToggle(box.dataset.mid, box.dataset.date); return; }
     const dn = e.target.closest('[data-mlog-done]');
     if(dn){ mlogDoneToday(dn.dataset.mlogDone); return; }
+    if(e.target.closest('[data-mlog-old]')){ mlogOldOpen = !mlogOldOpen; renderMlog(); return; }
     const sf = e.target.closest('[data-mlog-stf]');
     if(sf){ mlogStF = sf.dataset.mlogStf || ''; renderMlog(); return; }
     const row = e.target.closest('.mlog-open');

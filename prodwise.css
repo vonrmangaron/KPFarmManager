@@ -7845,3 +7845,51 @@ body.theme-dark .st3-note{background:var(--primary-soft);border-color:var(--line
   .st2-nav{position:sticky;top:70px;align-self:start;max-height:calc(100vh - 70px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;min-height:calc(100vh - 70px)}
   .st2 .set-apply{position:sticky;bottom:16px}
 }
+
+/* ── Round 3 (2026-12-08, approved mockup) ── Pickups: one card per shed, pair-colour edge, sticky shed header */
+.pkl-scs{display:flex;flex-direction:column;gap:24px}
+.pkl-sc{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--sc,var(--line));border-radius:16px;overflow:clip}
+.pkl-sc thead{position:sticky;top:0;z-index:3}
+.pkl-sc .pkl-t thead th{position:static}
+.pkl-sc .pkl-grp th{height:auto;padding:12px 16px 12px 24px;background:var(--surface-soft);border-bottom:1px solid var(--line);text-align:left;text-transform:none;letter-spacing:0;font:500 14px Inter,sans-serif;color:var(--ink)}
+.pkl-sc .pkl-cols th{background:var(--surface);height:40px}
+.pkl-sc .pkl-t tbody tr:last-child td{border-bottom:0}
+.pkl-sh-n{display:inline-flex;align-items:center;gap:8px}
+.pkl-sh-n>b{font:700 20px Sora,sans-serif;color:var(--ink);min-width:72px}
+.pkl-subs{display:flex;gap:32px;margin-left:16px;flex-wrap:wrap}
+.pkl-sub{display:flex;flex-direction:column;gap:2px}
+.pkl-sub>span{font:500 12px Inter,sans-serif;color:var(--muted)}
+.pkl-sub>b{font:700 15px Inter,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.pkl-sc .pkl-grp .pkl-pill{background:var(--surface)}
+@media (max-width:1100px){.pkl-subs{gap:16px;margin-left:0}}
+/* phone: shed card with a shaded header and the round chevron (as Batch Change Over) */
+.pkl-shed{gap:0;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--sc,var(--line));border-radius:16px;overflow:clip}
+.pkl-shead{gap:12px;padding:12px 16px;background:var(--surface-soft);flex-wrap:nowrap}
+.pkl-shed:not(.folded) .pkl-shead{border-bottom:1px solid var(--line)}
+.pkl-sh-t{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.pkl-sh-n>b{min-width:0}
+.pkl-shead .pkl-sh-n>b{font-size:18px}
+.pkl-shead .pkl-ssum{margin:0}
+.pkl-fold{width:44px;height:44px;background:var(--surface)}
+.pkl-shed.folded .pkl-fold svg{transform:rotate(-90deg)}
+.pkl-shed.folded .pkl-fold.turning svg{transform:none}
+.pkl-sbody{display:flex;flex-direction:column;gap:8px;padding:12px}
+.pkl-sacts{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.pkl-sacts .pkl-link{height:44px}
+.pkl-sacts .pk-close{height:36px;padding:0 12px;font-size:13px;margin-right:auto}
+.pkl-phone #pkList{display:flex;flex-direction:column;gap:24px}
+@media (prefers-reduced-motion:reduce){.pkl-fold svg{transition:none}}
+
+/* Settings › Thinning › Back to default (secondary button, asks in the card) */
+.st3-hrow{display:flex;align-items:center;gap:16px}
+.st3-hrow .st3-h{flex:1}
+.st3-btn.sec{height:36px;padding:0 12px;font-size:13px}
+.st3-btn.dark{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.st3-btn.dark:hover{opacity:.9;background:var(--ink)}
+.st3-ask{display:flex;flex-direction:column;gap:12px;margin:0 24px 16px;padding:16px;border-radius:12px;background:var(--primary-soft);border:1px solid var(--line);animation:coIn .2s ease}
+.st3-ask>b{font:700 15px Inter,sans-serif;color:var(--ink)}
+.st3-ask>span:not(.st3-ask-b){font:500 13px/1.5 Inter,sans-serif;color:var(--ink-2,var(--ink))}
+.st3-ask-b{display:flex;gap:8px;flex-wrap:wrap}
+.st3-ask .st3-btn{height:44px}
+@media (max-width:768px){.st3-ask{margin:0 16px 16px}}
+.pkl-sc .pkl-t{table-layout:fixed}
