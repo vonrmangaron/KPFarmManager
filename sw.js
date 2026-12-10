@@ -5,7 +5,7 @@
    - On new install, wipes all older caches so no stale assets linger.
 */
 
-const CACHE_NAME = 'prodwise-v350';
+const CACHE_NAME = 'prodwise-v351';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -52,7 +52,8 @@ const CORE_ASSETS = [
   './js/placement.js',
   './js/shedtabs.js',
   './js/tips.js',
-  './js/app.js'
+  './js/app.js',
+  './js/undo.js'
 ];
 
 self.addEventListener('install', (event) => {

@@ -734,6 +734,43 @@ console.log('36. Round 3: Pickups shed cards, one target weight, Thinning back t
   ok(z&&z.at&&z.after.triggerDensity===31&&z.after.targetDensity===25.5&&z.after.maxDensity===32&&z.after.targetPickups===5,'after Apply the thinning settings are 31 / 25.5 / 32 kg/m², 5 pickups');
 }
 
+console.log('37. Compare feed: Undo / Redo / History, tests kept through a refresh (2026-12-10)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','undo.js'),'utf8'),ctx,{filename:'undo.js'});passed++;}catch(e){failed++;console.log('  ✗ undo.js:',e.message);}
+  const u=run('undo',`(()=>{render=function(){};confirm=()=>true;saveFarmLoads=function(){};feedCompareState.modalOpen=true;
+    undoLog.farm='\\u0000';undoCheckDay();testDeliveries={1:[],2:[],3:[],4:[]};testPickups={};
+    const ppBefore=farmData.sheds.map(s=>canonPP(s.predictedPickups)).join('|'),nLoads=farmLoads.length;
+    const d=iso(addDays(T,3));
+    addTestDelivery(2,d,12);
+    const L=saveLoad({date:d,feedType:'finisher',plannedKg:30000,splitKg:{1:0,2:30000,3:0,4:0}});
+    autoFillAllSheds();
+    const e=undoLog.entries.map(x=>x.label+'|'+x.kind),sub=undoLog.entries[0].sub,hist=undoHistHtml();
+    undoStep('undo');undoStep('undo');undoStep('undo');
+    const back={td:testDeliveries[2].length,loads:farmLoads.length,pp:farmData.sheds.map(s=>canonPP(s.predictedPickups)).join('|')===ppBefore,pos:undoLog.pos};
+    undoStep('redo');const redo={td:testDeliveries[2].length,isDate:testDeliveries[2][0]&&testDeliveries[2][0].date instanceof Date};
+    removeTestDelivery(2,testDeliveries[2][0].id);const dropped=undoLog.entries.length;
+    undoGoTo(0);const goto0={td:testDeliveries[2].length,pos:undoLog.pos};
+    undoLog.farm='\\u0000';undoCheckDay();
+    const L2=saveLoad({date:d,feedType:'grower',plannedKg:20000,splitKg:{1:20000,2:0,3:0,4:0}});
+    const x=farmLoads.find(l=>l.id===L2.id);x.plannedKg=26000;x.splitKg={1:26000,2:0,3:0,4:0};
+    const sk=undoStep('undo',true);const kept=farmLoads.some(l=>l.id===L2.id&&l.plannedKg===26000);
+    farmLoads=farmLoads.filter(l=>l.id!==L2.id);
+    addTestDelivery(3,d,7);const stored=localStorage.getItem('pw-tests');testDeliveries={1:[],2:[],3:[],4:[]};loadTests();
+    const restored={n:testDeliveries[3].length,isDate:testDeliveries[3][0]&&testDeliveries[3][0].date instanceof Date};
+    testDeliveries={1:[],2:[],3:[],4:[]};saveTests();
+    undoLog.day='2000-01-01';undoCheckDay();const fresh=undoLog.entries.length;
+    feedCompareState.modalOpen=false;addTestDelivery(1,d,5);const notRec=undoLog.entries.length;testDeliveries={1:[],2:[],3:[],4:[]};saveTests();
+    return {e,sub,hist,back,redo,dropped,goto0,sk:sk&&sk.skipped,kept,stored:!!stored,restored,fresh,notRec,nLoads,gone:localStorage.getItem('pw-tests')};})()`);
+  ok(u&&u.e.join(',')==='Test delivery added|test,Load booked|saved,Auto-fill pickups|saved','each change is one step, named, test or saved');
+  ok(u&&/^12 t · /.test(u.sub)&&/Go back to before this/.test(u.hist)&&/You are here/.test(u.hist)&&!/NaN|undefined/.test(u.hist),'History lists them with words, no NaN');
+  ok(u&&u.back.td===0&&u.back.loads===u.nLoads&&u.back.pp&&u.back.pos===0,'three undos put the test, the load and the planned pickups back');
+  ok(u&&u.redo.td===1&&u.redo.isDate,'redo brings the test delivery back (dates stay dates)');
+  ok(u&&u.dropped===2&&u.goto0.td===0&&u.goto0.pos===0,'a new change drops the undone steps; Back to the start undoes all');
+  ok(u&&u.sk&&u.sk.length===1&&u.kept,'a load changed by someone else since is skipped, not overwritten');
+  ok(u&&u.stored&&u.restored.n===1&&u.restored.isDate&&u.gone===null,'test deliveries are kept through a refresh, removed when cleared');
+  ok(u&&u.fresh===0&&u.notRec===0,'history starts again on a new day; nothing recorded while Compare feed is closed');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
