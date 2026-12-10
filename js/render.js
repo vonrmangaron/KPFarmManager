@@ -1716,8 +1716,18 @@ function renderSiloForecastTable(forecast,group,opts){
       const realDels=r.deliveries.filter(d=>!d.isTest);
       const testDels=r.deliveries.filter(d=>d.isTest);
       const chunks=[];
-      realDels.forEach(rd=>{const kg=Number(rd.amountKg)||0;const typeTag=rd.feedType?feedTypeTagHtml(rd.feedType):'';chunks.push(`<span class="delivery-pill">+${fmtFeed(kg,1)}</span>${typeTag}<button class="delivery-edit-btn" type="button" data-load-edit="${escapeAttr(rd.loadId||rd.id)}" title="Edit this load">✎</button>`);});
-      testDels.forEach(td=>{const kg=Number(td.amountKg)||0;chunks.push(`<span class="delivery-pill test">🚜 +${fmtFeed(kg,1)}</span><button class="test-x" type="button" data-remove-test="${group}|${td.id}" title="Remove this test delivery">✕</button>`);});
+      // Drag a load to another day or pair (Compare feed on a computer, 2026-12-11): ⠿ handle; received loads and past days are locked
+      const canDrag=inModal&&!(typeof comparePhone==='function'&&comparePhone());
+      const GRIP='<svg class="dl-grip" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+      const LOCK='<svg class="dl-grip" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+      realDels.forEach(rd=>{const kg=Number(rd.amountKg)||0;const typeTag=rd.feedType?feedTypeTagHtml(rd.feedType):'';const lid=rd.loadId||rd.id;
+        const inner=`<span class="delivery-pill">+${fmtFeed(kg,1)}</span>${typeTag}<button class="delivery-edit-btn" type="button" data-load-edit="${escapeAttr(lid)}" title="Edit this load">✎</button>`;
+        if(!canDrag){chunks.push(inner);return;}
+        const L=(farmLoads||[]).find(l=>String(l.id)===String(lid));const rcv=L&&loadReceived(L);
+        if(rcv||r.isPast||!L){chunks.push(`<span class="dl-item locked" title="${rcv?'Received — edit it in Feed loads':'A past day — this load can’t be moved'}">${LOCK}${inner}</span>`);return;}
+        chunks.push(`<span class="dl-item" draggable="true" data-drag-load="${escapeAttr(lid)}|${group}|${iso(r.date)}" title="Drag to another day or pair to move this load">${GRIP}${inner}</span>`);});
+      testDels.forEach(td=>{const kg=Number(td.amountKg)||0;const inner=`<span class="delivery-pill test">🚜 +${fmtFeed(kg,1)}</span><button class="test-x" type="button" data-remove-test="${group}|${td.id}" title="Remove this test delivery">✕</button>`;
+        chunks.push(canDrag&&!r.isPast?`<span class="dl-item test" draggable="true" data-drag-test="${group}|${escapeAttr(td.id)}|${iso(r.date)}" title="Drag to another day or pair to move this test load">${GRIP}${inner}</span>`:inner);});
       deliveryCell=chunks.join(' ');
     }
     if(isInlineOpen){deliveryCell+=`<div class="inline-del"><input type="number" class="inline-del-input" placeholder="${feedUnitWord()}" min="0" step="${feedStep(true)}" value="" /><button type="button" class="inline-del-btn test" data-inline-test="${group}|${iso(r.date)}" title="Add as test delivery (session only)">🚜 Test</button><button type="button" class="inline-del-btn actual" data-inline-actual="${group}|${iso(r.date)}" title="Record this load as ordered">✅ Order</button><button type="button" class="inline-del-btn cancel" data-inline-cancel="1" title="Cancel">✕</button></div>`;}
@@ -1743,8 +1753,8 @@ function renderSiloForecastTable(forecast,group,opts){
       cells.push(`<td class="num${tpClickable?' tp-cell':''}"${tpClickable?` data-tp-cell="${group}|${iso(r.date)}" title="Click to add a test pickup"`:''}>${liveBirds.toLocaleString()}${pickupIndicator}${tpChips||movedChips?`<div class="tp-chips">${tpChips}${movedChips}</div>`:''}</td>`);
     }
     if(c.dailyFeed)cells.push(`<td class="num">${fmtFeed(r.consumption)}</td>`);
-    if(c.delivery)cells.push(`<td>${deliveryCell}</td>`);
-    if(c.endBalance)cells.push(`<td class="num ${balanceCls}">${balanceText}</td>`);
+    if(c.delivery)cells.push(`<td class="dl-cell">${deliveryCell}</td>`);
+    if(c.endBalance)cells.push(`<td class="num ${balanceCls}"${inModal&&r.balance!=null?` data-eb="${group}|${iso(r.date)}" data-ebv="${Math.round(r.balance)}"`:''}>${balanceText}</td>`);
     const tpOpen=!!inlinePickupState&&inlinePickupState.group===group&&inlinePickupState.dateIso===iso(r.date)&&c.liveBirds&&(inModal===!!feedCompareState.modalOpen);
     return `<tr class="${rowClasses}${tpOpen?' tp-open':''}"${clickAttrs}>${cells.join('')}</tr>${tpOpen?`<tr class="tp-form-row"><td colspan="${cells.length}">${renderTestPickupForm(group,r.date)}</td></tr>`:''}`;
   }).join('');

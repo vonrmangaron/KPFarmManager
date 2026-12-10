@@ -736,7 +736,7 @@ console.log('36. Round 3: Pickups shed cards, one target weight, Thinning back t
 
 console.log('37. Compare feed: Undo / Redo / History, tests kept through a refresh (2026-12-10)');
 {
-  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','undo.js'),'utf8'),ctx,{filename:'undo.js'});passed++;}catch(e){failed++;console.log('  ✗ undo.js:',e.message);}
+  for(const f of ['loadmove','undo']){try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js',f+'.js'),'utf8'),ctx,{filename:f+'.js'});passed++;}catch(e){failed++;console.log('  ✗',f+'.js:',e.message);}}
   const u=run('undo',`(()=>{render=function(){};confirm=()=>true;saveFarmLoads=function(){};feedCompareState.modalOpen=true;
     undoLog.farm='\\u0000';undoCheckDay();testDeliveries={1:[],2:[],3:[],4:[]};testPickups={};
     const ppBefore=farmData.sheds.map(s=>canonPP(s.predictedPickups)).join('|'),nLoads=farmLoads.length;
@@ -769,6 +769,31 @@ console.log('37. Compare feed: Undo / Redo / History, tests kept through a refre
   ok(u&&u.sk&&u.sk.length===1&&u.kept,'a load changed by someone else since is skipped, not overwritten');
   ok(u&&u.stored&&u.restored.n===1&&u.restored.isDate&&u.gone===null,'test deliveries are kept through a refresh, removed when cleared');
   ok(u&&u.fresh===0&&u.notRec===0,'history starts again on a new day; nothing recorded while Compare feed is closed');
+}
+
+console.log('38. Compare feed: drag a load to another day or pair (2026-12-11)');
+{
+  const m=run('move',`(()=>{render=function(){};saveFarmLoads=function(){};feedCompareState.modalOpen=true;undoLog.farm='\\u0000';undoCheckDay();
+    const d1=iso(addDays(T,2)),d3=iso(addDays(T,4));
+    const A=saveLoad({date:d1,feedType:'finisher',plannedKg:30000,splitKg:{1:0,2:30000,3:0,4:0}});
+    moveLoad(A.id,2,1,d3);const a=farmLoads.find(l=>l.id===A.id);
+    const r1={s1:a.splitKg[1],s2:a.splitKg[2],day:iso(dateOnly(a.date)),planned:a.plannedKg,label:undoLog.entries[undoLog.entries.length-1].label,sub:undoLog.entries[undoLog.entries.length-1].sub};
+    undoStep('undo',true);const b=farmLoads.find(l=>l.id===A.id);const r2={s2:b.splitKg[2],day:iso(dateOnly(b.date))};
+    const B=saveLoad({date:d1,feedType:'grower',plannedKg:30000,splitKg:{1:0,2:20000,3:10000,4:0}});
+    moveLoad(B.id,2,1,d1);const c=farmLoads.find(l=>l.id===B.id);const r3=[c.splitKg[1],c.splitKg[2],c.splitKg[3],iso(dateOnly(c.date))];
+    const C=saveLoad({date:iso(addDays(T,-1)),feedType:'grower',plannedKg:30000,splitKg:{1:30000,2:0,3:0,4:0},actualKg:30100,received:true});
+    const refused=moveLoad(C.id,1,2,d3)===false&&farmLoads.find(l=>l.id===C.id).splitKg[1]===30000;
+    testDeliveries={1:[],2:[],3:[],4:[]};addTestDelivery(3,d1,12);const tid=testDeliveries[3][0].id;moveTestDelivery(3,tid,4,d3);
+    const r4={n3:testDeliveries[3].length,n4:testDeliveries[4].length,day:iso(dateOnly(testDeliveries[4][0].date))};
+    const cp=comparePhone;comparePhone=()=>false;const html=renderSiloForecastTable(computeSiloForecast(1,{start:-2,end:7}),1,{inModal:true});comparePhone=cp;
+    testDeliveries={1:[],2:[],3:[],4:[]};saveTests();farmLoads=farmLoads.filter(l=>![A.id,B.id,C.id].includes(l.id));feedCompareState.modalOpen=false;
+    return {r1,r2,r3,refused,r4,html,d1,d3};})()`);
+  ok(m&&m.r1.s1===30000&&m.r1.s2===0&&m.r1.day===m.d3&&m.r1.planned===30000,'drop on another pair and day: tonnes and date move, order size kept');
+  ok(m&&m.r1.label==='Load moved'&&/→/.test(m.r1.sub)&&m.r2.s2===30000&&m.r2.day===m.d1,'one Undo step named "Load moved"; undo puts it back');
+  ok(m&&m.r3.join(',')===[20000,0,10000,m.d1].join(','),'shared truck: only this pair\'s tonnes change pair, the other pair keeps its part');
+  ok(m&&m.refused,'a received load is locked');
+  ok(m&&m.r4.n3===0&&m.r4.n4===1&&m.r4.day===m.d3,'test loads move too and stay test loads');
+  ok(m&&/draggable="true" data-drag-load=/.test(m.html)&&/class="dl-item locked"/.test(m.html)&&/data-eb="1\|/.test(m.html)&&!/NaN|undefined/.test(m.html),'table: drag handle on loads, lock on received, end balance marked for the preview');
 }
 
 Promise.all(pending).then(()=>{

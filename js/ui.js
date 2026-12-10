@@ -1912,25 +1912,32 @@ function closeLoadModal(){document.getElementById('loadModal').classList.remove(
 function renderLoadModal(){
   const body=document.getElementById('loadModalBody');const titleEl=document.getElementById('loadModalTitle');
   const s=loadModalState;if(!s||!body)return;
-  if(titleEl)titleEl.innerHTML=s.mode==='add'?'<span>🚛</span> Add Load':'<span>✎</span> Edit Load';
-  const siloNotes=[1,2,3,4].map(g=>{const bal=currentBalanceKg(g);return bal!=null?`G${g}: ${fmtFeed(bal)}`:`G${g}: no reading`;});
-  body.innerHTML=`<div class="lm-layout"><div class="lm-l1"><div class="mp-field"><label>Date</label><input type="date" id="lmDate" value="${s.date}" /></div>
-    <div class="mp-field"><label>Feed type</label><select id="lmType"><option value="" ${s.feedType===''?'selected':''}>— Unspecified —</option>${FEED_TYPES.map(f=>`<option value="${f.id}" ${s.feedType===f.id?'selected':''}>${f.label}</option>`).join('')}</select></div>
-    <div class="mp-field"><label>Planned total (${feedUnit()})</label><input type="number" id="lmPlanned" step="${feedStep(true)}" min="0" value="${s.planned}" /></div>
-    <div class="load-form-section"><div class="load-form-section-title"><span>Split across groups</span><button type="button" class="btn-split-evenly" id="lmSplitEven">⚖ Split evenly</button></div>
-      <div class="split-grid">${[1,2,3,4].map(g=>`<div class="split-input-group"><label>${pairLabel(g)}</label><input type="number" min="0" step="${feedStep(true)}" data-lm-split="${g}" value="${s.split[g]}" /><span class="silo-note">${escapeHtml(siloNotes[g-1])}</span></div>`).join('')}</div>
-      <div class="split-sum" id="lmSum"></div>
+  // Edit load v2 (2026-12-11, approved mockup): 880 px, buttons always in view, one row per pair, colour only where it means something
+  const LM_IC={truck:'<path d="M1 6h13v10H1zM14 10h4l3 3v3h-7"/><circle cx="5.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/>',chk:'<path d="M5 12l5 5L20 7"/>',trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',scale:'<path d="M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+  const lmIc=(k,sz)=>`<svg viewBox="0 0 24 24" width="${sz||16}" height="${sz||16}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LM_IC[k]}</svg>`;
+  const prevLoad=s.mode==='edit'?(farmLoads.find(l=>l.id===s.editId)||null):null;
+  const lmSub=()=>{const d=parseExcelDate(s.date);const ft=(FEED_TYPES.find(f=>f.id===s.feedType)||{}).label;const gs=[1,2,3,4].filter(g=>Number(feedOut(s.split[g]))>0);
+    return [d?fmtShortNoYear(d):'',ft||'',`${fmtFeedCompact(Math.round(feedOut(s.planned)||0))}${gs.length?' for '+gs.map(g=>pairLabel(g)).join(', '):''}`].filter(Boolean).join(' · ');};
+  const lmStatus=!prevLoad?'':loadReceived(prevLoad)?'<span class="lm2-st ok" title="This load has been ticked received">Received</span>':prevLoad.docket?'<span class="lm2-st doc" title="Docket number entered, not ticked received yet">Docket in</span>':'<span class="lm2-st book" title="Ordered, not delivered yet">Booked</span>';
+  if(titleEl)titleEl.innerHTML=`<span class="lm2-ti">${lmIc('truck',20)}</span><span class="lm2-tt"><b>${s.mode==='add'?'Add load':'Edit load'}</b><span id="lmSubline">${escapeHtml(lmSub())}</span></span>${lmStatus}`;
+  const siloNotes=[1,2,3,4].map(g=>{const bal=currentBalanceKg(g);return bal!=null?`${fmtFeed(bal)} in silos now`:'no silo reading yet';});
+  body.innerHTML=`<div class="lm-layout"><div class="lm-l1"><div class="lm2-row2"><div class="mp-field"><label for="lmDate">Date</label><input type="date" id="lmDate" value="${s.date}" title="The day the truck delivers" /></div>
+    <div class="mp-field"><label for="lmType">Feed type</label><select id="lmType"><option value="" ${s.feedType===''?'selected':''}>— Unspecified —</option>${FEED_TYPES.map(f=>`<option value="${f.id}" ${s.feedType===f.id?'selected':''}>${f.label}</option>`).join('')}</select></div></div>
+    <div class="mp-field"><label for="lmPlanned">Planned total</label><span class="lm2-unit"><input type="number" id="lmPlanned" step="${feedStep(true)}" min="0" value="${s.planned}" title="How much the truck brings in total" /><i>${feedUnit()}</i></span></div>
+    <div class="load-form-section lm2-sec"><div class="load-form-section-title"><span>Split across pairs</span><span class="split-sum" id="lmSum"></span><button type="button" class="btn-split-evenly" id="lmSplitEven" title="Share the planned total evenly between the pairs that have some (or all four)">${lmIc('scale',14)}Split evenly</button></div>
+      <div class="split-grid">${[1,2,3,4].map(g=>`<div class="split-input-group"><i class="lm2-dot" style="background:var(--pair${g})" aria-hidden="true"></i><span class="lm2-pn"><label for="lmSplit${g}">${pairLabel(g)}</label><span class="silo-note">${escapeHtml(siloNotes[g-1])}</span></span><span class="lm2-unit"><input type="number" id="lmSplit${g}" min="0" step="${feedStep(true)}" data-lm-split="${g}" value="${s.split[g]}" title="How much of this truck goes to ${escapeAttr(pairLabel(g))}" /><i>${feedUnit()}</i></span></div>`).join('')}</div>
     </div></div>
     <div class="lm-r"><div class="lm-silo-box">${[1,2,3,4].map(g=>`<div class="lm-silos" id="lmSilos-${g}"></div>`).join('')}</div></div>
     <div class="lm-l2"><div class="lm-dk-row"><div class="mp-field"><label for="lmDocket">Docket no.</label><input type="text" id="lmDocket" maxlength="30" value="${escapeAttr(s.docket)}" placeholder="e.g. D-48602" /></div>
-      <div class="mp-field"><label for="lmActual">Actual delivery (${feedUnit()})</label><input type="number" id="lmActual" min="0" step="${feedStep()}" value="${s.actual}" placeholder="from the docket" /></div></div>
-    <div class="mp-hint">One load = one truck = one docket. The <strong>planned split</strong> drives the feed balance forecast for each group. Add the <strong>docket no.</strong> and its weight when the truck arrives — the load can only be ticked received once both are in.</div>
+      <div class="mp-field"><label for="lmActual">Actual delivery</label><span class="lm2-unit"><input type="number" id="lmActual" min="0" step="${feedStep()}" value="${s.actual}" placeholder="from the docket" title="The weight on the docket" /><i>${feedUnit()}</i></span></div></div>
+    <div class="mp-hint lm2-hint" title="One load = one truck = one docket. The planned split drives each pair's feed forecast.">${lmIc('info',16)}<span>Add the docket no. and weight when the truck arrives. Then the load can be ticked received.</span></div>
     </div></div>
     <div class="load-modal-actions">
-      <button type="button" class="primary grow" id="lmSaveBtn">${s.mode==='add'?'💾 Save load':'✓ Save changes'}</button>
-      ${s.mode==='add'?`<button type="button" class="ghost" id="lmSaveAnotherBtn">＋ Save &amp; add another</button>`:''}
-      ${s.mode==='edit'?`<button type="button" class="danger" id="lmDeleteBtn">🗑 Delete load</button>`:''}
-      <button type="button" class="ghost" id="lmCancelBtn">Cancel</button>
+      ${s.mode==='edit'?`<button type="button" class="danger" id="lmDeleteBtn" title="Delete this load (asks first)">${lmIc('trash')}<span>Delete load</span></button>`:''}
+      <span class="lm2-gap"></span>
+      <button type="button" class="ghost" id="lmCancelBtn" title="Close without saving">Cancel</button>
+      ${s.mode==='add'?`<button type="button" class="ghost" id="lmSaveAnotherBtn" title="Save this load and start another for the same day">${lmIc('plus')}Save &amp; add another</button>`:''}
+      <button type="button" class="primary" id="lmSaveBtn" title="${s.mode==='add'?'Save this load':'Save the changes to this load'}">${lmIc('chk')}${s.mode==='add'?'Save load':'Save changes'}</button>
     </div>`;
   const dateEl=document.getElementById('lmDate');const typeEl=document.getElementById('lmType');const plannedEl=document.getElementById('lmPlanned');const docketEl=document.getElementById('lmDocket');const actualEl=document.getElementById('lmActual');
   const splitInputs=[1,2,3,4].map(g=>body.querySelector(`[data-lm-split="${g}"]`));
@@ -1940,9 +1947,11 @@ function renderLoadModal(){
     const sum=splitInputs.reduce((s,inp)=>s+Math.round(feedOut(inp.value)||0),0);
     const diff=sum-planned;const ok=diff===0;
     sumEl.className='split-sum '+(ok?'ok':'warn');
-    if(ok)sumEl.textContent=`Sum: ${fmtFeedNum(sum)} / ${fmtFeed(planned)} ✓`;
-    else if(diff<0)sumEl.textContent=`Sum: ${fmtFeedNum(sum)} / ${fmtFeed(planned)} ⚠ ${fmtFeed(Math.abs(diff))} short`;
-    else sumEl.textContent=`Sum: ${fmtFeedNum(sum)} / ${fmtFeed(planned)} ⚠ ${fmtFeed(diff)} over`;
+    sumEl.title=ok?'The split adds up to the planned total':'The split must add up to the planned total before you can save';
+    if(ok)sumEl.textContent=`✓ ${fmtFeedNum(sum)} of ${fmtFeed(planned)}`;
+    else if(diff<0)sumEl.textContent=`${fmtFeed(Math.abs(diff))} short`;
+    else sumEl.textContent=`${fmtFeed(diff)} over`;
+    const sl=document.getElementById('lmSubline');if(sl){s.date=dateEl.value;s.feedType=typeEl.value;s.planned=plannedEl.value;[1,2,3,4].forEach((g,i)=>{s.split[g]=splitInputs[i].value;});sl.textContent=lmSub();}
   };
   const splitEvenly=()=>{
     const planned=Math.round(feedOut(plannedEl.value)||0);if(planned<=0)return;
@@ -1995,7 +2004,7 @@ function renderLoadModal(){
         else if(left>0.5)warn=list.length>1?`Still ${fmtFeed(left,0)} over — both silos are too full.`:`Silo ${siloNumber(g,list[0])} has room for ${fmtFeed(share[0],0)}. Tap another silo for the rest (e.g. ${siloListLabel([list[0],[1,2,3].find(n=>n!==list[0]&&!starterLocked(n))].filter(Boolean),g)}).`;
         if(!warn&&left<=0.5)info=`<div class="lm-fit-line">All ${fmtFeedCompact(amt)} fit${list.length>1?': '+list.filter((n,i)=>share[i]>0.5).map(n=>`Silo ${siloNumber(g,n)} +${fmtFeedCompact(share[list.indexOf(n)])}`).join(', then '):' in Silo '+siloNumber(g,list[0])}</div>`;
       }
-      box.innerHTML=`<div class="lm-silo-lbl">${pairLabel(g)} · ${fmtFeed(amt,0)} · tap silos in the order they fill</div><div class="lm-silo-row lm-cards">${chips}</div>${info}${warn?`<div class="lm-silo-warn">${warn}</div>`:''}`;
+      box.innerHTML=`<div class="lm-silo-lbl"><i class="lm2-dot" style="background:var(--pair${g})" aria-hidden="true"></i><b>${pairLabel(g)} silos · ${fmtShortNoYear(d)}</b><span>${fmtFeed(amt,0)} · tap in fill order</span></div><div class="lm-silo-row lm-cards">${chips}</div>${info}${warn?`<div class="lm-silo-warn">${warn}</div>`:''}`;
     });
   };
   if(body._lmSilo)body.removeEventListener('click',body._lmSilo);
@@ -2012,7 +2021,7 @@ function renderLoadModal(){
     refreshSilos();};body.addEventListener('click',body._lmSilo);
   plannedEl.addEventListener('input',refreshSum);
   splitInputs.forEach(inp=>inp.addEventListener('input',()=>{refreshSum();refreshSilos();}));
-  dateEl.addEventListener('change',refreshSilos);typeEl.addEventListener('change',refreshSilos);
+  dateEl.addEventListener('change',()=>{refreshSilos();refreshSum();});typeEl.addEventListener('change',()=>{refreshSilos();refreshSum();});
   refreshSilos();
   document.getElementById('lmSplitEven').addEventListener('click',()=>{splitEvenly();refreshSilos();});
   refreshSum();

@@ -62,6 +62,8 @@ function undoDescribe(fn,args,ch){
   const ppChanged=()=>{let n=0;lst('pp').forEach(([k,[b,a]])=>{const B=undoRevive(b)||[],A=undoRevive(a)||[];const bm=new Map(B.map(p=>[p.id,canonPP([p])]));A.forEach(p=>{if(bm.get(p.id)!==canonPP([p]))n++;bm.delete(p.id);});n+=bm.size;});return n;};
   const sheds=()=>{const k=Object.keys(ch.pp||{});return `${k.length} shed${k.length===1?'':'s'}`;};
   switch(fn){
+    case 'moveLoad':return ['Load moved',typeof dlLastMoveSub==='string'?dlLastMoveSub:''];
+    case 'moveTestDelivery':return ['Test delivery moved',typeof dlLastMoveSub==='string'?dlLastMoveSub:''];
     case 'addTestDelivery':{const a=added('td');return ['Test delivery added',a?`${undoT(a.item.amountKg)} · ${pairLabel(Number(a.k))} · ${undoShortDay(a.item.date)}`:''];}
     case 'removeTestDelivery':{const r=removed('td');return ['Test delivery removed',r?`${undoT(r.item.amountKg)} · ${pairLabel(Number(r.k))} · ${undoShortDay(r.item.date)}`:''];}
     case 'clearTestDeliveries':{const k=Object.keys(ch.td||{})[0];const n=countDiff('td');return ['Test loads cleared',`${k?pairLabel(Number(k))+' · ':''}${n} test load${n===1?'':'s'}`];}
@@ -83,8 +85,8 @@ function undoDescribe(fn,args,ch){
 }
 
 // ── Record ──
-const UNDO_WRAP=['addTestDelivery','removeTestDelivery','clearTestDeliveries','submitInlinePickup','removeTestPickup','clearTestPickups','commitTestPickup','autoFillAllSheds','clearAllPredictedPickups','saveLoad','deleteLoad','updateLoadActual'];
-const UNDO_TEST_FNS=['addTestDelivery','removeTestDelivery','clearTestDeliveries','submitInlinePickup','removeTestPickup','clearTestPickups','commitTestPickup'];
+const UNDO_WRAP=['moveLoad','moveTestDelivery','addTestDelivery','removeTestDelivery','clearTestDeliveries','submitInlinePickup','removeTestPickup','clearTestPickups','commitTestPickup','autoFillAllSheds','clearAllPredictedPickups','saveLoad','deleteLoad','updateLoadActual'];
+const UNDO_TEST_FNS=['moveTestDelivery','addTestDelivery','removeTestDelivery','clearTestDeliveries','submitInlinePickup','removeTestPickup','clearTestPickups','commitTestPickup'];
 function undoWrap(name){
   const orig=window[name];if(typeof orig!=='function')return;
   window[name]=function(...args){
