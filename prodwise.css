@@ -8369,3 +8369,20 @@ body .group-view-head.gvh2::before{left:20px;top:50%;bottom:auto;width:12px;heig
 .as-ok:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (max-width:640px){.as-facts{grid-template-columns:1fr}.as-lock{margin-left:0}}
 .as-line{flex-wrap:nowrap;align-items:flex-start}.as-line>span:not(.as-lock){flex:1 1 auto;min-width:0}.as-line .as-lock{flex-shrink:0}
+
+/* v362: phone Sheds tab — the daily table sits in the page (it is open by default), not full screen over the shed cards */
+@media (max-width:768px){
+  .ps .gr2-daily{position:static;inset:auto;z-index:auto;margin:0;border-radius:16px;overflow:visible;padding:16px;background:var(--surface)}
+  .ps .gr2-dhead{position:static;top:auto;background:transparent;padding:0}
+  .ps .pred-daily-table{min-width:500px!important}
+  .ps .pred-daily-table td:first-child{white-space:normal;min-width:116px}
+  .ps-days{padding:0 16px}.ps-days b{white-space:nowrap}.ps-days span:not(.ps-grow){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps .pred-daily-table th,.ps .pred-daily-table td{padding-left:8px;padding-right:8px}
+}
+@media (max-width:480px){.pair-tabs{gap:2px}.pair-tab{flex:1 1 auto;padding:0 8px;font-size:13.5px}}
+@media (max-width:640px){
+  .pair-tabs:has(.ps-needs){flex-wrap:wrap;overflow:visible}
+  .pair-tabs .ps-needs{flex:1 0 100%;flex-wrap:wrap;padding-left:0}
+  .pair-tabs .ps-need{flex:1 1 auto;justify-content:center}
+  .ps-row span{flex-shrink:0;white-space:nowrap}
+}
