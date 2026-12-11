@@ -469,10 +469,13 @@ function siloSettingsLineHtml(){
 // Tabs by job: Overview · Feed & silo · Pickups · Growth · Setup. Feed & silo
 // is the existing planner; Pickups, Growth and Setup reuse the prediction
 // card's own pieces, so every edit works exactly as before.
-const PAIR_TABS=[['overview','Overview'],['planner','Feed & silo'],['pickups','Pickups'],['growth','Growth'],['setup','Setup']];
+// 2026-12-11: Overview + Growth are one tab, Sheds (js/pairsheds.js); 'growth' still opens it.
+const PAIR_TABS=[['overview','Sheds'],['planner','Feed & silo'],['pickups','Pickups'],['setup','Setup']];
 function pairTabsHtml(g,view){
   let feedDot=false;try{feedDot=computeFarmAlerts().some(x=>x.feedGroup===g&&!x.starter);}catch(e){}
-  return `<nav class="pair-tabs" aria-label="${escapeAttr(pairLabel(g))} sections">${PAIR_TABS.map(([v,l])=>`<button type="button" class="pair-tab${v===view?' active':''}" data-shedview="${v}" data-group="${g}" aria-pressed="${v===view}">${escapeHtml(l)}${v==='planner'&&feedDot?'<i class="pair-tab-dot" title="Feed needs a look"></i>':''}</button>`).join('')}</nav>`;
+  if(view==='growth')view='overview';
+  const needs=typeof psNeedsHtml==='function'?psNeedsHtml(g):'';
+  return `<nav class="pair-tabs" aria-label="${escapeAttr(pairLabel(g))} sections">${PAIR_TABS.map(([v,l])=>`<button type="button" class="pair-tab${v===view?' active':''}" data-shedview="${v}" data-group="${g}" aria-pressed="${v===view}">${escapeHtml(l)}${v==='planner'&&feedDot?'<i class="pair-tab-dot" title="Feed needs a look"></i>':''}</button>`).join('')}${needs?`<span class="ps-needs">${needs}</span>`:''}</nav>`;
 }
 // Shed inputs, rarely changed (from the old Sheds page card)
 function shedSetupHtml(shed){
@@ -531,7 +534,7 @@ function pairNeeds(g){
 // In-yard weights day 7–28 on one line, with the latest check against the standard
 function pairInYardLine(s){
   const got=TARGET_DAYS.filter(d=>Number(s.targetCurve&&s.targetCurve[d])>0);
-  if(!got.length)return `<div class="pov-iy">In-yard weights: none yet · <button type="button" class="mgr-link" data-shedview="growth" data-group="${Math.ceil(s.id/2)}">enter on Growth ›</button></div>`;
+  if(!got.length)return `<div class="pov-iy">In-yard weights: none yet · <button type="button" class="mgr-link" data-shedview="overview" data-group="${Math.ceil(s.id/2)}">enter on Sheds ›</button></div>`;
   const vals=TARGET_DAYS.map(d=>{const v=Number(s.targetCurve&&s.targetCurve[d]);return v>0?`d${d} <b>${v.toFixed(2)}</b>`:`d${d} <span class="pov-miss">—</span>`;}).join(' · ');
   const last=got[got.length-1],kg=Number(s.targetCurve[last])*shedBiasFactor(s),dv=daysVsTarget(last,kg);
   const chip=dv==null?'':`<span class="pair-chip ${daysBehindSeverity(dv)}" title="Day ${last} reading (×${Math.round(shedBiasFactor(s)*100)}% to plant weight) vs ${escapeAttr(stdName())}">${Math.abs(dv)<0.5?'on std':(dv>0?'+':'−')+Math.abs(dv).toFixed(1)+' d'} at d${last}</span>`;

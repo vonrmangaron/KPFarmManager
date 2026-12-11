@@ -837,6 +837,23 @@ console.log('39. SKOV on each shed: morts fill in, water vs the Guide, Day by da
   ok(!/mortality\.js|mortModal/.test(fs.readFileSync(path.join(ROOT,'index.html'),'utf8'))&&!/mortality\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'the Mortality page is gone');
 }
 
+console.log('40. Pair page › Sheds: Overview + Growth in one tab (2026-12-11)');
+{
+  for(const f of ['closeout','shedtabs','pairsheds']){try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js',f+'.js'),'utf8'),ctx,{filename:f+'.js'});passed++;}catch(e){failed++;console.log('  ✗',f+'.js:',e.message);}}
+  const p=run('pair sheds',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;
+    skovSetOn(false);skov.now=null;const off=pairShedsHtml(1),tabs=pairTabsHtml(1,'growth'),page=groupViewHtml(1);
+    skovSetOn(true);skov.now={at:Date.now(),day:iso(T),sheds:{[sh[0].id]:{dead:1000,culled:200,day:32,deadToday:5,culledToday:2,water24:15000,waterY:14500}}};
+    psState.chart[sh[0].id]='water';skov.whist={at:Date.now(),from:iso(T),sheds:{}};const on=pairShedsHtml(1);psState.chart[sh[0].id]='weight';
+    psState.more[sh[0].id]=true;const more=pairShedsHtml(1);psState.more={};
+    skovSetOn(false);skov.now=null;skov.whist=null;syncFarmName=keepFarm;
+    return {off,tabs,page,on,more};})()`);
+  ok(p&&/class="ps-card/.test(p.off)&&(p.off.match(/class="ps-card/g)||[]).length===2&&/Density now/.test(p.off)&&!/ps-seg/.test(p.off)&&/data-target-shed/.test(p.off)&&!/NaN|undefined/.test(p.off),'Sheds tab: a card per shed, four tiles, in-yard boxes; no Weight|Water switch without SKOV');
+  ok(p&&/>Sheds</.test(p.tabs)&&!/>Growth</.test(p.tabs)&&!/>Overview</.test(p.tabs)&&/pair-tab active[^>]*data-shedview="overview"/.test(p.tabs),'tabs: Sheds · Feed & silo · Pickups · Setup; old Growth links open Sheds');
+  ok(p&&/gvh2/.test(p.page)&&/ps-grid/.test(p.page)&&!/NaN|undefined/.test(p.page),'pair page: new header and the Sheds tab');
+  ok(p&&/Water 24 h/.test(p.on)&&/% of Guide/.test(p.on)&&/data-ps-chart="[^"]*\|water" aria-pressed="true"/.test(p.on)&&/\+7 today/.test(p.on),'with SKOV: water tile vs the Guide, today’s morts, the chart switch on Water');
+  ok(p&&/Last kill sheet/.test(p.more)&&/Clean-out/.test(p.more)&&/data-gd-open/.test(p.more),'More: kill sheets, pickups, clean-out, daily table');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

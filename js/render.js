@@ -1336,16 +1336,17 @@ function groupViewHtml(g){
   const mortRate=init>0?(mort/init)*100:0;
   const feedToday=groupFeedToday(sheds,today);
   const grad=g===1?'linear-gradient(135deg,#F0A21A,#8A5300)':g===2?'linear-gradient(135deg,#7C8388,#5E2E22)':g===3?'linear-gradient(135deg,#C9774A,#8F4A28)':'linear-gradient(135deg,#A89055,#6E5A32)';
-  let view=shedViewByGroup[g]||'overview';if(!['overview','planner','pickups','growth','setup'].includes(view))view='overview';let contentHtml='';
+  let view=shedViewByGroup[g]||'overview';if(view==='growth')view='overview';   // Growth is part of Sheds since 2026-12-11
+  if(!['overview','planner','pickups','setup'].includes(view))view='overview';let contentHtml='';
   if(view==='planner')contentHtml=renderFeedPlanner(g,sheds,today);
-  else if(view==='overview')contentHtml=pairOverviewHtml(g);
+  else if(view==='overview')contentHtml=typeof pairShedsHtml==='function'?pairShedsHtml(g):pairOverviewHtml(g);
   else if(view==='pickups'&&typeof pickupsTabCardHtml==='function'){const both=sheds.length>1;contentHtml=`<div class="pred-grid${both?' compare':''} pair-part-pickups pk2-grid">${sheds.map(s=>pickupsTabCardHtml(s,g)).join('')}</div>`;}
   else if(view==='growth'&&typeof growthTabCardHtml==='function'){const both=sheds.length>1;contentHtml=`<div class="pred-grid${both?' compare':''} pair-part-growth gr2-grid">${sheds.map(s=>growthTabCardHtml(s,g)).join('')}</div>${growthDailyHtml(g,sheds)}`;}
   else if(view==='setup'&&typeof setupTabHtml==='function'){contentHtml=setupTabHtml(g,sheds);}
   else if(view==='pickups'||view==='growth'||view==='setup'){const both=sheds.length>1;contentHtml=`<div class="pred-grid${both?' compare':''} pair-part-${view}">${sheds.map(s=>renderPredictionsShedCard(s,g,view)).join('')}</div>`;}
   else{const visibleSheds=view==='shed1'?[sheds[0]]:view==='shed2'?[sheds[1]||sheds[0]]:sheds;const gridClass=view==='both'&&sheds.length>1?'sheds-grid compare':'sheds-grid';contentHtml=`<div class="${gridClass}">${visibleSheds.map(s=>shedCardHtml(s,today)).join('')}</div>`;}
   const groupSwitch=pairSwitchHtml(g,'sheds');
-  return groupSwitch+`<div class="pred-layout"><div class="group-view-head gvh-p${g}" style="background:${grad}"><h1>${pairStepHtml(g,'shed')}${pairLabel(g)}${pairStepHtml(g,'shed',1)}</h1><div class="gvh-sum" title="Live ${live.toLocaleString()} · feed today ${escapeAttr(fmtFeed(feedToday))} · mortality ${mort.toLocaleString()} (${mortRate.toFixed(2)}%) · picked ${picked.toLocaleString()}">${escapeHtml(typeof pairSummaryLine==='function'?pairSummaryLine(g):'')}</div></div>${pairTabsHtml(g,view)}${contentHtml}</div>`;
+  return groupSwitch+`<div class="pred-layout"><div class="group-view-head gvh-p${g} gvh2"><h1>${pairStepHtml(g,'shed')}${pairLabel(g)}${pairStepHtml(g,'shed',1)}</h1><div class="gvh-sum" title="Live ${live.toLocaleString()} · feed today ${escapeAttr(fmtFeed(feedToday))} · mortality ${mort.toLocaleString()} (${mortRate.toFixed(2)}%) · picked ${picked.toLocaleString()}"><span><b>${live.toLocaleString('en-US')}</b> birds</span><span>feed today <b>${escapeHtml(fmtFeed(feedToday))}</b></span><span>mortality <b>${mortRate.toFixed(2)}%</b></span></div>${typeof psFinishHtml==='function'?psFinishHtml(g):''}</div>${pairTabsHtml(g,view)}${contentHtml}</div>`;
 }
 function shedTabsHtml(g,view,sheds){
   if(sheds.length<2)return '';
