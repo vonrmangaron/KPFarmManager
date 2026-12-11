@@ -98,6 +98,8 @@ function pairShedsHtml(g){
   const sheds=shedsForGroup(g).filter(s=>s.placementDate);
   if(!sheds.length)return `<div class="empty-card">${pairLabel(g)} has no birds yet.</div>`;
   const today=mgrToday(),both=sheds.length>1,cur=String(psPhoneShed(g));
+  // The daily table shows by default (user, 2026-12-11), for the shed picked on a phone; ✕ hides it until the app reopens
+  if(typeof growthDaily!=='undefined'&&!growthDaily[g])growthDaily[g]={open:true,shed:cur};
   const sw=both?`<div class="ps-switch" role="group" aria-label="Which shed">${sheds.map(s=>`<button type="button" class="${String(s.id)===cur?'on':''}" data-ps-phone="${g}|${s.id}" aria-pressed="${String(s.id)===cur}">Shed ${s.id} · day ${ageInDays(s,today)}</button>`).join('')}</div>`:'';
   const hist=typeof skovPairHistHtml==='function'?skovPairHistHtml(g):'';
   const daysOpen=!!psState.days[g];
@@ -108,7 +110,7 @@ function pairShedsHtml(g){
 document.addEventListener('click',e=>{
   if(!e.target.closest)return;
   const c=e.target.closest('[data-ps-chart]');if(c){const [id,v]=c.dataset.psChart.split('|');psState.chart[id]=v;psSave();if(v==='water'&&typeof skovLoadWater==='function')skovLoadWater();render();return;}
-  const p=e.target.closest('[data-ps-phone]');if(p){const [g,id]=p.dataset.psPhone.split('|');psState.phone[g]=id;psSave();render();return;}
+  const p=e.target.closest('[data-ps-phone]');if(p){const [g,id]=p.dataset.psPhone.split('|');psState.phone[g]=id;psSave();if(typeof growthDaily!=='undefined'&&growthDaily[g]&&growthDaily[g].open)growthDaily[g].shed=id;render();return;}
   const m=e.target.closest('[data-ps-more]');if(m){const id=m.dataset.psMore;psState.more[id]=!psState.more[id];render();return;}
   const d=e.target.closest('[data-ps-days]');if(d){const g=d.dataset.psDays;psState.days[g]=!psState.days[g];psSave();render();return;}
 });

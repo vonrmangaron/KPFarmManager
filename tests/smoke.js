@@ -851,6 +851,7 @@ console.log('40. Pair page › Sheds: Overview + Growth in one tab (2026-12-11)'
   ok(p&&/>Sheds</.test(p.tabs)&&!/>Growth</.test(p.tabs)&&!/>Overview</.test(p.tabs)&&/pair-tab active[^>]*data-shedview="overview"/.test(p.tabs),'tabs: Sheds · Feed & silo · Pickups · Setup; old Growth links open Sheds');
   ok(p&&/gvh2/.test(p.page)&&/ps-grid/.test(p.page)&&!/NaN|undefined/.test(p.page),'pair page: new header and the Sheds tab');
   ok(p&&/Water 24 h/.test(p.on)&&/% of Guide/.test(p.on)&&/data-ps-chart="[^"]*\|water" aria-pressed="true"/.test(p.on)&&/\+7 today/.test(p.on),'with SKOV: water tile vs the Guide, today’s morts, the chart switch on Water');
+  ok(p&&/gr2-daily/.test(p.off),'the daily table shows by default under the shed cards');
   ok(p&&/Last kill sheet/.test(p.more)&&/Clean-out/.test(p.more)&&/data-gd-open/.test(p.more),'More: kill sheets, pickups, clean-out, daily table');
 }
 
