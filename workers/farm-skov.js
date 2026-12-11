@@ -5,7 +5,8 @@
 //   status     { farm }                    → { connected, site, user (hidden), at, lastOk, lastErr, sheds }
 //   disconnect { farm }                    forget the login (the saved history stays)
 //   now        { farm, refresh? }          → { at, stamp, day, sheds:{ "1":{ dead, culled, deadToday, culledToday, … } } }
-//   history    { farm }                    → { start, days:{ "YYYY-MM-DD":{ "1":{ d, c, td, tc, alive, st, out, day } } } }
+//   history    { farm }                    → { start, days:{ "YYYY-MM-DD":{ "1":{ d, c, td, tc, alive, st, out, day, w } } } }
+//              w = water meter 1 litres for the day (last 24 h at the last read; yesterday's full day once it has turned)
 //
 // The login: the manager types it once in ProdWise › Settings › SKOV FarmOnline. It comes here over HTTPS, is tried
 // against FarmOnline, then saved encrypted with AES-256-GCM. The key is the SKOV_SECRET secret below, which never
@@ -32,7 +33,8 @@ const KEEP_DAYS = 400;                   // history kept per farm
 const NAMES = ['DayNumber', 'BatchName', 'BroilerGroupDeadAsHatched', 'BroilerGroupCulledAsHatched',
   'BroilerGroupDeadSinceMidnightAsHatched', 'BroilerGroupCulledSinceMidnightAsHatched',
   'BroilerGroupDeadYesterdayAsHatched', 'BroilerGroupCulledYesterdayAsHatched',
-  'BroilerGroupTotalStockedAsHatched', 'BroilerGroupRemovedAsHatched', 'BirdsAliveAsHatched', 'BroilerGroupMortalityAsHatched'];
+  'BroilerGroupTotalStockedAsHatched', 'BroilerGroupRemovedAsHatched', 'BirdsAliveAsHatched', 'BroilerGroupMortalityAsHatched',
+  'WaterMeter24h1', 'WaterMeterYesterday1'];
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -145,6 +147,8 @@ async function readFarm(env, farm) {
       else if (k === 'BroilerGroupTotalStockedAsHatched') s.stocked = num(raw);
       else if (k === 'BroilerGroupRemovedAsHatched') s.out = num(raw);
       else if (k === 'BirdsAliveAsHatched') s.alive = num(raw);
+      else if (k === 'WaterMeter24h1') s.water24 = num(raw) != null ? Math.round(num(raw) * 10) / 10 : null;
+      else if (k === 'WaterMeterYesterday1') s.waterY = num(raw) != null ? Math.round(num(raw) * 10) / 10 : null;
       else if (k === 'BroilerGroupMortalityAsHatched') s.skovPct = num(raw) != null ? Math.round(num(raw) * 100) / 100 : null;
     }
     const now = { at: Date.now(), stamp, day: stampDay(stamp), sheds };
@@ -166,9 +170,10 @@ async function saveDay(env, farm, now) {
     const diff = (tot, key) => before && tot != null && before[key] != null && tot >= before[key] ? tot - before[key] : null;
     row[id] = {
       d: s.deadToday != null ? s.deadToday : diff(s.dead, 'td'), c: s.culledToday != null ? s.culledToday : diff(s.culled, 'tc'),
-      td: s.dead, tc: s.culled, alive: s.alive, st: s.stocked, out: s.out, day: s.day,
+      td: s.dead, tc: s.culled, alive: s.alive, st: s.stocked, out: s.out, day: s.day, w: s.water24,
     };
     if (prev && prev[id] && s.deadYday != null && s.culledYday != null) { prev[id].d = s.deadYday; prev[id].c = s.culledYday; prev[id].fin = 1; }
+    if (prev && prev[id] && s.waterY != null) prev[id].w = s.waterY;   // yesterday's water, midnight to midnight
   }
   h.days[now.day] = row;
   if (now.day < h.start) h.start = now.day;

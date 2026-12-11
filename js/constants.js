@@ -133,7 +133,6 @@ const NAV_ITEMS = [
   { section: 'TOOLS' },
   { id: 'feedloads', label: 'Feed Loads', icon: 'loads', modalBtnId: 'loadsBtn' },
   { id: 'pickups', label: 'Pickups', icon: 'pickups', modalBtnId: 'pickupsBtn' },
-  { id: 'mortality', label: 'Mortality', icon: 'mortality', modalBtnId: 'mortBtn' },
   { id: 'comparefeed', label: 'Compare Feed', icon: 'compare', modalBtnId: 'toolsCompareBtn' },
   { id: 'history', label: 'History', icon: 'history' },
   { id: 'farmsettings', label: 'Settings', icon: 'gear' },

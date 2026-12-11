@@ -2,14 +2,13 @@
 // The farm-skov worker (workers/farm-skov.js) holds the FarmOnline login ENCRYPTED and reads every shed's dead and
 // culled every hour. ProdWise only ever gets numbers:
 //   • Settings › SKOV FarmOnline: connect (the login goes over HTTPS to the worker; nothing is kept on this device)
-//   • Mortality › Today: each shed's dead + culled from SKOV; shed totals update by themselves
-//   • Mortality › History: dead · culled per day per shed, from the first day it read (11 Dec 2026 for Kiripark 1)
+//   • Each shed card (pair › Overview): water vs the Guide, today's dead/culled, batch totals; shed totals fill in
+//   • Pair › Day by day: dead · culled and water per day, from the first day it read (11 Dec 2026 for Kiripark 1)
 // Rules: total = dead + culled (the number managers typed before). A number typed after SKOV's last read is kept
 // until SKOV's next read. A shed whose SKOV day is far from its ProdWise day (another batch) is never filled in.
 const SKOV_WORKER_URL='https://farm-skov.vonrmangaron.workers.dev';
 const SKOV_POLL_MS=15*60e3;
 let skov={st:null,stState:'idle',stErr:'',now:null,nowErr:'',hist:null,histErr:'',busy:'',form:{site:'',user:'',pass:''},editing:false,sure:'',changed:{},skip:{},lastPoll:0};
-let mortTab='today',mortTyping=false,mortHistShed='',mortHistAll=false;
 
 function skovFarm(){return syncFarmName?sanitizeUserFarmName(syncFarmName):'';}
 function skovFlagKey(){return 'pw-skov:'+skovFarm();}
@@ -37,7 +36,7 @@ function skovShedNow(id){return skov.now&&skov.now.sheds?skov.now.sheds[String(i
 function skovTotal(s){return s&&s.dead!=null&&s.culled!=null?s.dead+s.culled:null;}
 function skovApply(now){
   if(!farmData||!now||!now.sheds)return 0;
-  const today=dateOnly(new Date());let n=0;const words=[];skov.skip={};
+  const today=dateOnly(new Date());let n=0,stamped=0;const words=[];skov.skip={};
   for(const shed of farmData.sheds||[]){
     const s=now.sheds[String(shed.id)],tot=skovTotal(s);if(tot==null)continue;
     const placed=shed.placementDate?dateOnly(shed.placementDate):null,clean=shed.cleanoutDate?dateOnly(shed.cleanoutDate):null;
@@ -48,7 +47,10 @@ function skovApply(now){
     if((Number(shed.mortTypedAt)||0)>(now.at||0)){skov.skip[shed.id]={why:'typed',at:shed.mortTypedAt};continue;}
     const old=Math.max(0,Number(shed.mortality)||0);
     if(tot!==old){skov.changed[shed.id]=old;shed.mortality=tot;shed.mortalityUpdatedAt=today;n++;words.push(`Shed ${shed.id} ${tot.toLocaleString('en-US')}`);}
+    // same total, but read today: counts as updated (no "Enter mortality" reminder)
+    else if(!shed.mortalityUpdatedAt||dateOnly(shed.mortalityUpdatedAt)<today){shed.mortalityUpdatedAt=today;stamped++;}
   }
+  if(stamped&&!n){saveState();schedulePush();}
   if(n){
     if(typeof pwActivity==='function')pwActivity('mortality','Mortality from SKOV: '+words.join(', '));
     saveState();schedulePush();autoPlanCache=new Map();farmRangeCache=null;scheduleRender(60);
@@ -66,13 +68,13 @@ async function skovRefresh(force){
   else skov.nowErr=skovErrText(r);
   if(force&&r.status===200&&j.sheds&&!j.stale)showToast('Read SKOV at '+fmtClock(j.at)+'.');
   else if(force&&skov.nowErr)showToast(skov.nowErr,true);
-  if(mortOpen)renderMortBody();
   skovRefreshSettings();
+  if(r.status===200&&j.sheds)skovLoadHistory();else skovRerender();
 }
 async function skovLoadHistory(){
   const r=await skovCall('history');
   if(r.status===200&&r.j&&r.j.days){skov.hist=r.j;skov.histErr='';}else skov.histErr=skovErrText(r);
-  if(mortOpen&&mortTab==='history')renderMortBody();
+  skovRerender();
 }
 async function skovLoadStatus(){
   skov.stState='loading';skovRefreshSettings();
@@ -92,111 +94,117 @@ setInterval(skovPoll,60e3);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')skovPoll();});
 setTimeout(skovPoll,4000);
 
-// ── Mortality page: tabs, Today from SKOV, History ──
+// ── On each shed (approved mockup, 2026-12-11): the Mortality page is gone; each shed card on the pair's Overview
+// has a "From SKOV" box (water vs the Guide, today's dead/culled, the batch totals) and the pair has Day by day. ──
+// The Guide's water standard (cluckwise/index.html GUIDE_ROSS_FEED × GUIDE_WATER_RATIO): Ross 308 feed a bird a day × 1.8
+const SKOV_GUIDE_FEED=[0,12,16,20,24,27,31,35,39,44,48,52,57,62,67,72,77,83,88,94,100,105,111,117,122,128,134,139,145,150,156,161,166,171,176,180,185,189,193,197,201,204,207,211,213,216,219,221,223,225,227,229,230,231,233,233,234,234,234,234,234];
+function skovGuideMl(age){age=Math.floor(Number(age)||0);return age<=0?0:Math.round(SKOV_GUIDE_FEED[Math.min(60,age)]*1.8);}
+function skovWaterTone(pct){return pct>=85&&pct<=115?'ok':pct>=70&&pct<=130?'warn':'bad';}
+let skovTypeOpen=null;   // shed id whose Type total box is open
+const skovN=v=>v==null?'–':Number(v).toLocaleString('en-US');
 function skovReadChip(){
   const n=skov.now;if(!n)return '';
   const old=Date.now()-(n.at||0)>2*3600e3||!!skov.nowErr;
   const when=n.at?(iso(new Date(n.at))===iso(new Date())?fmtClock(n.at):fmtShortNoYear(new Date(n.at))+' '+fmtClock(n.at)):'';
-  return `<span class="skv-src${old?' old':''}" title="${escapeAttr(old?(skov.nowErr||'SKOV hasn’t been read for a while')+' — numbers from the last read':'Numbers from the SKOV controllers (FarmOnline), read '+when)}"><i></i>${old?'SKOV last read':'From SKOV'}<span>· ${escapeHtml(when)}</span></span>`;
+  return `<span class="skv-src${old?' old':''}" title="${escapeAttr(old?(skov.nowErr||'SKOV hasn’t been read for a while')+' — numbers from the last read':'Read from the SKOV controllers (FarmOnline) at '+when+'. Tap to read again.')}" data-skov-refresh role="button" tabindex="0"><i></i>${old?'last read':'read'}<span>${escapeHtml(when)}</span></span>`;
 }
-function mortTopBar(){
-  const on=skovOn()||!!skov.now;
-  const tabs=`<div class="skv-tabs" role="tablist" aria-label="Mortality view"><button type="button" role="tab" class="skv-tab${mortTab==='today'?' on':''}" data-mort-tab="today" aria-selected="${mortTab==='today'}" title="Each shed's total dead and culled">Today</button><button type="button" role="tab" class="skv-tab${mortTab==='history'?' on':''}" data-mort-tab="history" aria-selected="${mortTab==='history'}" title="Dead and culled per day, every shed"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>History</button></div>`;
-  if(!on)return `<div class="skv-bar">${tabs}<span class="skv-grow"></span><button type="button" class="skv-btn" data-skov-goset title="Take dead and culled straight from your SKOV controllers">Connect SKOV</button></div>`;
-  return `<div class="skv-bar">${tabs}<span class="skv-grow"></span>${skovReadChip()}
-    <button type="button" class="skv-btn" data-skov-refresh ${skov.busy?'disabled':''} title="Read SKOV again now"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5"/></svg>${skov.busy?'Reading…':'Refresh'}</button>
-    ${mortTab==='today'?`<button type="button" class="skv-btn${mortTyping?' on':''}" data-mort-typing title="${mortTyping?'Back to the numbers from SKOV':'Type totals by hand (only if SKOV can’t be reached)'}">${mortTyping?'Use SKOV numbers':'Type instead'}</button>`:''}</div>`;
+// The check line: only when something changed or a SKOV number wasn't used
+function skovCheckHtml(shed){
+  const sk=skov.skip[shed.id],s=skovShedNow(shed.id),tot=skovTotal(s),pw=Math.max(0,Number(shed.mortality)||0);
+  if(sk&&sk.why==='day')return `<div class="skv-chk warn" title="SKOV’s day count doesn’t match this shed in ProdWise, so its numbers aren’t used">SKOV day ${sk.skov}, ProdWise day ${sk.pw} — not used</div>`;
+  if(sk&&sk.why==='typed')return `<div class="skv-chk warn" title="Typed after SKOV’s last read; SKOV’s next read replaces it">Typed ${pw.toLocaleString('en-US')} at ${fmtClock(sk.at)} · SKOV’s next read replaces it</div>`;
+  if(sk&&sk.why==='big')return `<div class="skv-chk warn" title="More than the birds placed in ProdWise — check the placement">SKOV total is more than the birds placed — not used</div>`;
+  if(skov.changed[shed.id]!=null&&tot!=null)return `<div class="skv-chk warn" title="ProdWise had a different total; SKOV’s number is used">ProdWise had ${skov.changed[shed.id].toLocaleString('en-US')} · now ${tot.toLocaleString('en-US')}</div>`;
+  return '';
 }
-function skovPctCls(p){return p<4?'ok':p<6?'warn':'bad';}
+function skovTypeBoxHtml(shed){
+  const pw=Math.max(0,Number(shed.mortality)||0);
+  return `<div class="skv-type" data-skov-typebox="${shed.id}"><label><span>Total morts so far (dead + culled)</span><input type="number" min="0" step="1" inputmode="numeric" data-skov-typein="${shed.id}" value="${pw}" aria-label="Shed ${shed.id}: total dead + culled so far this batch" title="Total birds dead and culled in this shed so far this batch"></label>
+    <div class="skv-type-b"><button type="button" class="skv-btn" data-skov-typecancel title="Close without saving">Cancel</button><button type="button" class="skv-btn pri" data-skov-typesave="${shed.id}" title="Save this shed’s total">Save</button></div></div>`;
+}
+function skovShedBoxHtml(shed){
+  if(!farmData||!shed)return '';
+  const on=skovOn()||!!skov.now,today=dateOnly(new Date());
+  const editBtn=`<button type="button" class="skv-ed" data-skov-type="${shed.id}" title="${on?'Type the total by hand (only if SKOV can’t be reached)':'Type this shed’s total morts (dead + culled)'}" aria-label="Type total morts for Shed ${shed.id}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>${on?'Type instead':'Type total'}</span></button>`;
+  if(!on){
+    const u=shed.mortalityUpdatedAt?dateOnly(shed.mortalityUpdatedAt):null;
+    return `<div class="skv-box skv-off"><div class="skv-bh"><span>Morts <b>${Math.max(0,Number(shed.mortality)||0).toLocaleString('en-US')}</b>${u?` · updated ${mgrDays(u,today)===0?'today':escapeHtml(fmtShortNoYear(u))}`:''}</span>${editBtn}</div>${skovTypeOpen===String(shed.id)?skovTypeBoxHtml(shed):''}</div>`;
+  }
+  const s=skovShedNow(shed.id);
+  const head=`<div class="skv-bh"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1 0 8z"/></svg><b>From SKOV</b>${skovReadChip()}<span class="skv-grow"></span>${editBtn}</div>`;
+  if(!s)return `<div class="skv-box">${head}<div class="skv-none">${skov.now?`Not found in SKOV — check the shed is named “Shed ${shed.id}” in FarmOnline.`:skov.nowErr?escapeHtml(skov.nowErr):'Reading SKOV…'}</div>${skovTypeOpen===String(shed.id)?skovTypeBoxHtml(shed):''}</div>`;
+  const placed=Number(shed.initialPopulation)||Number(s.stocked)||0,tot=skovTotal(s);
+  // Water against the Guide: birds now × Ross 308 water for the day (feed × 1.8), as on the Guide page
+  let water='';
+  if(s.water24!=null){
+    const age=shed.placementDate?ageInDays(shed,today):null,live=Math.max(0,liveAtStartOfDay(shed,today)),ml=skovGuideMl(age),std=Math.round(live*ml/1000);
+    const pct=std>0?Math.round(s.water24/std*100):null,tone=pct!=null?skovWaterTone(pct):'',max=Math.max(s.water24,std)*1.15||1;
+    const dW=s.waterY!=null?Math.round(s.water24-s.waterY):null;
+    water=`<div class="skv-wr"><span class="skv-wi" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0z"/></svg></span>
+      <div class="skv-wm"><div class="skv-wv"><b>${skovN(Math.round(s.water24))} L</b><span>water · last 24 h (meter 1)</span></div>
+        ${std>0?`<div class="skv-wbar" role="img" aria-label="${skovN(Math.round(s.water24))} litres against the Guide's ${skovN(std)}"><i class="${tone}" style="width:${Math.min(100,s.water24/max*100).toFixed(1)}%"></i><u style="left:${(std/max*100).toFixed(1)}%" title="Guide: ${skovN(std)} L"></u></div>`:''}
+        <div class="skv-wsub">${std>0?`Guide <b>${skovN(std)} L</b> · ${skovN(live)} birds × ${ml} ml (day ${age})`:'No Guide figure (no birds or age)'}${s.waterY!=null?` · yesterday <b>${skovN(Math.round(s.waterY))} L</b>${dW!=null?` (${dW>=0?'+':'−'}${skovN(Math.abs(dW))})`:''}`:''}</div></div>
+      ${pct!=null?`<span class="skv-wp ${tone}" title="Water against the Guide (Ross 308 water for the day × birds now). Green 85–115 %, amber 70–85 or 115–130 %, red outside: too little can mean sick birds or a blocked line, too much a leak.">${pct}% of Guide</span>`:''}</div>`;
+  }
+  const t=skovTodayRow(shed.id),p=placed>0&&tot!=null?tot/placed*100:null;
+  return `<div class="skv-box" data-skov-shed="${shed.id}">${head}${water}
+    <div class="skv-mr"><div class="skv-mc"><span class="skv-k">Today so far</span><div class="skv-trio"><span title="Found dead since midnight (SKOV’s day)">Dead<b>${skovN(t.d)}</b></span><span title="Culled since midnight">Culled<b>${skovN(t.c)}</b></span><span class="tot" title="Dead + culled since midnight">Total<b>${t.d!=null&&t.c!=null?t.d+t.c:'–'}</b></span></div></div>
+      <div class="skv-mc"><span class="skv-k">This batch</span><div class="skv-trio"><span title="Found dead this batch">Dead<b>${skovN(s.dead)}</b></span><span title="Culled this batch">Culled<b>${skovN(s.culled)}</b></span><span class="tot" title="All morts: dead + culled">Morts<b>${skovN(tot)}</b></span><span title="Dead + culled ÷ birds placed (${skovN(placed)})">Mortality<b>${p!=null?p.toFixed(2)+'%':'–'}</b></span></div></div></div>
+    ${skovCheckHtml(shed)}${skovTypeOpen===String(shed.id)?skovTypeBoxHtml(shed):''}</div>`;
+}
 function skovTodayRow(id){
   const h=skov.hist&&skov.hist.days,day=skov.now&&skov.now.day,r=h&&day&&h[day]&&h[day][String(id)];
   const s=skovShedNow(id)||{};
-  return {d:s.deadToday!=null?s.deadToday:r&&r.d,c:s.culledToday!=null?s.culledToday:r&&r.c};
+  return {d:s.deadToday!=null?s.deadToday:r?r.d:null,c:s.culledToday!=null?s.culledToday:r?r.c:null};
 }
-function skovCardHtml(shed,g){
-  const s=skovShedNow(shed.id),tot=skovTotal(s);
-  const placed=Number(shed.initialPopulation)||Number(s&&s.stocked)||0;
-  if(tot==null)return `<div class="skv-card off" style="--pc:var(--pair${g})"><div class="skv-hd"><b>Shed ${shed.id}</b></div><span class="skv-none">Not found in SKOV — check the shed is named “Shed ${shed.id}” in FarmOnline.</span></div>`;
-  const p=placed>0?tot/placed*100:0,t=skovTodayRow(shed.id),sk=skov.skip[shed.id],pwTot=Math.max(0,Number(shed.mortality)||0);
-  let chk;
-  if(sk&&sk.why==='day')chk=`<div class="skv-chk warn" title="SKOV’s day count doesn’t match this shed in ProdWise, so its numbers aren’t used">SKOV day ${sk.skov}, ProdWise day ${sk.pw} — not used</div>`;
-  else if(sk&&sk.why==='typed')chk=`<div class="skv-chk warn" title="Typed after SKOV’s last read; SKOV’s next read replaces it">Typed ${pwTot.toLocaleString('en-US')} at ${fmtClock(sk.at)} · SKOV’s next read replaces it</div>`;
-  else if(sk&&sk.why==='out')chk=`<div class="skv-chk muted" title="This shed isn’t in the batch today in ProdWise">Not in this batch today</div>`;
-  else if(sk&&sk.why==='big')chk=`<div class="skv-chk warn" title="More than the birds placed in ProdWise — check the placement">More than the birds placed — not used</div>`;
-  else if(skov.changed[shed.id]!=null)chk=`<div class="skv-chk warn" title="ProdWise had a different total; SKOV’s number is used">ProdWise had ${skov.changed[shed.id].toLocaleString('en-US')} · now ${tot.toLocaleString('en-US')}</div>`;
-  else chk=`<div class="skv-chk" title="ProdWise’s total for this shed is the same as SKOV’s dead + culled"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Same as ProdWise</div>`;
-  const today=t.d!=null||t.c!=null?`<span class="skv-tday" title="Added since midnight (SKOV’s day)">Today <b>+${t.d!=null?t.d:'–'}</b> dead · <b>+${t.c!=null?t.c:'–'}</b> culled</span>`:'';
-  return `<div class="skv-card" style="--pc:var(--pair${g})" data-skov-shed="${shed.id}">
-    <div class="skv-hd"><b>Shed ${shed.id}</b><small>${s.day!=null?'Day '+s.day+' · ':''}${s.alive!=null?s.alive.toLocaleString('en-US')+' alive':''}</small></div>
-    <div class="skv-big" title="Dead + culled so far this batch">${tot.toLocaleString('en-US')}<span>dead + culled</span></div>
-    <div class="skv-split"><span title="Birds found dead">Dead <b>${s.dead.toLocaleString('en-US')}</b></span><span title="Birds culled">Culled <b>${s.culled.toLocaleString('en-US')}</b></span></div>
-    <div class="skv-line"><span class="skv-pct ${skovPctCls(p)}" title="Mortality: dead + culled ÷ birds placed (${placed.toLocaleString('en-US')}). Green under 4 %, amber 4–6 %, red over 6 %.">${p.toFixed(2)}%</span>${today}</div>
-    ${chk}</div>`;
+function skovSaveTyped(id){
+  const shed=farmData&&(farmData.sheds||[]).find(s=>String(s.id)===String(id));if(!shed)return;
+  const inp=document.querySelector(`[data-skov-typein="${id}"]`);const v=inp?String(inp.value).trim():'';
+  const n=Number(v);
+  if(v===''||!Number.isFinite(n)||n<0||Math.floor(n)!==n){showToast('Whole birds only.',true);return;}
+  if(n>(Number(shed.initialPopulation)||0)){showToast('More than the birds placed.',true);return;}
+  shed.mortality=n;shed.mortalityUpdatedAt=dateOnly(new Date());shed.mortTypedAt=Date.now();delete skov.changed[shed.id];
+  if(skov.now)skov.skip[shed.id]={why:'typed',at:shed.mortTypedAt};
+  if(typeof pwActivity==='function')pwActivity('mortality',`Shed ${shed.id} morts typed: ${n.toLocaleString('en-US')}`);
+  skovTypeOpen=null;saveState();schedulePush();autoPlanCache=new Map();farmRangeCache=null;render();
+  showToast(`Shed ${shed.id}: ${n.toLocaleString('en-US')} morts saved.`);
 }
-function skovTodayHtml(){
-  if(!skov.now){
-    return `<div class="skv-empty">${skov.nowErr?`<b>SKOV couldn’t be read</b><span>${escapeHtml(skov.nowErr)}</span>`:'<b>Reading SKOV…</b>'}<button type="button" class="skv-btn" data-mort-typing title="Type totals by hand">Type instead</button></div>`;
-  }
-  const sheds=[1,2,3,4].flatMap(g=>shedsForGroup(g).map(sh=>({sh,g})));
-  let D=0,C=0,P=0,td=0,tc=0,any=false;
-  sheds.forEach(({sh})=>{const s=skovShedNow(sh.id);if(skovTotal(s)==null)return;D+=s.dead;C+=s.culled;P+=Number(sh.initialPopulation)||Number(s.stocked)||0;const t=skovTodayRow(sh.id);if(t.d!=null){td+=t.d;any=true;}if(t.c!=null)tc+=t.c;});
-  return `<div class="skv-cards">${sheds.map(({sh,g})=>skovCardHtml(sh,g)).join('')}</div>
-    <div class="skv-foot"><span>Farm <b>${(D+C).toLocaleString('en-US')}</b> dead + culled · <b>${P?((D+C)/P*100).toFixed(2):'0.00'}%</b></span><span>Dead <b>${D.toLocaleString('en-US')}</b> · Culled <b>${C.toLocaleString('en-US')}</b></span>${any?`<span>Today <b>+${td}</b> dead · <b>+${tc}</b> culled</span>`:''}<span class="skv-grow"></span><span>Shed totals in ProdWise update by themselves</span></div>`;
+// Day by day for the pair: dead · culled and water with its % of the Guide, newest first (this batch)
+function skovPairHistHtml(g){
+  if(!(skovOn()||skov.now))return '';
+  const sheds=shedsForGroup(g).filter(s=>s.placementDate);if(!sheds.length)return '';
+  const h=skov.hist&&skov.hist.days;
+  const head=`<div class="skv-hh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><b>Day by day</b><span class="skv-note">dead · culled, and water against the Guide</span><span class="skv-grow"></span>`;
+  if(!h)return `<section class="skv-hist">${head}</div><div class="skv-none" style="padding:16px 20px">${skov.histErr?escapeHtml(skov.histErr):'Loading…'}</div></section>`;
+  const first=sheds.map(s=>dateOnly(s.placementDate)).sort((a,b)=>a-b)[0];
+  const days=Object.keys(h).filter(k=>k>=iso(first)).sort().reverse();
+  const csv=`<button type="button" class="skv-btn" data-skov-csv="${g}" ${days.length?'':'disabled'} title="Download these days as a spreadsheet (CSV)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</button></div>`;
+  const start=skov.hist.start?parseExcelDate(skov.hist.start):null;
+  const foot=`<div class="skv-hf">History starts <b>${start?escapeHtml(start.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})):'today'}</b> · one row a day, saved every hour even when nobody opens ProdWise</div>`;
+  if(!days.length)return `<section class="skv-hist">${head}${csv}<div class="skv-none" style="padding:16px 20px">No days yet — the first row is saved within the hour.</div>${foot}</section>`;
+  const tIso=iso(new Date());
+  const rows=days.map(k=>{
+    const d=parseExcelDate(k);
+    const cells=sheds.map(sh=>{const r=h[k][String(sh.id)];if(!r)return '<td class="num">–</td><td class="num">–</td>';
+      const std=r.alive&&r.day?Math.round(r.alive*skovGuideMl(r.day)/1000):0,pct=r.w!=null&&std>0?Math.round(r.w/std*100):null;
+      return `<td class="num skv-c" title="Shed ${sh.id}: ${skovN(r.d)} dead, ${skovN(r.c)} culled"><b>${skovN(r.d)}</b><span>· ${skovN(r.c)}</span></td><td class="num">${r.w!=null?`<span class="skv-wc" title="${std?`Guide ${skovN(std)} L (${skovN(r.alive)} birds, day ${r.day})`:'No Guide figure'}">${skovN(Math.round(r.w))} L${pct!=null?`<small class="${skovWaterTone(pct)}">${pct}%</small>`:''}</span>`:'–'}</td>`;}).join('');
+    return `<tr${k===tIso?' class="today"':''}><td class="d">${d?escapeHtml(d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})):k}${k===tIso?'<small>today so far</small>':''}</td>${cells}</tr>`;}).join('');
+  return `<section class="skv-hist">${head}${csv}<div class="skv-tw"><table class="skv-ht"><thead><tr><th></th>${sheds.map(sh=>`<th class="grp" colspan="2"><i class="skv-pd" style="background:var(--pair${g})"></i>Shed ${sh.id}</th>`).join('')}</tr>
+    <tr><th>Day</th>${sheds.map(()=>'<th class="num">Dead · culled</th><th class="num">Water</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${foot}</section>`;
 }
-// History: one row a day, newest first
-function skovHistDays(){
-  const h=skov.hist&&skov.hist.days;if(!h)return [];
-  let keys=Object.keys(h).sort().reverse();
-  if(!mortHistAll&&farmData){
-    const first=(farmData.sheds||[]).map(s=>s.placementDate?dateOnly(s.placementDate):null).filter(Boolean).sort((a,b)=>a-b)[0];
-    if(first)keys=keys.filter(k=>k>=iso(first));
-  }
-  return keys;
-}
-function skovHistShedIds(){
-  const ids=new Set();(farmData&&farmData.sheds||[]).forEach(s=>ids.add(String(s.id)));
-  const h=skov.hist&&skov.hist.days||{};Object.values(h).forEach(r=>Object.keys(r).forEach(k=>ids.add(k)));
-  return [...ids].sort((a,b)=>a-b);
-}
-const skovN=v=>v==null?'–':Number(v).toLocaleString('en-US');
-function skovPairOf(id){const i=farmData?(farmData.sheds||[]).findIndex(s=>String(s.id)===String(id)):-1;return i>=0?Math.floor(i/2)+1:Math.min(4,Math.ceil(Number(id)/2)||1);}
-function skovDayLabel(k){const d=parseExcelDate(k);const t=iso(new Date());return `${d?d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):k}${k===t?'<small>today so far</small>':''}`;}
-function skovHistHtml(){
-  if(!skov.hist)return `<div class="skv-empty">${skov.histErr?`<b>History couldn’t be loaded</b><span>${escapeHtml(skov.histErr)}</span>`:'<b>Loading history…</b>'}</div>`;
-  const days=skovHistDays(),ids=skovHistShedIds(),h=skov.hist.days;
-  const start=skov.hist.start?parseExcelDate(skov.hist.start):null,startTxt=start?start.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'';
-  const filt=`<div class="skv-filt"><label class="skv-sel" title="Every shed, or one shed with its totals and mortality %"><span class="sr-only">Shed</span><select data-mort-hshed><option value="">Every shed</option>${ids.map(i=>`<option value="${i}"${mortHistShed===i?' selected':''}>Shed ${i}</option>`).join('')}</select></label>
-    <label class="skv-sel" title="Only this batch’s days, or every day saved"><span class="sr-only">Days</span><select data-mort-hall><option value="">This batch</option><option value="1"${mortHistAll?' selected':''}>Every day saved</option></select></label>
-    <span class="skv-note">${mortHistShed?'One row a day for Shed '+escapeHtml(mortHistShed):'Each box: <b>dead</b> · culled that day'}</span><span class="skv-grow"></span>
-    <button type="button" class="skv-btn" data-skov-csv ${days.length?'':'disabled'} title="Download this table as a spreadsheet (CSV)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</button></div>`;
-  const foot=`<div class="skv-foot"><span>History starts <b>${escapeHtml(startTxt||'today')}</b> · one row a day, saved even when nobody opens ProdWise</span></div>`;
-  if(!days.length)return filt+`<div class="skv-empty"><b>No days yet</b><span>The first row is saved within the hour after SKOV is connected.</span></div>`+foot;
-  let body;
-  if(mortHistShed){
-    const sh=farmData&&(farmData.sheds||[]).find(s=>String(s.id)===mortHistShed),placed=sh?Number(sh.initialPopulation)||0:0;
-    body=`<table class="skv-ht"><thead><tr><th>Day</th><th class="num">Bird age</th><th class="num">Dead</th><th class="num">Culled</th><th class="num">Day total</th><th class="num">Batch total</th><th class="num">Mortality</th><th class="num">Alive</th></tr></thead><tbody>${days.map(k=>{const r=h[k][mortHistShed]||{};const bt=r.td!=null&&r.tc!=null?r.td+r.tc:null;const st=placed||r.st||0;
-      return `<tr${k===iso(new Date())?' class="today"':''}><td class="d">${skovDayLabel(k)}</td><td class="num">${skovN(r.day)}</td><td class="num"><b>${skovN(r.d)}</b></td><td class="num">${skovN(r.c)}</td><td class="num"><b>${r.d!=null&&r.c!=null?skovN(r.d+r.c):'–'}</b></td><td class="num">${skovN(bt)}</td><td class="num">${bt!=null&&st?(bt/st*100).toFixed(2)+'%':'–'}</td><td class="num">${skovN(r.alive)}</td></tr>`;}).join('')}</tbody></table>`;
-  }else{
-    const colT={};let TD=0,TC=0;
-    const rows=days.map(k=>{let dd=0,cc=0,has=false;const cells=ids.map(i=>{const r=h[k][i];if(!r)return '<td class="num skv-c">–</td>';if(r.d!=null){dd+=r.d;has=true;colT[i]=colT[i]||[0,0];colT[i][0]+=r.d;}if(r.c!=null){cc+=r.c;colT[i]=colT[i]||[0,0];colT[i][1]+=r.c;}return `<td class="num skv-c" title="Shed ${i}: ${skovN(r.d)} dead, ${skovN(r.c)} culled"><b>${skovN(r.d)}</b><span>· ${skovN(r.c)}</span></td>`;}).join('');
-      TD+=dd;TC+=cc;
-      return `<tr${k===iso(new Date())?' class="today"':''}><td class="d">${skovDayLabel(k)}</td>${cells}<td class="num skv-c"><b>${has?dd:'–'}</b><span>· ${has?cc:'–'}</span></td><td class="num"><b>${has?(dd+cc).toLocaleString('en-US'):'–'}</b></td></tr>`;}).join('');
-    const tot=`<tr class="tot"><td class="d">${days.length} day${days.length===1?'':'s'}</td>${ids.map(i=>`<td class="num skv-c"><b>${colT[i]?colT[i][0]:'–'}</b><span>· ${colT[i]?colT[i][1]:'–'}</span></td>`).join('')}<td class="num skv-c"><b>${TD}</b><span>· ${TC}</span></td><td class="num"><b>${(TD+TC).toLocaleString('en-US')}</b></td></tr>`;
-    body=`<table class="skv-ht"><thead><tr><th>Day</th>${ids.map(i=>`<th class="num"><i class="skv-pd" style="background:var(--pair${skovPairOf(i)})"></i>Shed ${i}</th>`).join('')}<th class="num">Farm</th><th class="num">Total</th></tr></thead><tbody>${rows}${tot}</tbody></table>`;
-  }
-  return filt+`<div class="skv-tw">${body}</div>`+foot;
-}
-function skovCsv(){
-  const days=skovHistDays(),ids=skovHistShedIds(),h=skov.hist&&skov.hist.days||{};
+function skovCsv(g){
+  const sheds=shedsForGroup(g).filter(s=>s.placementDate),h=skov.hist&&skov.hist.days||{};
+  const first=sheds.map(s=>dateOnly(s.placementDate)).sort((a,b)=>a-b)[0];
+  const days=Object.keys(h).filter(k=>!first||k>=iso(first)).sort().reverse();
   const q=v=>v==null?'':String(v);
-  let lines;
-  if(mortHistShed){lines=[['Date','Bird age','Dead','Culled','Day total','Batch dead','Batch culled','Alive'].join(',')].concat(days.map(k=>{const r=h[k][mortHistShed]||{};return [k,q(r.day),q(r.d),q(r.c),r.d!=null&&r.c!=null?r.d+r.c:'',q(r.td),q(r.tc),q(r.alive)].join(',');}));}
-  else{lines=[['Date'].concat(ids.flatMap(i=>[`Shed ${i} dead`,`Shed ${i} culled`])).join(',')].concat(days.map(k=>[k].concat(ids.flatMap(i=>{const r=h[k][i]||{};return [q(r.d),q(r.c)];})).join(',')));}
+  const lines=[['Date'].concat(sheds.flatMap(s=>[`Shed ${s.id} dead`,`Shed ${s.id} culled`,`Shed ${s.id} water L`,`Shed ${s.id} Guide L`,`Shed ${s.id} birds`,`Shed ${s.id} day`])).join(',')]
+    .concat(days.map(k=>[k].concat(sheds.flatMap(s=>{const r=h[k][String(s.id)]||{};const std=r.alive&&r.day?Math.round(r.alive*skovGuideMl(r.day)/1000):'';return [q(r.d),q(r.c),r.w!=null?Math.round(r.w):'',std,q(r.alive),q(r.day)];})).join(',')));
   const blob=new Blob([lines.join('\n')+'\n'],{type:'text/csv'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mortality-${skovFarm()||'farm'}${mortHistShed?'-shed'+mortHistShed:''}-${iso(new Date())}.csv`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`skov-${skovFarm()||'farm'}-sheds-${sheds.map(s=>s.id).join('-')}-${iso(new Date())}.csv`;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
-  showToast('Mortality history downloaded.');
+  showToast('Day by day downloaded.');
 }
+function skovRerender(){if(/^g[1-4]$/.test(activeTab||''))scheduleRender(60);}
 
 // ── Settings › SKOV FarmOnline ──
 function skovSettingsHtml(){
@@ -259,17 +267,30 @@ async function skovAct(what){
 }
 document.addEventListener('click',e=>{
   const a=e.target.closest&&e.target.closest('[data-skov]');if(a){skovAct(a.dataset.skov);return;}
-  if(e.target.closest&&e.target.closest('[data-skov-goset]')){if(typeof closeMortModal==='function')closeMortModal();if(typeof goSettings==='function')goSettings('skov');return;}
-  if(!mortOpen)return;
-  const t=e.target.closest('[data-mort-tab]');if(t){mortTab=t.dataset.mortTab;if(mortTab==='history')skovLoadHistory();renderMortBody();return;}
-  if(e.target.closest('[data-mort-typing]')){mortTyping=!mortTyping;mortDraft={};renderMortBody();return;}
-  if(e.target.closest('[data-skov-refresh]')){skovRefresh(true).then(()=>{if(mortTab==='history')skovLoadHistory();});renderMortBody();return;}
-  if(e.target.closest('[data-skov-csv]')){skovCsv();return;}
+  if(!e.target.closest)return;
+  if(e.target.closest('[data-skov-goset]')){if(typeof goSettings==='function')goSettings('skov');return;}
+  if(e.target.closest('[data-skov-refresh]')){skovRefresh(true);return;}
+  const ty=e.target.closest('[data-skov-type]');if(ty){skovTypeOpen=skovTypeOpen===ty.dataset.skovType?null:ty.dataset.skovType;render();requestAnimationFrame(()=>{const i=document.querySelector(`[data-skov-typein="${skovTypeOpen}"]`);if(i){i.focus();i.select();}});return;}
+  if(e.target.closest('[data-skov-typecancel]')){skovTypeOpen=null;render();return;}
+  const sv=e.target.closest('[data-skov-typesave]');if(sv){skovSaveTyped(sv.dataset.skovTypesave);return;}
+  const c=e.target.closest('[data-skov-csv]');if(c){skovCsv(Number(c.dataset.skovCsv));return;}
+  // Home / Plumo "Enter mortality": open the first late shed's card with its Type box (the Mortality page is gone)
+  if(e.target.closest('#mortBtn,[data-mgr-mort]')){
+    const today=dateOnly(new Date());
+    const late=(farmData&&farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&Number(s.initialPopulation)>0&&(!s.mortalityUpdatedAt||mgrDays(dateOnly(s.mortalityUpdatedAt),today)>=2));
+    const shed=late[0]||(farmData&&farmData.sheds||[]).find(s=>s.placementDate);if(!shed)return;
+    const i=farmData.sheds.indexOf(shed);skovTypeOpen=skovOn()?null:String(shed.id);
+    gotoPair(Math.floor(i/2)+1,'overview');
+    requestAnimationFrame(()=>{const el=document.getElementById('pair-shed-'+shed.id);if(el)el.scrollIntoView({block:'start'});});
+    return;
+  }
 });
-document.addEventListener('change',e=>{
-  if(!mortOpen)return;
-  const s=e.target.closest&&e.target.closest('[data-mort-hshed]');if(s){mortHistShed=s.value;renderMortBody();return;}
-  const a=e.target.closest&&e.target.closest('[data-mort-hall]');if(a){mortHistAll=a.value==='1';renderMortBody();}
+document.addEventListener('keydown',e=>{
+  const t=e.target.closest&&e.target.closest('[data-skov-typein]');
+  if(t&&e.key==='Enter'){e.preventDefault();skovSaveTyped(t.dataset.skovTypein);return;}
+  if(t&&e.key==='Escape'){skovTypeOpen=null;render();return;}
+  const r=e.target.closest&&e.target.closest('.skv-src[data-skov-refresh]');
+  if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();skovRefresh(true);}
 });
 document.addEventListener('keydown',e=>{
   const i=e.target.closest&&e.target.closest('#skovCard [data-skov-f]');

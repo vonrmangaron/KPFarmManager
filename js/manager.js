@@ -579,6 +579,7 @@ function pairOverviewHtml(g){
         ${shedDensityTileHtml(s,today,live)}
         <div><span>${finalP&&finalP.planned?'Last pickup (plan)':'Last pickup'}</span><b>${finalP?escapeHtml(fmtShortNoYear(finalP.date).replace(/ \w+$/,'')):'—'}</b><em>${finalP?finalP.birds.toLocaleString('en-US')+' birds':'not planned yet'}</em></div>
       </div>
+      ${typeof skovShedBoxHtml==='function'?skovShedBoxHtml(s):''}
       ${pairInYardLine(s)}
       <details class="pov-more"><summary>Kill sheets, pickups and clean-out</summary><div class="pair-rows">
         ${row('Last kill sheet',last?`${(last.totalWeightKg/last.birds).toFixed(2)} kg · ${escapeHtml(fmtShortNoYear(last.date))}, day ${pickupAge(s,last)}`:'None yet')}
@@ -591,7 +592,7 @@ function pairOverviewHtml(g){
   const gp=computeGroupPredictions(g);
   const result=gp&&gp.hasData?`<section class="mgr-card pov-result"><div class="pov-result-head"><span class="mgr-k">Where the pair will finish</span><b>${gp.cfcr.toFixed(3)}</b><span class="pov-unit">Cfcr2.45</span></div>
       <div class="pov-result-rest"><span>FCR <b>${gp.fcr.toFixed(3)}</b></span><span>Weight <b>${gp.avgWeight.toFixed(2)} kg</b></span><span>Livability <b>${gp.livability.toFixed(1)}%</b></span><span>PIF <b>${Math.round(gp.pif)}</b></span></div></section>`:'';
-  return `<div class="pair-overview pov">${typeof pairLeftoverBannerHtml==='function'?pairLeftoverBannerHtml(g):''}${needsHtml}<div class="mgr-row2">${sheds.map(card).join('')}</div>${result}</div>`;
+  return `<div class="pair-overview pov">${typeof pairLeftoverBannerHtml==='function'?pairLeftoverBannerHtml(g):''}${needsHtml}<div class="mgr-row2">${sheds.map(card).join('')}</div>${typeof skovPairHistHtml==='function'?skovPairHistHtml(g):''}${result}</div>`;
 }
 document.addEventListener('click',e=>{const f=e.target.closest('[data-mgr-feed]');if(f){const g=Number(f.dataset.mgrFeed);
   // Home's Test a delivery opens Compare feed with that pair selected (tablet and desktop); a phone gets the pair's feed plan
@@ -616,7 +617,6 @@ function setSidebarRail(on){document.body.classList.toggle('sb-rail',!!on);try{l
 const TOOL_PAGES={
   loadsModal:{btn:'loadsBtn',close:()=>closeLoadsModal(),title:'Feed loads',sub:'All sheds · plan and log deliveries'},
   pickupsModal:{btn:'pickupsBtn',close:()=>closePickupsModal(),title:'Pickups',sub:'Every pickup, all sheds'},
-  mortModal:{btn:'mortBtn',close:()=>closeMortModal(),title:'Mortality',sub:'Total morts per shed'},
   compareFeedModal:{btn:'toolsCompareBtn',close:()=>closeCompareModal(),title:'Compare feed',sub:'Feed balance for every pair, side by side'},
 };
 let toolPageOpen=null,toolPageKey=null;
