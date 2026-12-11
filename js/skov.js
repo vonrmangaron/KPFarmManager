@@ -69,7 +69,7 @@ async function skovRefresh(force){
   if(force&&r.status===200&&j.sheds&&!j.stale)showToast('Read SKOV at '+fmtClock(j.at)+'.');
   else if(force&&skov.nowErr)showToast(skov.nowErr,true);
   skovRefreshSettings();
-  if(r.status===200&&j.sheds)skovLoadHistory();else skovRerender();
+  if(r.status===200&&j.sheds){skovLoadHistory();skovLoadWater();}else skovRerender();
 }
 async function skovLoadHistory(){
   const r=await skovCall('history');
@@ -203,6 +203,68 @@ function skovCsv(g){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`skov-${skovFarm()||'farm'}-sheds-${sheds.map(s=>s.id).join('-')}-${iso(new Date())}.csv`;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
   showToast('Day by day downloaded.');
+}
+// ── Growth tab: the water curve under the growth curve (2026-12-11) ──
+// Daily water (meter 1) from day 1, from SKOV's own history, against the Guide: birds alive that day × Ross 308 water
+// for the age (feed × 1.8). Thinning lowers the Guide the same day. A one-day spike well above the days either side and
+// the Guide is flagged "meter glitch?" and left out of the comparison. Display only: nothing feeds the forecasts.
+async function skovLoadWater(){
+  if(!farmData)return;
+  const first=(farmData.sheds||[]).map(s=>s.placementDate?dateOnly(s.placementDate):null).filter(Boolean).sort((a,b)=>a-b)[0];if(!first)return;
+  if(skov.whist&&Date.now()-(skov.whistAt||0)<30*60e3&&skov.whist.from<=iso(addDays(first,-1)))return;
+  const r=await skovCall('water',{from:iso(addDays(first,-1))});
+  if(r.status===200&&r.j&&r.j.sheds){skov.whist=r.j;skov.whistAt=Date.now();skov.whistErr='';}
+  else skov.whistErr=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare to see the water history.':skovErrText(r);
+  skovRerender();
+}
+function skovWaterDays(shed){
+  if(!shed.placementDate)return [];
+  const place=dateOnly(shed.placementDate),today=dateOnly(new Date()),id=String(shed.id);
+  const wh=skov.whist&&skov.whist.sheds&&skov.whist.sheds[id]||{},dh=skov.hist&&skov.hist.days||{};
+  let last=mgrDays(place,today)-1;
+  if(shed.cleanoutDate)last=Math.min(last,ageInDays(shed,dateOnly(shed.cleanoutDate)));
+  const out=[];
+  for(let d=0;d<=last;d++){
+    const date=addDays(place,d),k=iso(date);
+    let w=wh[k];if(w==null){const r=dh[k]&&dh[k][id];if(r&&r.w!=null&&k<iso(today))w=r.w;}
+    const live=Math.max(0,liveAtStartOfDay(shed,date)),g=Math.round(live*skovGuideMl(d)/1000);
+    out.push({d,date,k,w:w==null?null:Number(w),g,live,glitch:false});
+  }
+  // meter glitch: one day well above both neighbours and the Guide
+  for(let i=1;i<out.length-1;i++){const a=out[i],p=out[i-1],n=out[i+1];
+    if(a.w!=null&&p.w!=null&&n.w!=null&&a.w>1.35*Math.max(p.w,n.w)&&a.g>0&&a.w>1.3*a.g)a.glitch=true;}
+  return out;
+}
+function skovWaterChartSvg(shed){
+  if(!(skovOn()||skov.now)||!shed.placementDate)return '';
+  const head=`<div class="skv-wch"><span class="mgr-k">Water curve · meter 1</span>`;
+  if(!skov.whist&&!skov.hist)return `${head}</div><p class="gr2-note">${skov.whistErr?escapeHtml(skov.whistErr):'Loading the water history from SKOV…'}</p>`;
+  const days=skovWaterDays(shed),have=days.filter(x=>x.w!=null);
+  if(!have.length)return `${head}</div><p class="gr2-note">${skov.whistErr?escapeHtml(skov.whistErr):'No water days from SKOV yet for this shed.'}</p>`;
+  const end=Math.max(days.length-1,7),W=320,H=130,L=34,R=8,T=8,B=20;
+  const okW=have.filter(x=>!x.glitch).map(x=>x.w);
+  let top=Math.max(...days.map(x=>x.g),...okW)*1.12||1;
+  const step=top>20000?5000:top>8000?2000:top>3000?1000:500;top=Math.ceil(top/step)*step;
+  const x=d=>L+(W-L-R)*d/end,y=v=>T+(H-T-B)*(1-Math.min(v,top)/top);
+  const path=(sel)=>{let p='',pen=false;days.forEach(o=>{const v=sel(o);if(v==null){pen=false;return;}p+=(pen?'L':'M')+x(o.d).toFixed(1)+','+y(v).toFixed(1);pen=true;});return p;};
+  const fmtK=v=>v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':String(v);
+  const ticks=[0,top/2,top].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L-4}" y="${(y(v)+3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--muted)">${fmtK(v)}</text>`).join('');
+  const xt=[0,Math.round(end/2),end].map(d=>`<text x="${x(d).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--muted)">d${d}</text>`).join('');
+  const lastOk=[...have].reverse().find(o=>!o.glitch);
+  const glitches=have.filter(o=>o.glitch);
+  const hit=days.map(o=>{const pct=o.w!=null&&o.g>0?Math.round(o.w/o.g*100):null;
+    const t=`Day ${o.d} · ${fmtShortNoYear(o.date)}: ${o.w!=null?skovN(Math.round(o.w))+' L':'no reading'} · Guide ${skovN(o.g)} L (${skovN(o.live)} birds)${pct!=null?` · ${pct}% of Guide`:''}${o.glitch?' · meter glitch? left out':''}`;
+    const w=(W-L-R)/end;return `<rect x="${(x(o.d)-w/2).toFixed(1)}" y="${T}" width="${w.toFixed(1)}" height="${H-T-B}" fill="transparent"><title>${escapeHtml(t)}</title></rect>`;}).join('');
+  const svg=`<svg class="gr2-chart skv-wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shed ${shed.id} water a day against the Guide">${ticks}${xt}
+    <path d="${path(o=>o.g||null)}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="4 4"/>
+    <path d="${path(o=>o.glitch?null:o.w)}" fill="none" stroke="var(--info)" stroke-width="2.4"/>
+    ${glitches.map(o=>`<circle cx="${x(o.d).toFixed(1)}" cy="${y(o.w).toFixed(1)}" r="4" fill="var(--surface)" stroke="var(--danger)" stroke-width="2"/>`).join('')}
+    ${lastOk?`<circle cx="${x(lastOk.d).toFixed(1)}" cy="${y(lastOk.w).toFixed(1)}" r="4.5" fill="var(--info)" stroke="var(--surface)" stroke-width="1.5"/>`:''}${hit}</svg>`;
+  const recent=have.filter(o=>!o.glitch&&o.g>0).slice(-7),avg=recent.length?Math.round(recent.reduce((a,o)=>a+o.w/o.g,0)/recent.length*100):null;
+  const lp=lastOk&&lastOk.g>0?Math.round(lastOk.w/lastOk.g*100):null;
+  const sum=lastOk?`<div class="skv-wsum"><span>${escapeHtml(fmtShortNoYear(lastOk.date))} (day ${lastOk.d}) <b>${skovN(Math.round(lastOk.w))} L</b></span>${lp!=null?`<span class="skv-wp ${skovWaterTone(lp)}" title="Last full day against the Guide">${lp}% of Guide</span>`:''}${avg!=null?`<span title="Average of the last ${recent.length} full days against the Guide">last ${recent.length} days <b>${avg}%</b></span>`:''}</div>`:'';
+  const gl=glitches.length?`<p class="skv-glitch" title="A single day well above the days either side and the Guide — usually a meter fault or a flush. Left out of the averages.">${glitches.length===1?'1 day':glitches.length+' days'} flagged as a meter glitch: ${glitches.map(o=>`${escapeHtml(fmtShortNoYear(o.date))} (${skovN(Math.round(o.w))} L)`).join(', ')}</p>`:'';
+  return `${head}</div>${svg}<div class="gr2-key"><span><i style="background:var(--info)"></i>Water a day</span><span><i class="dash"></i>Guide (birds × Ross water)</span>${glitches.length?'<span><i style="background:var(--surface);border:2px solid var(--danger);border-radius:50%;box-sizing:border-box"></i>Meter glitch?</span>':''}</div>${sum}${gl}`;
 }
 function skovRerender(){if(/^g[1-4]$/.test(activeTab||''))scheduleRender(60);}
 

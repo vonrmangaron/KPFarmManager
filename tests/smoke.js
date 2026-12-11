@@ -826,6 +826,14 @@ console.log('39. SKOV on each shed: morts fill in, water vs the Guide, Day by da
   ok(m&&/Day by day/.test(m.hist)&&/today so far/.test(m.hist)&&/<b>7<\/b><span>· 3/.test(m.hist)&&/13,500 L/.test(m.hist)&&/%<\/small>/.test(m.hist)&&!/NaN|undefined/.test(m.hist),'Day by day: dead · culled and water with its % of the Guide');
   ok(m&&/data-skov-typein/.test(m.typed)&&/Type total/.test(m.off)&&m.offHist==='','Type total box works without SKOV; no Day by day when SKOV isn’t connected');
   ok(m&&/Disconnect/.test(m.setOn)&&/bo••/.test(m.setOn)&&/encrypted/.test(m.setOn)&&/type="password"/.test(m.setOff)&&/value=""/.test(m.setOff),'Settings: connected status (username hidden) / form with an empty password box');
+  const w=run('water',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';skovSetOn(true);const sh=farmData.sheds[0];const place=dateOnly(sh.placementDate);
+    const days={};for(let d=0;d<30;d++){const g=Math.max(0,liveAtStartOfDay(sh,addDays(place,d)))*skovGuideMl(d)/1000;days[iso(addDays(place,d))]=Math.round(g*1.05);}
+    const spike=iso(addDays(place,20));days[spike]=days[spike]*3;
+    skov.whist={at:Date.now(),from:iso(place),sheds:{[sh.id]:days}};const svg=skovWaterChartSvg(sh),wd=skovWaterDays(sh);
+    skovSetOn(false);skov.whist=null;const off=skovWaterChartSvg(sh);syncFarmName=keepFarm;
+    return {svg,flagged:wd.filter(o=>o.glitch).map(o=>o.d),off};})()`);
+  ok(w&&/Water curve/.test(w.svg)&&/<path d="M/.test(w.svg)&&/105% of Guide/.test(w.svg)&&!/NaN|undefined/.test(w.svg),'water curve: daily water against the Guide line, last day 105%');
+  ok(w&&w.flagged.join()==='20'&&/flagged as a meter glitch/.test(w.svg)&&w.off==='','a one-day spike is flagged as a meter glitch and left out; no curve without SKOV');
   ok(!/mortality\.js|mortModal/.test(fs.readFileSync(path.join(ROOT,'index.html'),'utf8'))&&!/mortality\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'the Mortality page is gone');
 }
 

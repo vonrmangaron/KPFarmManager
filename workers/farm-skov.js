@@ -7,6 +7,9 @@
 //   now        { farm, refresh? }          → { at, stamp, day, sheds:{ "1":{ dead, culled, deadToday, culledToday, … } } }
 //   history    { farm }                    → { start, days:{ "YYYY-MM-DD":{ "1":{ d, c, td, tc, alive, st, out, day, w } } } }
 //              w = water meter 1 litres for the day (last 24 h at the last read; yesterday's full day once it has turned)
+//   water      { farm, from: "YYYY-MM-DD" } → { at, from, sheds:{ "1":{ "YYYY-MM-DD": litres } } }   water meter 1 per day
+//              from SKOV's own history (back to day 1 of the batch). SKOV stamps a day's total at the midnight that
+//              ends it, so the value stamped 11 Dec 00:00 is 10 Dec's water. Kept here for 6 hours.
 //
 // The login: the manager types it once in ProdWise › Settings › SKOV FarmOnline. It comes here over HTTPS, is tried
 // against FarmOnline, then saved encrypted with AES-256-GCM. The key is the SKOV_SECRET secret below, which never
@@ -43,7 +46,8 @@ const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.
 const unb64 = s => { const bin = atob(String(s || '')), o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; };
 async function getJson(kv, k) { const v = await kv.get(k); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 const putJson = (kv, k, v) => kv.put(k, JSON.stringify(v));
-const loginKey = farm => `login:${farm}`, nowKey = farm => `now:${farm}`, histKey = farm => `hist:${farm}`;
+const loginKey = farm => `login:${farm}`, nowKey = farm => `now:${farm}`, histKey = farm => `hist:${farm}`, waterKey = farm => `water:${farm}`;
+const WATER_KEEP_MS = 6 * 3600e3;
 
 function corsHeaders(origin) {
   return {
@@ -183,6 +187,32 @@ async function saveDay(env, farm, now) {
   await putJson(env.SKOV, histKey(farm), h);
 }
 
+// Water meter 1 per day for every shed, from SKOV's history (one call per shed)
+async function waterHistory(env, farm, from) {
+  const today = new Date().toISOString().slice(0, 10);
+  const min = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) || from > today) from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  if (from < min) from = min;
+  const cached = await getJson(env.SKOV, waterKey(farm));
+  if (cached && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
+  const rec = await getJson(env.SKOV, loginKey(farm));
+  if (!rec) { const e = new Error('Not connected to SKOV'); e.notConnected = true; throw e; }
+  let login;
+  try { login = await unseal(env, farm, rec.box); } catch (e) { throw new Error('The saved login could not be opened (SKOV_SECRET changed?). Connect again.'); }
+  const ids = shedsFrom(await skovGet(rec.site, login, 'locations'));
+  const end = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+  const n = Math.min(200, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
+  const out = { at: Date.now(), from, sheds: {} };
+  await Promise.all(Object.entries(ids).map(async ([loc, id]) => {
+    const j = await skovGet(rec.site, login, `keyvalues?Name=WaterMeterPerDay1&category=BroilerProdCategory&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
+    const k = (j || []).find(x => x && x.Values && x.TimeStamps) || {}, days = {};
+    (k.Values || []).forEach((v, i) => { const ts = String((k.TimeStamps || [])[i] || ''), val = num(v); if (/^\d{4}-\d{2}-\d{2}/.test(ts) && val != null) days[prevDay(ts.slice(0, 10))] = Math.round(val * 10) / 10; });
+    out.sheds[id] = days;
+  }));
+  await putJson(env.SKOV, waterKey(farm), out);
+  return out;
+}
+
 async function status(env, farm) {
   const rec = await getJson(env.SKOV, loginKey(farm));
   if (!rec) return { connected: false };
@@ -217,7 +247,7 @@ async function handle(request, env, ctx) {
     try { await readFarm(env, farm); } catch (e) {}
     return { s: 200, b: { ok: true, ...(await status(env, farm)) } };
   }
-  if (action === 'disconnect') { await env.SKOV.delete(loginKey(farm)); await env.SKOV.delete(nowKey(farm)); return { s: 200, b: { ok: true, connected: false } }; }
+  if (action === 'disconnect') { await env.SKOV.delete(loginKey(farm)); await env.SKOV.delete(nowKey(farm)); await env.SKOV.delete(waterKey(farm)); return { s: 200, b: { ok: true, connected: false } }; }
   if (action === 'now') {
     const last = await getJson(env.SKOV, nowKey(farm));
     const age = last ? Date.now() - last.at : Infinity;
@@ -226,6 +256,10 @@ async function handle(request, env, ctx) {
       catch (e) { if (e.notConnected) return { s: 200, b: { connected: false } }; if (last) return { s: 200, b: { ...last, stale: true, error: clip(e.message, 200) } }; return { s: 502, b: { error: clip(e.message, 200) } }; }
     }
     return { s: 200, b: last };
+  }
+  if (action === 'water') {
+    try { return { s: 200, b: await waterHistory(env, farm, b.from) }; }
+    catch (e) { return e.notConnected ? { s: 200, b: { connected: false } } : { s: 502, b: { error: clip(e.message, 200) } }; }
   }
   if (action === 'history') return { s: 200, b: (await getJson(env.SKOV, histKey(farm))) || { start: null, days: {} } };
   return { s: 400, b: { error: 'Unknown action' } };

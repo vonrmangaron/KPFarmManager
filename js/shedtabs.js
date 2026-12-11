@@ -110,7 +110,7 @@ function growthTabCardHtml(shed,g){
   const samples=shed.inYardSamples||[];
   const extra=samples.length?`<div class="gr2-extra">${samples.map((x,i)=>`<span class="gr2-x"><b>Day ${sampleAge(shed,x)}</b> ${x.avgWeightKg.toFixed(3)} kg${x.isOfficial?' <em>plant</em>':''}<button type="button" data-sample-edit="${shed.id}|${i}" title="Edit this reading" aria-label="Edit">✎</button><button type="button" data-sample-delete="${shed.id}|${i}" title="Delete this reading" aria-label="Delete">✕</button></span>`).join('')}</div>`:'';
   const open=growthDaily[g]&&growthDaily[g].open&&String(growthDaily[g].shed)===String(shed.id);
-  return `<article class="pred-shed-card gr2-card" id="pred-shed-card-${shed.id}">${head}${status}${growthChartSvg(shed)}
+  return `<article class="pred-shed-card gr2-card" id="pred-shed-card-${shed.id}">${head}${status}${growthChartSvg(shed)}${typeof skovWaterChartSvg==='function'?skovWaterChartSvg(shed):''}
     <div class="gr2-iyh"><span class="mgr-k">In-yard weights · day 7–28</span><button type="button" class="mgr-link" data-sample-add="${shed.id}" title="Add a reading for a day other than 7, 14, 21 or 28">+ Extra reading day</button></div>
     <div class="gr2-days">${boxes}</div>${extra}
     <p class="gr2-note">Shed-scale readings. "std" is the standard on the shed scale (×${Math.round(bias*100)}% gives plant weight).</p>

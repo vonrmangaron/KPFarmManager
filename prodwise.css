@@ -8159,3 +8159,10 @@ body.theme-dark.dl-dragging #compareFeedModal tr.dl-over td.dl-cell::after{color
   .skv-hh{padding:12px 16px}
 }
 @media (prefers-reduced-motion:reduce){.skv-btn,.skv-ed{transition:none}}
+/* Growth tab: water curve under the growth curve (2026-12-11) */
+.skv-wch{display:flex;align-items:center;gap:8px;margin-top:16px}
+.skv-wchart rect:hover{fill:color-mix(in srgb,var(--info) 10%,transparent)}
+.skv-wsum{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.skv-wsum b{color:var(--ink)}
+.skv-wsum .skv-wp{height:24px;font-size:12px}
+.skv-glitch{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--danger-soft);color:var(--danger);font-size:12px;line-height:1.45}
