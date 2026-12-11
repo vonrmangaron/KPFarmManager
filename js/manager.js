@@ -66,6 +66,7 @@ function mgrNeeds(silos){
   const sum=farmLoadsSummary();if(sum.needsActual>0&&!unrcv)out.push({tone:'warn',title:`Enter docket weights for ${sum.needsActual} load${sum.needsActual===1?'':'s'}`,sub:'Delivered loads still on their planned weight',act:'data-mgr-loads'});
   const est=mgrPlaced().reduce((n,s)=>n+(s.pickups||[]).filter(p=>p.date&&dateOnly(p.date)<=today&&p.weightEstimated).length,0);
   if(est>0)out.push({tone:'warn',title:`Enter kill-sheet weights for ${est} pickup${est===1?'':'s'}`,sub:'Past pickups still on an estimated weight',act:'data-mgr-pickups'});
+  if(typeof autoScaleNeeds==='function'){try{out.push(...autoScaleNeeds());}catch(e){}}
   return out.slice(0,4);
 }
 // Loads and pickups for today and the next 6 days
@@ -277,8 +278,6 @@ const FS_ITEMS=[
     get:()=>Math.round(carryoverTotalKg()/100)/10,set:v=>{predState.carryoverFarmKg=Math.round(v*1000);predState.carryoverKg={1:0,2:0,3:0,4:0};predState.carryoverMode='manual';predState.carryoverAuto=null;},changes:['Feed eaten, and FCR once the batch is finished','Silo stock'],typeIn:true},
   {key:'target',sec:'Weights and result',label:'Target weight',hint:"The average bird weight you're aiming for at the end of the batch. Used for cFCR (Industry), and, when a shed has no clean-out date, to forecast the day its birds reach this weight (its last pickup).",kind:'step',min:0.5,max:5,step:0.01,normal:null,
     fmt:v=>`${Number(v).toFixed(2)} kg`,get:()=>farmTargetKg(),set:v=>{setFarmTargetKg(v);},changes:['cFCR (Industry)','Last pickup date of sheds without a clean-out date'],not:'FCR, cFCR (Baiada) or your recorded weights'},
-  {key:'bias',sec:'Weights and result',label:'Shed weight to plant weight',hint:'Shed weighings × this = plant weight; set from your kill sheets',kind:'step',min:Math.round(MIN_BIAS_FACTOR*100),max:Math.round(MAX_BIAS_FACTOR*100),step:0.5,fmt:v=>`${v}%`,normal:null,
-    get:()=>Math.round(currentBiasFactor()*1000)/10,set:v=>{if(farmData){farmData.biasFactor=Math.max(MIN_BIAS_FACTOR,Math.min(MAX_BIAS_FACTOR,v/100));saveState();}},changes:['Projected weights and the result'],not:'Your recorded weighings'},
   {key:'uplift',sec:'Weights and result',label:'Last pickup heavier',hint:'Final birds vs thinning birds at the same age',rec:()=>{const l=typeof learnedFinalUplift==='function'?learnedFinalUplift():null;return l?{pct:l.pct,each:l.each,use:Math.max(0,Math.min(15,Math.round(l.pct)))}:null;},kind:'step',min:0,max:15,step:1,fmt:v=>`+${v}%`,normal:DEFAULT_FINAL_UPLIFT_PCT,
     get:()=>Number.isFinite(Number(predState.finalUpliftPct))?Number(predState.finalUpliftPct):DEFAULT_FINAL_UPLIFT_PCT,set:v=>{predState.finalUpliftPct=v;},changes:['Projected weight of the last pickups','The result'],not:'Kill sheets you have entered'},
   {key:'trig',sec:'Pickup planning',label:'Thin when density reaches',hint:'',kind:'step',min:15,max:45,step:0.5,fmt:v=>`${v} kg/m²`,normal:null,get:()=>Number(fsDens().triggerDensity),set:v=>fsSetDens('triggerDensity',v),changes:['Auto-planned pickups in the projection']},
@@ -804,19 +803,15 @@ function goSettings(tab){
 }
 function settingsPairsHtml(){
   if(!farmData)return '<p class="fs-allnormal">Load a batch to set things per shed.</p>';
-  const g=setPair,sheds=shedsForGroup(g),farmPct=Math.round(currentBiasFactor()*1000)/10;
+  const g=setPair,sheds=shedsForGroup(g);
   const rows=sheds.map(sh=>{
     const sid=escapeAttr(String(sh.id));
-    const ov=sdScale(sh);
-    const own=suggestScaleCorrection([sh]);const sugPct=own?Math.round(own.value*1000)/10:null;
-    const cur=ov==null?farmPct:ov;
-    const scale=`<div class="set-scale"><label class="set-chk"><input type="checkbox" data-set-useglobal="${sid}" ${ov==null?'checked':''} /> Farm-wide${ov==null?` <b>${farmPct.toFixed(1)}%</b>`:''}</label>${ov==null?'':`<label class="set-mort"><input type="number" class="set-num" data-set-scale="${sid}" min="${MIN_BIAS_FACTOR*100}" max="${MAX_BIAS_FACTOR*100}" step="0.5" value="${ov}" aria-label="Scale correction for Shed ${sid}" /> %</label>`}</div>`;
-    const kill=own?`<span>${sugPct.toFixed(1)}% <span class="set-muted">· ${own.n} weighing${own.n===1?'':'s'}</span></span>${Math.abs(sugPct-cur)>=0.1?` <button type="button" class="set-mini" data-set-scale-sug="${sid}" data-pct="${sugPct}">Use ${sugPct.toFixed(1)}%</button>`:' <span class="set-chip own">in use</span>'}`:'<span class="set-muted">No plant weighing yet</span>';
-    return `<tr><td><b>Shed ${escapeHtml(String(sh.id))}</b></td><td>${scale}</td><td>${kill}</td><td><label class="set-mort"><input type="number" class="set-num" data-set-mortrate="${sid}" min="0" max="${MAX_MORT_RATE_PCT}" step="0.01" value="${sdMort(sh).toFixed(2)}" aria-label="Daily morts for Shed ${sid}" /> % / day</label></td></tr>`;}).join('');
+    const kill=typeof autoScaleCheckHtml==='function'?autoScaleCheckHtml(sh):'';
+    return `<tr><td><b>Shed ${escapeHtml(String(sh.id))}</b></td><td>${kill}</td><td><label class="set-mort"><input type="number" class="set-num" data-set-mortrate="${sid}" min="0" max="${MAX_MORT_RATE_PCT}" step="0.01" value="${sdMort(sh).toFixed(2)}" aria-label="Daily morts for Shed ${sid}" /> % / day</label></td></tr>`;}).join('');
   return `<div class="set-pairs">${[1,2,3,4].map(x=>`<button type="button" class="adj-pair${x===g?' active':''}" data-set-pair="${x}" style="--pc:var(--pair${x})">${escapeHtml(pairLabel(x))}</button>`).join('')}</div>
     <section class="fs-group"><span class="fs-sec-label">Per shed · ${escapeHtml(pairLabel(g))}</span>
-      <div class="set-card"><table class="set-table"><thead><tr><th>Shed</th><th title="In-yard (shed-scale) readings only — plant weights are never scaled">Scale correction</th><th>From the kill sheets</th><th title="Expected daily mortality used for the forecast (normal ${DEFAULT_MORT_RATE_PCT.toFixed(2)}%)">Daily morts</th></tr></thead><tbody>${rows}</tbody></table></div></section>
-    <p class="set-muted">Changes wait for <b>Apply</b> at the bottom, then update the forecast. Farm-wide numbers (scale, target weight, pickup planning, no-pickup days) are in <button type="button" class="set-link" data-set-tab="feed">Feed &amp; silos</button>, <button type="button" class="set-link" data-set-tab="weights">Weights &amp; result</button> and <button type="button" class="set-link" data-set-tab="pickups">Pickup planning</button>.</p>`;
+      <div class="set-card"><table class="set-table"><thead><tr><th>Shed</th><th title="Each shed’s own kill sheets against the farm-wide scale correction (automatic, Settings › Weights &amp; result)">Scale check</th><th title="Expected daily mortality used for the forecast (normal ${DEFAULT_MORT_RATE_PCT.toFixed(2)}%)">Daily morts</th></tr></thead><tbody>${rows}</tbody></table></div></section>
+    <p class="set-muted">Changes wait for <b>Apply</b> at the bottom, then update the forecast. Farm-wide numbers (scale correction, target weight, pickup planning, no-pickup days) are in <button type="button" class="set-link" data-set-tab="feed">Feed &amp; silos</button>, <button type="button" class="set-link" data-set-tab="weights">Weights &amp; result</button> and <button type="button" class="set-link" data-set-tab="pickups">Pickup planning</button>.</p>`;
 }
 // Growth standard: what "vs std", the days-behind alerts, shed colours and the growth chart compare against
 function settingsGrowthStdHtml(){
@@ -1011,7 +1006,7 @@ function setPageBody(k){
   if(k==='profile')return `<div id="accBody">${accProfileHtml()}</div>`;
   if(k==='security')return `<div id="accBody">${accSecurityHtml()}</div>`;
   if(k==='skov')return `<div class="set-cards">${typeof skovSettingsHtml==='function'?skovSettingsHtml():''}</div>`;
-  if(SET_SEC[k])return renderFarmSettingsView(true,SET_SEC[k])+(k==='weights'?settingsGrowthStdHtml():'')+(k==='pickups'?settingsPickupExtrasHtml():'')+setDangerHtml(k);
+  if(SET_SEC[k])return renderFarmSettingsView(true,SET_SEC[k])+(k==='weights'?(typeof autoScaleCardHtml==='function'?autoScaleCardHtml():'')+settingsGrowthStdHtml():'')+(k==='pickups'?settingsPickupExtrasHtml():'')+setDangerHtml(k);
   if(k==='pairs')return settingsPairsHtml();
   if(k==='sync'){if(aiLink.state==='idle')setTimeout(aiLinkLoad,0);return `<div class="set-cards">${settingsCloudFolderHtml()}${settingsAiLinkHtml()}${renderSettingsSyncCard()}</div>`+setDangerHtml(k);}
   if(k==='batches')return `<div class="set-cards">${setBatchListHtml()}${renderSettingsFarmHistoryCard()}</div>`;

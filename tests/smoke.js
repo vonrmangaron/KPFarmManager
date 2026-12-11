@@ -855,6 +855,30 @@ console.log('40. Pair page › Sheds: Overview + Growth in one tab (2026-12-11)'
   ok(p&&/Last kill sheet/.test(p.more)&&/Clean-out/.test(p.more)&&/data-gd-open/.test(p.more),'More: kill sheets, pickups, clean-out, daily table');
 }
 
+console.log('41. Automatic farm-wide scale correction (2026-12-11)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','autoscale.js'),'utf8'),ctx,{filename:'autoscale.js'});passed++;}catch(e){failed++;console.log('  ✗ autoscale.js:',e.message);}
+  const a=run('autoscale',`(()=>{const sh=farmData.sheds;const keep=JSON.stringify(sh.map(s=>({o:s.scaleOverride,p:s.pickups,t:s.targetCurve})));const kb=farmData.biasFactor,ka=farmData.autoScale,ks=farmData.autoScaleSwitch;
+    delete farmData.autoScale;delete farmData.autoScaleSwitch;
+    sh[0].scaleOverride=0.95;sh[1].scaleOverride=0.85;
+    // made-up kill sheets near the in-yard weights: each about 92% of the in-yard curve
+    sh.forEach(s=>{s.targetCurve={7:0.19,14:0.50,21:1.05,28:1.70};s.pickups=[{date:addDays(dateOnly(s.placementDate),32),birds:6000,totalWeightKg:6000*1.93,isFinal:false}];});
+    asSig='';autoScaleSync();
+    const r1={v:farmData.autoScale&&farmData.autoScale.v,n:farmData.autoScale&&farmData.autoScale.n,ov:sh.map(s=>s.scaleOverride),bias:farmData.biasFactor,sw:!!farmData.autoScaleSwitch,shed:shedBiasFactor(sh[0])};
+    // one shed's scale reads 10% heavier than the rest: alert, no own correction
+    sh[2].pickups=[{date:addDays(dateOnly(sh[2].placementDate),30),birds:5000,totalWeightKg:5000*1.50},{date:addDays(dateOnly(sh[2].placementDate),32),birds:5000,totalWeightKg:5000*1.72}];
+    asSig='';const before=farmData.autoScale.v;autoScaleSync();const step=Math.abs(farmData.autoScale.v-before);
+    const out=autoScaleOutliers(),al=autoScaleAlerts(),card=autoScaleCardHtml(),chk=autoScaleCheckHtml(sh[2]),line=autoScaleLineHtml(sh[0]);
+    const again=JSON.stringify(farmData.autoScale);asSig='';autoScaleSync();const stable=again===JSON.stringify(farmData.autoScale);
+    JSON.parse(keep).forEach((k,i)=>{sh[i].scaleOverride=k.o;sh[i].pickups=k.p;sh[i].targetCurve=k.t;});farmData.biasFactor=kb;farmData.autoScale=ka;farmData.autoScaleSwitch=ks;asSig='';
+    return {r1,step,out,al,card,chk,line,stable,id2:sh[2].id};})()`);
+  ok(a&&a.r1.n>=2&&a.r1.v>0.85&&a.r1.v<0.99&&a.r1.ov.every(v=>v==null)&&Math.abs(a.r1.bias-a.r1.v)<0.001&&a.r1.shed===a.r1.v&&a.r1.sw,'learns one farm figure from the kill sheets, clears every shed’s own correction, notes the switch');
+  ok(a&&a.step<=0.0201,'each update moves at most 2 points');
+  ok(a&&a.out.length===1&&a.out[0].id===a.id2&&a.al.length===1&&/Check the scale|scale reads/.test(a.al[0].msg+a.chk),'a shed far from the farm figure gets an alert, not its own correction');
+  ok(a&&/automatic/.test(a.card)&&/kill sheet/.test(a.card)&&!/<input/.test(a.card)&&/automatic/.test(a.line)&&!/NaN|undefined/.test(a.card+a.line+a.chk),'Settings card and shed line are read-only, no NaN');
+  ok(a&&a.stable,'nothing changes when the weights don’t');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

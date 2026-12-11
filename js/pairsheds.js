@@ -90,7 +90,7 @@ function psShedCardHtml(s,g,both){
     ${head}${typeof closeBannerHtml==='function'?closeBannerHtml(s):''}
     <div class="ps-tiles">${wTile}${bTile}${mTile}${fTile}</div>
     ${skOn&&typeof skovCheckHtml==='function'?skovCheckHtml(s):''}${editOpen&&typeof skovTypeBoxHtml==='function'?skovTypeBoxHtml(s):''}
-    <div class="ps-chart" id="pred-shed-card-${s.id}">${seg}${chart}</div>
+    <div class="ps-chart" id="pred-shed-card-${s.id}">${seg}${chart}${view==='weight'&&typeof autoScaleLineHtml==='function'?autoScaleLineHtml(s):''}</div>
     ${foot}${more}</section>`;
 }
 function psPhoneShed(g){const sheds=shedsForGroup(g).filter(s=>s.placementDate);const want=psState.phone[g];return sheds.some(s=>String(s.id)===String(want))?want:(sheds[0]&&sheds[0].id);}

@@ -765,6 +765,7 @@ function computeFarmAlerts() {
       }
     });
   }
+  if (typeof autoScaleAlerts === 'function') { try { alerts.push(...autoScaleAlerts()); } catch (e) {} }
   return alerts;
 }
 

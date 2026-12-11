@@ -460,9 +460,8 @@ function cascadePredictedPickups(shed,editedPpId){
 
 // Scale correction for a shed: its own override if set, else the global.
 // Applies ONLY to in-yard (shed-scale) readings — never to plant weights.
+// 2026-12-11: one automatic farm-wide figure (js/autoscale.js); per-shed corrections are no longer used
 function shedBiasFactor(shed){
-  const o=shed?shed.scaleOverride:null;
-  if(o!=null&&Number.isFinite(Number(o))&&Number(o)>0)return Math.max(MIN_BIAS_FACTOR,Math.min(MAX_BIAS_FACTOR,Number(o)));
   return currentBiasFactor();
 }
 // Scale-correction evidence from official plant weights: fit a curve to the
