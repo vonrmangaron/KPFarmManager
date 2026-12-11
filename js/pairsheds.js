@@ -57,7 +57,7 @@ function psShedCardHtml(s,g,both){
   const tc=s.targetCurve||{},bias=shedBiasFactor(s);
   const iy=TARGET_DAYS.map(d=>{const v=Number(tc[d]),filled=v>0,sd=stdWeightKg(d)/bias,due=!filled&&age>=d;
     const dd=filled?daysVsTarget(d,v*bias):null,tone=dd!=null?daysBehindSeverity(dd):'';
-    return `<label class="ps-iy${filled?' filled':''}${due?' due':''}${tone==='bad'||tone==='warn'?' '+tone:''}" title="Day ${d} in-yard weight (shed scale) · standard ${sd.toFixed(3)} kg${dd!=null?` · ${Math.abs(dd)<0.5?'on standard':(dd>0?'+':'−')+Math.abs(dd).toFixed(1)+' days'}`:''}"><span>d${d}</span><input type="number" step="0.001" min="0" inputmode="decimal" placeholder="${due?'add':sd.toFixed(2)}" value="${filled?v.toFixed(3):''}" data-target-shed="${s.id}" data-target-day="${d}" aria-label="Shed ${s.id} in-yard weight day ${d}, kg"></label>`;}).join('');
+    return `<label class="ps-iy${filled?' filled':''}${due?' due':''}${tone==='bad'||tone==='warn'?' '+tone:''}" title="Day ${d} in-yard weight (shed scale) · standard ${sd.toFixed(3)} kg${dd!=null?` · ${Math.abs(dd)<0.5?'on standard':(dd>0?'+':'−')+Math.abs(dd).toFixed(1)+' days'}`:''}"><span>Day ${d}</span><input type="number" step="0.001" min="0" inputmode="decimal" placeholder="${due?'add':sd.toFixed(2)}" value="${filled?v.toFixed(3):''}" data-target-shed="${s.id}" data-target-day="${d}" aria-label="Shed ${s.id} in-yard weight day ${d}, kg"></label>`;}).join('');
   const open=!!psState.more[s.id];
   const editOpen=typeof skovTypeOpen!=='undefined'&&skovTypeOpen===String(s.id);
   const foot=`<div class="ps-foot"><span class="ps-k">In-yard</span>${iy}

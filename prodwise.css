@@ -8268,3 +8268,20 @@ body .group-view-head.gvh2::before{left:20px;top:50%;bottom:auto;width:12px;heig
 @media (min-width:641px){.ps-foot .ps-k{display:none}}
 .ps-iy input{width:56px;padding:0 2px;-moz-appearance:textfield;appearance:textfield}
 .ps-iy input::-webkit-outer-spin-button,.ps-iy input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+/* In-yard weigh-ins bigger (user, 2026-12-11): four equal boxes across, day on top, the weight large */
+.ps-foot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto auto;gap:8px;align-items:stretch}
+.ps-foot .ps-grow{display:none}
+.ps-iy{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;height:auto;min-height:56px;padding:6px 12px;border-radius:10px}
+.ps-iy>span{font:700 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ps-iy input{width:100%;height:26px;padding:0;font:700 17px 'Sora',sans-serif}
+.ps-iy.due>span{color:var(--primary-dark)}
+.ps-foot .ps-ic{align-self:center;width:44px;height:44px}
+.ps-foot .ps-more{align-self:center;height:44px}
+@media (max-width:640px){
+  .ps-foot{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ps-foot .ps-k{grid-column:1/-1}
+  .ps-iy{padding:6px 8px}
+  .ps-iy input{font-size:15px}
+  .ps-foot .ps-more{grid-column:span 3;justify-self:end}
+}
+.ps-iy>span{text-transform:none;letter-spacing:0;font-size:12px}
