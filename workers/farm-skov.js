@@ -7,9 +7,10 @@
 //   now        { farm, refresh? }          → { at, stamp, day, sheds:{ "1":{ dead, culled, deadToday, culledToday, … } } }
 //   history    { farm }                    → { start, days:{ "YYYY-MM-DD":{ "1":{ d, c, td, tc, alive, st, out, day, w } } } }
 //              w = water meter 1 litres for the day (last 24 h at the last read; yesterday's full day once it has turned)
-//   water      { farm, from: "YYYY-MM-DD" } → { at, from, sheds:{ "1":{ "YYYY-MM-DD": litres } } }   water meter 1 per day
-//              from SKOV's own history (back to day 1 of the batch). SKOV stamps a day's total at the midnight that
-//              ends it, so the value stamped 11 Dec 00:00 is 10 Dec's water. Kept here for 6 hours.
+//   water      { farm, from: "YYYY-MM-DD" } → { at, from, v:2, sheds:{ "1":{ "YYYY-MM-DD": litres } }, dead:{…}, culled:{…} }
+//              water meter 1, birds dead and birds culled per day, from SKOV's own history (back to day 1 of the batch).
+//              SKOV stamps a day's total at the midnight that ends it, so the value stamped 11 Dec 00:00 is 10 Dec's.
+//              Kept here for 6 hours. Three calls a shed (24 for 8 sheds), under the 50-call limit of a worker run.
 //
 // The login: the manager types it once in ProdWise › Settings › SKOV FarmOnline. It comes here over HTTPS, is tried
 // against FarmOnline, then saved encrypted with AES-256-GCM. The key is the SKOV_SECRET secret below, which never
@@ -194,7 +195,7 @@ async function waterHistory(env, farm, from) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) || from > today) from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
   if (from < min) from = min;
   const cached = await getJson(env.SKOV, waterKey(farm));
-  if (cached && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
+  if (cached && cached.v === 2 && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
   const rec = await getJson(env.SKOV, loginKey(farm));
   if (!rec) { const e = new Error('Not connected to SKOV'); e.notConnected = true; throw e; }
   let login;
@@ -202,12 +203,16 @@ async function waterHistory(env, farm, from) {
   const ids = shedsFrom(await skovGet(rec.site, login, 'locations'));
   const end = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
   const n = Math.min(200, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
-  const out = { at: Date.now(), from, sheds: {} };
-  await Promise.all(Object.entries(ids).map(async ([loc, id]) => {
-    const j = await skovGet(rec.site, login, `keyvalues?Name=WaterMeterPerDay1&category=BroilerProdCategory&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
+  const out = { at: Date.now(), from, v: 2, sheds: {}, dead: {}, culled: {} };
+  const series = async (loc, name) => {
+    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}&category=BroilerProdCategory&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
     const k = (j || []).find(x => x && x.Values && x.TimeStamps) || {}, days = {};
     (k.Values || []).forEach((v, i) => { const ts = String((k.TimeStamps || [])[i] || ''), val = num(v); if (/^\d{4}-\d{2}-\d{2}/.test(ts) && val != null) days[prevDay(ts.slice(0, 10))] = Math.round(val * 10) / 10; });
-    out.sheds[id] = days;
+    return days;
+  };
+  await Promise.all(Object.entries(ids).map(async ([loc, id]) => {
+    const [w, d, c] = await Promise.all([series(loc, 'WaterMeterPerDay1'), series(loc, 'BroilerGroupDeadPerDayAsHatched').catch(() => ({})), series(loc, 'BroilerGroupCulledPerDayAsHatched').catch(() => ({}))]);
+    out.sheds[id] = w; out.dead[id] = d; out.culled[id] = c;
   }));
   await putJson(env.SKOV, waterKey(farm), out);
   return out;

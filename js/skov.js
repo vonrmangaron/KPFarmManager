@@ -181,6 +181,7 @@ function skovPairRows(g){
   const first=sheds.map(s=>dateOnly(s.placementDate)).sort((a,b)=>a-b)[0];
   const per={};sheds.forEach(sh=>{per[sh.id]={};skovWaterDays(sh).forEach(o=>{per[sh.id][o.k]=o;});});
   const keys=new Set(Object.keys(h));
+  ['dead','culled'].forEach(f=>{const m=skov.whist&&skov.whist[f];if(m)sheds.forEach(sh=>Object.keys(m[String(sh.id)]||{}).forEach(k=>keys.add(k)));});
   sheds.forEach(sh=>Object.keys(per[sh.id]).forEach(k=>{if(per[sh.id][k].w!=null)keys.add(k);}));
   let days=[...keys].filter(k=>first&&k>=iso(first)&&k<=tIso).sort().reverse();
   const R=skovRangeOf(g);
@@ -191,7 +192,11 @@ function skovPairRows(g){
     let w=o&&o.w!=null?o.w:(r&&r.w!=null?r.w:null),gl=o?o.g:null;
     if(k===tIso){w=r&&r.w!=null?r.w:null;const live=Math.max(0,liveAtStartOfDay(sh,today));gl=Math.round(live*skovGuideMl(ageInDays(sh,today))/1000);}
     const pct=w!=null&&gl>0?Math.round(w/gl*100):null;
-    return {d:r&&r.d!=null?r.d:null,c:r&&r.c!=null?r.c:null,w,g:gl,pct,glitch:!!(o&&o.glitch)};})}))};
+    // dead · culled: SKOV's own day totals (history) for past days; today from the hourly read
+    const wd=skov.whist&&skov.whist.dead&&skov.whist.dead[String(sh.id)],wc=skov.whist&&skov.whist.culled&&skov.whist.culled[String(sh.id)];
+    let d=r&&r.d!=null?r.d:null,c=r&&r.c!=null?r.c:null;
+    if(k!==tIso){if(wd&&wd[k]!=null)d=Math.round(wd[k]);if(wc&&wc[k]!=null)c=Math.round(wc[k]);}
+    return {d,c,w,g:gl,pct,glitch:!!(o&&o.glitch)};})}))};
 }
 function skovPairHistHtml(g,extraHead){
   if(!(skovOn()||skov.now))return '';
@@ -206,7 +211,8 @@ function skovPairHistHtml(g,extraHead){
   const csv=`<button type="button" class="skv-btn" data-skov-csv="${g}" ${days.length?'':'disabled'} title="Download the days shown as a spreadsheet (CSV)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</button>`;
   const head=`<div class="skv-hh">${icon}<b>Day by day</b><span class="skv-note">dead · culled, and water against the Guide</span><span class="skv-grow"></span>${extraHead||''}${csv}</div>${filt}`;
   const start=skov.hist&&skov.hist.start?parseExcelDate(skov.hist.start):null;
-  const foot=`<div class="skv-hf">Water from day 1 (SKOV history) · dead and culled from <b>${start?escapeHtml(start.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})):'the first SKOV read'}</b> · saved every hour, even when nobody opens ProdWise</div>`;
+  const fromHist=!!(skov.whist&&skov.whist.v===2);
+  const foot=`<div class="skv-hf">${fromHist?'Dead, culled and water from day 1 (SKOV’s own history)':`Water from day 1 (SKOV history) · dead and culled from <b>${start?escapeHtml(start.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})):'the first SKOV read'}</b>`} · today from the hourly read, even when nobody opens ProdWise</div>`;
   if(!days.length)return `<section class="skv-hist">${head}<div class="skv-none" style="padding:16px 20px">No days in this range.</div>${foot}</section>`;
   const today=dateOnly(new Date()),phone=sheds.length>1&&typeof psPhoneShed==='function'?String(psPhoneShed(g)):null;
   const cls=(i,sh,first)=>`sg sg${i}${first?' sgf':''}${phone&&String(sh.id)!==phone?' sg-off':''}`;
@@ -253,7 +259,7 @@ document.addEventListener('change',e=>{
 async function skovLoadWater(){
   if(!farmData)return;
   const first=(farmData.sheds||[]).map(s=>s.placementDate?dateOnly(s.placementDate):null).filter(Boolean).sort((a,b)=>a-b)[0];if(!first)return;
-  if(skov.whist&&Date.now()-(skov.whistAt||0)<30*60e3&&skov.whist.from<=iso(addDays(first,-1)))return;
+  if(skov.whist&&skov.whist.v===2&&Date.now()-(skov.whistAt||0)<30*60e3&&skov.whist.from<=iso(addDays(first,-1)))return;
   const r=await skovCall('water',{from:iso(addDays(first,-1))});
   if(r.status===200&&r.j&&r.j.sheds){skov.whist=r.j;skov.whistAt=Date.now();skov.whistErr='';}
   else skov.whistErr=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare to see the water history.':skovErrText(r);
