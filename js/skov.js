@@ -86,7 +86,10 @@ async function skovLoadStatus(){
 }
 // Every 15 minutes while ProdWise is open (the worker reads FarmOnline at most every 15 minutes, every hour by itself)
 function skovPoll(){
-  if(!skovOn()||!farmData||document.visibilityState==='hidden')return;
+  if(!farmData||document.visibilityState==='hidden')return;
+  // v362: a device that never opened Settings › SKOV has no 'pw-skov' flag, so it never asked for water (mortality
+  // still arrived through the cloud, so nothing looked wrong). Ask once per session; a good reply turns the flag on.
+  if(!skovOn()){if(skov.probed||!skovFarm()||!navigator.onLine)return;skov.probed=true;skovRefresh(false);return;}
   if(Date.now()-skov.lastPoll<SKOV_POLL_MS-5e3)return;
   skovRefresh(false);
 }
