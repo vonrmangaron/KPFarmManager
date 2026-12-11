@@ -796,6 +796,36 @@ console.log('38. Compare feed: drag a load to another day or pair (2026-12-11)')
   ok(m&&/draggable="true" data-drag-load=/.test(m.html)&&/class="dl-item locked"/.test(m.html)&&/data-eb="1\|/.test(m.html)&&!/NaN|undefined/.test(m.html),'table: drag handle on loads, lock on received, end balance marked for the preview');
 }
 
+console.log('39. Mortality from SKOV + History (2026-12-11)');
+{
+  for(const f of ['mortality','skov']){try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js',f+'.js'),'utf8'),ctx,{filename:f+'.js'});passed++;}catch(e){failed++;console.log('  ✗',f+'.js:',e.message);}}
+  const m=run('skov',`(()=>{render=function(){};const keepFarm=syncFarmName;syncFarmName='demo-test-farm';skovSetOn(true);
+    const sh=farmData.sheds;const keep=sh.map(s=>({m:s.mortality,u:s.mortalityUpdatedAt,t:s.mortTypedAt}));
+    sh[2].mortTypedAt=Date.now()+60e3;
+    const now={at:Date.now(),day:iso(T),sheds:{[sh[0].id]:{dead:1000,culled:300,day:32,deadToday:5,culledToday:2,alive:40000,stocked:50000},[sh[1].id]:{dead:900,culled:100,day:45},[sh[2].id]:{dead:800,culled:100,day:32}}};
+    const n=skovApply(now);
+    const r={n,s1:sh[0].mortality,s2:sh[1].mortality,s3:sh[2].mortality,why2:skov.skip[sh[1].id]&&skov.skip[sh[1].id].why,why3:skov.skip[sh[2].id]&&skov.skip[sh[2].id].why,act:(pwActivityList()[0]||{}).text||''};
+    const again=skovApply(now);
+    skov.now=now;const today=skovTodayHtml();
+    const d0=iso(T),d1=iso(addDays(T,-1));
+    skov.hist={start:d1,days:{[d1]:{[sh[0].id]:{d:7,c:3,td:995,tc:298,alive:40010,day:31}},[d0]:{[sh[0].id]:{d:5,c:2,td:1000,tc:300,alive:40000,day:32}}}};
+    mortHistShed='';const hAll=skovHistHtml();mortHistShed=String(sh[0].id);const hOne=skovHistHtml();mortHistShed='';
+    skov.st={connected:true,site:'https://demo.connect.farmonline.net',user:'bo••',sheds:['1','2'],readAt:Date.now()};skov.stState='ready';const setOn=skovSettingsHtml();
+    skov.st={connected:false};skov.editing=false;const setOff=skovSettingsHtml();
+    const bar=mortTopBar();
+    sh.forEach((s,i)=>{s.mortality=keep[i].m;s.mortalityUpdatedAt=keep[i].u;s.mortTypedAt=keep[i].t;});skov.now=null;skov.hist=null;skov.st=null;skov.changed={};skov.skip={};skovSetOn(false);syncFarmName=keepFarm;
+    return {r,again,today,hAll,hOne,setOn,setOff,bar};})()`);
+  ok(m&&m.r.n===1&&m.r.s1===1300&&/Mortality from SKOV: Shed /.test(m.r.act),'SKOV total (dead + culled) fills in the shed and is logged');
+  ok(m&&m.r.why2==='day'&&m.r.s2===1200,'a shed on another day count (another batch) is never filled in');
+  ok(m&&m.r.why3==='typed'&&m.r.s3===1200,'a number typed after SKOV\'s read is kept until the next read');
+  ok(m&&m.again===0,'reading the same numbers again changes nothing');
+  ok(m&&/1,300/.test(m.today)&&/dead \+ culled/.test(m.today)&&/2\.60%/.test(m.today)&&/ProdWise had 1,200/.test(m.today)&&/not used/.test(m.today)&&!/NaN|undefined/.test(m.today),'Today: cards with total, %, the check line; no NaN');
+  ok(m&&/today so far/.test(m.hAll)&&/<b>7<\/b><span>· 3/.test(m.hAll)&&/2 days/.test(m.hAll)&&!/NaN|undefined/.test(m.hAll),'History: dead · culled per day, newest first, totals row');
+  ok(m&&/Batch total/.test(m.hOne)&&/1,300/.test(m.hOne)&&/2\.60%/.test(m.hOne)&&!/NaN|undefined/.test(m.hOne),'History for one shed: day, totals and mortality %');
+  ok(m&&/Disconnect/.test(m.setOn)&&/bo••/.test(m.setOn)&&/encrypted/.test(m.setOn)&&/type="password"/.test(m.setOff)&&/autocomplete="new-password"/.test(m.setOff)&&/value=""/.test(m.setOff),'Settings: connected status (username hidden) / form with an empty password box');
+  ok(m&&/data-mort-tab="history"/.test(m.bar)&&/title=/.test(m.bar),'Mortality has Today / History tabs with tooltips');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

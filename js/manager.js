@@ -942,7 +942,7 @@ async function organiseCloudFiles(btn){
 // Account (profile, security) lives here too: the Account buttons open Settings › Account.
 // Works without a batch loaded (Account, Sync, App pages); production pages then say so.
 const SET_GROUPS=[   // regrouped 2026-12-07 (approved mockup round 2); page keys unchanged
-  ['Farm & Sheds',[['profile','Farm profile','Your farm’s name, its manager and the silo numbers. Shared by Production, Tasks and the Crew app.'],['pairs','Per pair & shed','Scale corrections and normal daily mortality, shed by shed.'],['security','Security','Passwords keep your farm’s data to you and your crew.'],['workers','Crew workers','Who uses the Crew app on your farm.']]],
+  ['Farm & Sheds',[['profile','Farm profile','Your farm’s name, its manager and the silo numbers. Shared by Production, Tasks and the Crew app.'],['pairs','Per pair & shed','Scale corrections and normal daily mortality, shed by shed.'],['security','Security','Passwords keep your farm’s data to you and your crew.'],['skov','SKOV FarmOnline','Dead and culled straight from your SKOV controllers. The login is kept encrypted on the server.'],['workers','Crew workers','Who uses the Crew app on your farm.']]],
   ['Silos & Feed',[['feed','Feed forecast','How the feed forecast plans deliveries. Your recorded readings never change.']]],
   ['Flock & Placement',[['weights','Weights & result','The target weight and how shed weights turn into plant weights.'],['pickups','Pickup planning','When sheds are thinned and how many pickups to plan. Logged pickups never change.'],['batches','Batches & history','Past batches and the farm’s results over time.']]],
   ['Alerts',[['alerts','Alerts','What ProdWise tells you about, in Production and in Tasks.'],['notify','Phone notifications','Phone notifications for you and the crew: quiet hours, schedule and recipients.']]],
@@ -950,7 +950,7 @@ const SET_GROUPS=[   // regrouped 2026-12-07 (approved mockup round 2); page key
   ['Data & Backup',[['sync','Sync & cloud','Where this farm’s files live and how this device syncs.'],['backup','Backup & reports','Copies and reports for both sections in one place.'],['about','About','Version and credits.']]]
 ];
 // Icon and one short line per page, for the menu and the phone's Settings home
-const SET_META={profile:['home','Name, manager, silo numbers'],pairs:['grid','Scale and normal mortality'],security:['lock','Passwords and devices'],workers:['users','Who uses the Crew app'],
+const SET_META={profile:['home','Name, manager, silo numbers'],pairs:['grid','Scale and normal mortality'],security:['lock','Passwords and devices'],skov:['skull','Mortality from the controllers'],workers:['users','Who uses the Crew app'],
   feed:['silo','Accuracy, safety stock, trucks'],weights:['trend','Target weight, shed to plant weight'],pickups:['truck','Thinning density, pickups'],batches:['archive','Past batches and results'],
   alerts:['bell','What the app tells you about'],notify:['phone','Quiet hours and who gets them'],appearance:['display','Theme, text size, units'],calendar:['cal','What opens first'],weather:['cloud','Forecast location'],
   sync:['sync','Farm folder, this device'],backup:['down','Copies, PDF and Excel'],about:['info','Version and credits']};
@@ -960,7 +960,7 @@ const SET_IC={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-
   archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',phone:'M7 2h10v20H7zM11 18h2',display:'M3 4h18v12H3zM8 20h8M12 16v4',
   cal:'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18',cloud:'M17.5 19H7a5 5 0 1 1 1.2-9.9A6 6 0 0 1 19.5 11a4 4 0 0 1-2 8z',sync:'M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8M19 2v4h-4M5 22v-4h4',
   down:'M12 3v12M7 10l5 5 5-5M4 21h16',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v6M12 7.5v.5',warn:'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
-  trash:'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',unplug:'M18 6 6 18M7 7l-3 3a4 4 0 0 0 6 6l3-3M17 17l3-3a4 4 0 0 0-6-6l-3 3',undo:'M3 7v6h6M3.5 13a9 9 0 1 0 2.1-9.4L3 7',
+  skull:'M12 3a8 8 0 0 0-5 14.2V20h10v-2.8A8 8 0 0 0 12 3zM9 12h.01M15 12h.01M10 20v-2M14 20v-2',trash:'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',unplug:'M18 6 6 18M7 7l-3 3a4 4 0 0 0 6 6l3-3M17 17l3-3a4 4 0 0 0-6-6l-3 3',undo:'M3 7v6h6M3.5 13a9 9 0 1 0 2.1-9.4L3 7',
   spark:'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',chev:'m9 6 6 6-6 6'};
 function setIcon(k,sz){return `<svg viewBox="0 0 24 24" width="${sz||20}" height="${sz||20}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SET_IC[k]||SET_IC.info}"/></svg>`;}
 // One Settings for Production and Tasks (2026-10-18, mockup 92VKxtw5Nx3ATsHzDrygn5): Tasks has the same menu.
@@ -999,7 +999,7 @@ function setPageInfo(k){for(const [g,items] of SET_GROUPS){const it=items.find(x
 function setOffCount(k){if(!farmData||!SET_SEC[k])return 0;const keys=new Set(FS_ITEMS.filter(i=>i.sec===SET_SEC[k]).map(i=>i.key));return farmSettingsNotNormal().filter(o=>keys.has(o.key)).length;}
 // words each page answers to in the search box (its name, its group and the settings on it)
 function setKeywords(k){const p=setPageInfo(k);let w=[p.label,p.group,p.sub];if(SET_SEC[k])w=w.concat(FS_ITEMS.filter(i=>i.sec===SET_SEC[k]).map(i=>i.label+' '+(i.hint||'')));
-  const extra={notify:'notifications push phone quiet hours your day reminder crew alerts test',appearance:'display theme dark light text size font units kg tonnes feed batch labels icons',calendar:'opening view month day agenda board',weather:'weather location units forecast',workers:'crew farm password joined invite',backup:'backup restore export import excel pdf csv checklist report download',profile:'farm name manager silo numbers',security:'password lock unlock devices sign out crew',pairs:'scale mortality morts shed',sync:'cloud folder disconnect switch farm sync now download excel',batches:'farm history past batch results',alerts:'notifications reminders overdue reports silos shed performance empty shed close',about:'version credits'}[k]||'';
+  const extra={notify:'notifications push phone quiet hours your day reminder crew alerts test',appearance:'display theme dark light text size font units kg tonnes feed batch labels icons',calendar:'opening view month day agenda board',weather:'weather location units forecast',workers:'crew farm password joined invite',backup:'backup restore export import excel pdf csv checklist report download',profile:'farm name manager silo numbers',security:'password lock unlock devices sign out crew',skov:'skov farmonline controller mortality dead culled morts login climate',pairs:'scale mortality morts shed',sync:'cloud folder disconnect switch farm sync now download excel',batches:'farm history past batch results',alerts:'notifications reminders overdue reports silos shed performance empty shed close',about:'version credits'}[k]||'';
   return (w.join(' ')+' '+extra).toLowerCase();}
 function setPageBody(k){
   if(!farmData&&SET_NEEDS_BATCH.includes(k))return `<div class="st2-empty">Load or start a batch to see these settings.</div>`;
@@ -1007,6 +1007,7 @@ function setPageBody(k){
   if(SET_TASKS_PAGES.includes(k)&&setTasksInPage())return `<div class="st2-slot" id="stTasksSlot"><span class="st2-slot-wait">Loading…</span></div>`;
   if(k==='profile')return `<div id="accBody">${accProfileHtml()}</div>`;
   if(k==='security')return `<div id="accBody">${accSecurityHtml()}</div>`;
+  if(k==='skov')return `<div class="set-cards">${typeof skovSettingsHtml==='function'?skovSettingsHtml():''}</div>`;
   if(SET_SEC[k])return renderFarmSettingsView(true,SET_SEC[k])+(k==='weights'?settingsGrowthStdHtml():'')+(k==='pickups'?settingsPickupExtrasHtml():'')+setDangerHtml(k);
   if(k==='pairs')return settingsPairsHtml();
   if(k==='sync'){if(aiLink.state==='idle')setTimeout(aiLinkLoad,0);return `<div class="set-cards">${settingsCloudFolderHtml()}${settingsAiLinkHtml()}${renderSettingsSyncCard()}</div>`+setDangerHtml(k);}

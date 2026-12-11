@@ -4,9 +4,11 @@
 let mortOpen=false,mortDate=null,mortDraft={};
 function openMortModal(){
   if(!farmData){showToast('Load a batch first.',true);return;}
-  mortOpen=true;mortDate=dateOnly(new Date());mortDraft={};
+  mortOpen=true;mortDate=dateOnly(new Date());mortDraft={};mortTab='today';mortTyping=false;
   const m=document.getElementById('mortModal');if(m){m.classList.add('open');m.setAttribute('aria-hidden','false');}
   renderMortBody();
+  // SKOV (js/skov.js): read the latest numbers (the worker reuses a read up to 15 minutes old)
+  if(typeof skovRefresh==='function'&&syncFarmName&&(skovOn()||!skov.now))skovRefresh(false);
   setTimeout(()=>{const f=document.querySelector('#mortBody .mort-input:not([disabled])');if(f&&window.matchMedia('(min-width:769px)').matches){f.focus();f.select();}},60);
 }
 function closeMortModal(){
@@ -56,6 +58,10 @@ function renderMortBody(){
   const body=document.getElementById('mortBody');if(!body||!mortOpen)return;
   if(!farmData){body.innerHTML='<div class="bi-note">Load a batch first.</div>';return;}
   const keep=body.scrollTop;
+  // SKOV connected: Today shows SKOV's numbers; History shows the days. Typing stays for when SKOV can't be reached.
+  const skovBar=typeof mortTopBar==='function'?mortTopBar():'';
+  if(typeof skovHistHtml==='function'&&mortTab==='history'){body.innerHTML=skovBar+skovHistHtml();body.scrollTop=keep;return;}
+  if(typeof skovTodayHtml==='function'&&!mortTyping&&(skovOn()||skov.now)){body.innerHTML=skovBar+skovTodayHtml();body.scrollTop=keep;return;}
   const today=dateOnly(new Date()),k=iso(mortDate);
   const firstPlaced=(farmData.sheds||[]).map(s=>s.placementDate?dateOnly(s.placementDate):null).filter(Boolean).sort((a,b)=>a-b)[0];
   const cards=[1,2,3,4].flatMap(g=>shedsForGroup(g).map(shed=>{
@@ -72,7 +78,7 @@ function renderMortBody(){
   })).join('');
   const isToday=mortDate.getTime()===today.getTime();
   const f=mortFootHtml();
-  body.innerHTML=`<div class="mort-top">
+  body.innerHTML=skovBar+`<div class="mort-top">
       <div class="mort-date"><button type="button" class="mort-step" data-mort-day="-1" title="Day before" aria-label="Day before">‹</button>
         <input type="date" id="mortDateInput" value="${k}" max="${iso(today)}" ${firstPlaced?`min="${iso(firstPlaced)}"`:''} title="Totals as of this day" aria-label="Totals as of this day">
         <button type="button" class="mort-step" data-mort-day="1" ${isToday?'disabled':''} title="Next day" aria-label="Next day">›</button>
@@ -98,7 +104,7 @@ function saveMortality(){
     const r=mortResult(st,mortDraft[shed.id]);
     if(r.bad){showToast(`Shed ${shed.id}: ${r.bad.toLowerCase()}.`,true);return;}
     if(!r.changed)continue;
-    shed.mortality=r.n;shed.mortalityUpdatedAt=mortDate;n++;
+    shed.mortality=r.n;shed.mortalityUpdatedAt=mortDate;shed.mortTypedAt=Date.now();n++;
   }
   if(!n){showToast('Nothing to save.');return;}
   mortDraft={};

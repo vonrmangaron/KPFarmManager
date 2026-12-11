@@ -1,0 +1,248 @@
+// Farm SKOV — mortality straight from the SKOV controllers (FarmOnline WebExplorer), for ProdWise (2026-12-11).
+//
+//   POST /?action=<name>   JSON body, always with { farm } (the farm name). Manager phones only (farm key headers).
+//   connect    { farm, site, user, pass }  check the login with FarmOnline, then keep it ENCRYPTED here → status
+//   status     { farm }                    → { connected, site, user (hidden), at, lastOk, lastErr, sheds }
+//   disconnect { farm }                    forget the login (the saved history stays)
+//   now        { farm, refresh? }          → { at, stamp, day, sheds:{ "1":{ dead, culled, deadToday, culledToday, … } } }
+//   history    { farm }                    → { start, days:{ "YYYY-MM-DD":{ "1":{ d, c, td, tc, alive, st, out, day } } } }
+//
+// The login: the manager types it once in ProdWise › Settings › SKOV FarmOnline. It comes here over HTTPS, is tried
+// against FarmOnline, then saved encrypted with AES-256-GCM. The key is the SKOV_SECRET secret below, which never
+// leaves Cloudflare. The login is never sent back to any phone, never synced and never written to GitHub.
+// Read only: this worker only ever GETs from FarmOnline; it can't change anything on the controllers.
+//
+// History: every hour (Cron Trigger) and whenever ProdWise asks, it reads every shed's dead and culled and saves the
+// day's row. A day is SKOV's day (midnight to midnight on the controller). History starts the first day it reads.
+//
+// Setup in the Cloudflare dashboard (Workers & Pages → Create → Worker, name it "farm-skov", paste this file):
+//   • Settings → Variables and Secrets → Add → type Secret, name SKOV_SECRET, value = the line in
+//     .private/skov-secret.txt (44 characters). Never put it in the app or on GitHub.
+//   • Settings → Bindings → Add → KV namespace: a new one called "farm-skov", variable SKOV          (required)
+//   • Settings → Bindings → Add → KV namespace: the sync server's KEYS                              (required)
+//   • Settings → Triggers → Cron Triggers → Add → 5 * * * *       (every hour, five past)
+//
+// Free plan: one read a farm an hour is 2 FarmOnline calls and 2 KV saves; far under the daily limits.
+
+const ALLOWED_ORIGINS = ['https://vonrmangaron.github.io'];
+const MAX_BODY = 8 * 1024;
+const LIVE_EVERY_MS = 2 * 60e3;          // a phone's Refresh reads FarmOnline at most every 2 minutes
+const FRESH_MS = 15 * 60e3;              // otherwise a read up to 15 minutes old is good enough
+const KEEP_DAYS = 400;                   // history kept per farm
+const NAMES = ['DayNumber', 'BatchName', 'BroilerGroupDeadAsHatched', 'BroilerGroupCulledAsHatched',
+  'BroilerGroupDeadSinceMidnightAsHatched', 'BroilerGroupCulledSinceMidnightAsHatched',
+  'BroilerGroupDeadYesterdayAsHatched', 'BroilerGroupCulledYesterdayAsHatched',
+  'BroilerGroupTotalStockedAsHatched', 'BroilerGroupRemovedAsHatched', 'BirdsAliveAsHatched', 'BroilerGroupMortalityAsHatched'];
+
+const enc = new TextEncoder(), dec = new TextDecoder();
+const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
+const slug = s => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
+const unb64 = s => { const bin = atob(String(s || '')), o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; };
+async function getJson(kv, k) { const v = await kv.get(k); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+const putJson = (kv, k, v) => kv.put(k, JSON.stringify(v));
+const loginKey = farm => `login:${farm}`, nowKey = farm => `now:${farm}`, histKey = farm => `hist:${farm}`;
+
+function corsHeaders(origin) {
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Farm-Device, X-Farm-Key',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+  };
+}
+async function sha256(s) {
+  const buf = await crypto.subtle.digest('SHA-256', enc.encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+// Same rules as the sync server, but stricter: the farm must have passwords on, and only a signed-in
+// manager phone may use this. → 'manager' | 'worker' | null (refused) | 'nopw'
+async function phoneRole(request, env, farm) {
+  if (!env.KEYS) return null;
+  const rec = await getJson(env.KEYS, `farm:${farm}`);
+  if (!rec) return 'nopw';
+  const id = request.headers.get('X-Farm-Device'), key = request.headers.get('X-Farm-Key');
+  if (!id || !key) return null;
+  const dev = await getJson(env.KEYS, `dev:${farm}:${id}`);
+  if (!dev || dev.keyHash !== await sha256(key) || (dev.role === 'manager' && dev.gen !== rec.mgrGen)) return null;
+  return dev.role;
+}
+
+// ---------- the login, encrypted (AES-256-GCM, the farm name bound in, a new random IV every save) ----------
+let aesKey = null;
+async function secretKey(env) {
+  if (aesKey) return aesKey;
+  const raw = unb64(env.SKOV_SECRET || '');
+  if (raw.length !== 32) throw new Error('SKOV_SECRET is missing or not 32 bytes');
+  aesKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return aesKey;
+}
+async function seal(env, farm, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(farm) }, await secretKey(env), enc.encode(JSON.stringify(obj))));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function unseal(env, farm, box) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv), additionalData: enc.encode(farm) }, await secretKey(env), unb64(box.ct));
+  return JSON.parse(dec.decode(pt));
+}
+const hideUser = u => { u = String(u || ''); return u.length <= 2 ? '••' : u.slice(0, 2) + '•'.repeat(Math.min(6, u.length - 2)); };
+
+// Only FarmOnline's own sites (never any other address — this worker must not be used to reach anything else)
+function cleanSite(s) {
+  let u; try { u = new URL(/^https?:\/\//i.test(String(s || '').trim()) ? String(s).trim() : 'https://' + String(s || '').trim()); } catch (e) { return null; }
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.farmonline\.net$/i.test(u.hostname) || u.port) return null;
+  return 'https://' + u.hostname.toLowerCase();
+}
+
+// ---------- FarmOnline ----------
+async function skovGet(site, login, path) {
+  const res = await fetch(site + '/WA/1/' + path, { headers: { 'Authorization': 'Basic ' + b64(enc.encode(login.user + ':' + login.pass)), 'Accept': 'application/json' }, cf: { cacheTtl: 0 } });
+  if (res.status === 401 || res.status === 403) { const e = new Error('FarmOnline said the username or password is wrong'); e.auth = true; throw e; }
+  if (!res.ok) throw new Error('FarmOnline answered ' + res.status);
+  return res.json();
+}
+// "Shed 3" → "3". The sheds are the farm's houses named Shed <n> (anything else, like an alarm unit, is left out).
+function shedsFrom(locations) {
+  const out = {};
+  const walk = list => (list || []).forEach(l => {
+    const m = /\bshed\s*0*(\d{1,2})\b/i.exec(l && l.Name || '');
+    if (m && (!l.Type || l.Type === 'House')) out[l.Id] = m[1];
+    if (l && l.Children) walk(l.Children);
+  });
+  walk(locations);
+  return out;
+}
+const num = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+// The controller's own date and time: "2026-12-11T17:08:01+08:00" → "2026-12-11"
+const stampDay = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? String(s).slice(0, 10) : new Date().toISOString().slice(0, 10);
+const prevDay = k => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+
+async function readFarm(env, farm) {
+  const rec = await getJson(env.SKOV, loginKey(farm));
+  if (!rec) { const e = new Error('Not connected to SKOV'); e.notConnected = true; throw e; }
+  let login;
+  try { login = await unseal(env, farm, rec.box); } catch (e) { throw new Error('The saved login could not be opened (SKOV_SECRET changed?). Connect again.'); }
+  try {
+    const [locs, vals] = await Promise.all([skovGet(rec.site, login, 'locations'), skovGet(rec.site, login, 'keyvalues?Name=' + NAMES.join('+'))]);
+    const ids = shedsFrom(locs), sheds = {};
+    let stamp = '';
+    for (const v of vals || []) {
+      const id = ids[v && v.Location]; if (!id) continue;
+      const k = v.Keyinfo && v.Keyinfo.Name; if (!k) continue;
+      const s = sheds[id] = sheds[id] || {};
+      const raw = v.RawValue != null ? v.RawValue : v.Value;
+      if (v.TimeStamp && v.TimeStamp > stamp) stamp = v.TimeStamp;
+      if (k === 'BatchName') s.batch = clip(v.Value, 40);
+      else if (k === 'DayNumber') s.day = num(raw);
+      else if (k === 'BroilerGroupDeadAsHatched') s.dead = num(raw);
+      else if (k === 'BroilerGroupCulledAsHatched') s.culled = num(raw);
+      else if (k === 'BroilerGroupDeadSinceMidnightAsHatched') s.deadToday = num(raw);
+      else if (k === 'BroilerGroupCulledSinceMidnightAsHatched') s.culledToday = num(raw);
+      else if (k === 'BroilerGroupDeadYesterdayAsHatched') s.deadYday = num(raw);
+      else if (k === 'BroilerGroupCulledYesterdayAsHatched') s.culledYday = num(raw);
+      else if (k === 'BroilerGroupTotalStockedAsHatched') s.stocked = num(raw);
+      else if (k === 'BroilerGroupRemovedAsHatched') s.out = num(raw);
+      else if (k === 'BirdsAliveAsHatched') s.alive = num(raw);
+      else if (k === 'BroilerGroupMortalityAsHatched') s.skovPct = num(raw) != null ? Math.round(num(raw) * 100) / 100 : null;
+    }
+    const now = { at: Date.now(), stamp, day: stampDay(stamp), sheds };
+    await Promise.all([putJson(env.SKOV, nowKey(farm), now), saveDay(env, farm, now)]);
+    if (!rec.lastOk || rec.lastErr || Date.now() - rec.lastOk > 3 * 3600e3) await putJson(env.SKOV, loginKey(farm), { ...rec, lastOk: now.at, lastErr: '' });
+    return now;
+  } catch (e) {
+    await putJson(env.SKOV, loginKey(farm), { ...rec, lastErr: clip(e.message, 200), errAt: Date.now() });
+    throw e;
+  }
+}
+// The day's row: today so far (since midnight), and yesterday's final numbers once the day has turned.
+// Where SKOV doesn't give the day's count, it's the batch total now minus the total at the end of the day before.
+async function saveDay(env, farm, now) {
+  const h = (await getJson(env.SKOV, histKey(farm))) || { start: now.day, days: {} };
+  const y = prevDay(now.day), prev = h.days[y] || null, row = {};
+  for (const [id, s] of Object.entries(now.sheds)) {
+    const before = prev && prev[id];
+    const diff = (tot, key) => before && tot != null && before[key] != null && tot >= before[key] ? tot - before[key] : null;
+    row[id] = {
+      d: s.deadToday != null ? s.deadToday : diff(s.dead, 'td'), c: s.culledToday != null ? s.culledToday : diff(s.culled, 'tc'),
+      td: s.dead, tc: s.culled, alive: s.alive, st: s.stocked, out: s.out, day: s.day,
+    };
+    if (prev && prev[id] && s.deadYday != null && s.culledYday != null) { prev[id].d = s.deadYday; prev[id].c = s.culledYday; prev[id].fin = 1; }
+  }
+  h.days[now.day] = row;
+  if (now.day < h.start) h.start = now.day;
+  const keys = Object.keys(h.days).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_DAYS))) delete h.days[k];
+  h.at = now.at;
+  await putJson(env.SKOV, histKey(farm), h);
+}
+
+async function status(env, farm) {
+  const rec = await getJson(env.SKOV, loginKey(farm));
+  if (!rec) return { connected: false };
+  const now = await getJson(env.SKOV, nowKey(farm));
+  return { connected: true, site: rec.site, user: rec.userHint, at: rec.at, by: rec.by || '', lastOk: rec.lastOk || null, lastErr: rec.lastErr || '', errAt: rec.errAt || null,
+    sheds: now ? Object.keys(now.sheds).sort((a, b) => a - b) : [], readAt: now ? now.at : null };
+}
+
+async function handle(request, env, ctx) {
+  const url = new URL(request.url);
+  const action = url.searchParams.get('action') || '';
+  if (!env.SKOV || !env.SKOV_SECRET || !env.KEYS) return { s: 501, b: { error: 'The SKOV worker is not set up yet (SKOV storage, KEYS or SKOV_SECRET missing)', setup: true } };
+  const text = await request.text();
+  if (text.length > MAX_BODY) return { s: 413, b: { error: 'Too big' } };
+  let b = {}; try { b = text ? JSON.parse(text) : {}; } catch (e) { return { s: 400, b: { error: 'Bad JSON' } }; }
+  const farm = slug(b.farm);
+  if (!farm) return { s: 400, b: { error: 'No farm' } };
+  const role = await phoneRole(request, env, farm);
+  if (role === 'nopw') return { s: 403, b: { error: 'Turn on the farm passwords first (Settings › Security).', needPw: true } };
+  if (!role) return { s: 401, b: { error: 'Sign in to this farm with the manager password first.', needKey: true } };
+  if (role !== 'manager') return { s: 403, b: { error: 'Managers only' } };
+
+  if (action === 'status') return { s: 200, b: await status(env, farm) };
+  if (action === 'connect') {
+    const site = cleanSite(b.site), user = clip(String(b.user || '').trim(), 120), pass = clip(String(b.pass || ''), 200);
+    if (!site) return { s: 400, b: { error: 'Use your FarmOnline address, like https://yourfarm.connect.farmonline.net' } };
+    if (!user || !pass) return { s: 400, b: { error: 'Type the FarmOnline username and password' } };
+    try { await skovGet(site, { user, pass }, 'locations'); }
+    catch (e) { return { s: e.auth ? 403 : 502, b: { error: e.auth ? 'FarmOnline said the username or password is wrong' : 'Could not reach FarmOnline (' + clip(e.message, 80) + ')' } }; }
+    const box = await seal(env, farm, { user, pass });
+    await putJson(env.SKOV, loginKey(farm), { site, box, userHint: hideUser(user), at: Date.now(), by: clip(b.name, 60), lastOk: null, lastErr: '' });
+    try { await readFarm(env, farm); } catch (e) {}
+    return { s: 200, b: { ok: true, ...(await status(env, farm)) } };
+  }
+  if (action === 'disconnect') { await env.SKOV.delete(loginKey(farm)); await env.SKOV.delete(nowKey(farm)); return { s: 200, b: { ok: true, connected: false } }; }
+  if (action === 'now') {
+    const last = await getJson(env.SKOV, nowKey(farm));
+    const age = last ? Date.now() - last.at : Infinity;
+    if (age > FRESH_MS || (b.refresh && age > LIVE_EVERY_MS)) {
+      try { return { s: 200, b: await readFarm(env, farm) }; }
+      catch (e) { if (e.notConnected) return { s: 200, b: { connected: false } }; if (last) return { s: 200, b: { ...last, stale: true, error: clip(e.message, 200) } }; return { s: 502, b: { error: clip(e.message, 200) } }; }
+    }
+    return { s: 200, b: last };
+  }
+  if (action === 'history') return { s: 200, b: (await getJson(env.SKOV, histKey(farm))) || { start: null, days: {} } };
+  return { s: 400, b: { error: 'Unknown action' } };
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const cors = corsHeaders(request.headers.get('Origin') || '');
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (request.method !== 'POST') return new Response('Farm SKOV worker', { status: 200, headers: cors });
+    let r;
+    try { r = await handle(request, env, ctx); } catch (e) { r = { s: 500, b: { error: 'Server error: ' + clip(e.message, 120) } }; }
+    return new Response(JSON.stringify(r.b), { status: r.s, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  },
+  // Every hour: read every connected farm, so the history fills in even when nobody opens ProdWise
+  async scheduled(event, env, ctx) {
+    if (!env.SKOV || !env.SKOV_SECRET) return;
+    let cursor;
+    do {
+      const page = await env.SKOV.list({ prefix: 'login:', cursor });
+      for (const k of page.keys) { try { await readFarm(env, k.name.slice(6)); } catch (e) {} }
+      cursor = page.list_complete ? null : page.cursor;
+    } while (cursor);
+  },
+};
