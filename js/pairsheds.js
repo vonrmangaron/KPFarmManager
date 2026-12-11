@@ -101,9 +101,9 @@ function pairShedsHtml(g){
   // The daily table shows by default (user, 2026-12-11), for the shed picked on a phone; ✕ hides it until the app reopens
   if(typeof growthDaily!=='undefined'&&!growthDaily[g])growthDaily[g]={open:true,shed:cur};
   const sw=both?`<div class="ps-switch" role="group" aria-label="Which shed">${sheds.map(s=>`<button type="button" class="${String(s.id)===cur?'on':''}" data-ps-phone="${g}|${s.id}" aria-pressed="${String(s.id)===cur}">Shed ${s.id} · day ${ageInDays(s,today)}</button>`).join('')}</div>`:'';
-  const hist=typeof skovPairHistHtml==='function'?skovPairHistHtml(g):'';
   const daysOpen=!!psState.days[g];
-  const days=hist?(daysOpen?hist.replace('<section class="skv-hist">',`<section class="skv-hist"><button type="button" class="ps-dayshide" data-ps-days="${g}" aria-expanded="true" title="Fold Day by day">Hide ${psIcon(PS_CHEV,14)}</button>`)
+  const hist=typeof skovPairHistHtml==='function'?skovPairHistHtml(g,daysOpen?`<button type="button" class="ps-dayshide" data-ps-days="${g}" aria-expanded="true" title="Fold Day by day">Hide ${psIcon(PS_CHEV,14)}</button>`:''):'';
+  const days=hist?(daysOpen?hist
     :`<button type="button" class="ps-days" data-ps-days="${g}" aria-expanded="false" title="Dead · culled and water, day by day, both sheds">${psIcon(PS_LIST,18)}<b>Day by day</b><span>dead · culled and water, both sheds</span><span class="ps-grow"></span>${psIcon(PS_CHEV,18)}</button>`):'';
   return `<div class="ps">${typeof pairLeftoverBannerHtml==='function'?pairLeftoverBannerHtml(g):''}${sw}<div class="ps-grid${both?'':' one'}">${sheds.map(s=>psShedCardHtml(s,g,both)).join('')}</div>${typeof growthDailyHtml==='function'?growthDailyHtml(g,sheds):''}${days}</div>`;
 }

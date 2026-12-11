@@ -169,41 +169,83 @@ function skovSaveTyped(id){
   skovTypeOpen=null;saveState();schedulePush();autoPlanCache=new Map();farmRangeCache=null;render();
   showToast(`Shed ${shed.id}: ${n.toLocaleString('en-US')} morts saved.`);
 }
-// Day by day for the pair: dead · culled and water with its % of the Guide, newest first (this batch)
-function skovPairHistHtml(g){
-  if(!(skovOn()||skov.now))return '';
-  const sheds=shedsForGroup(g).filter(s=>s.placementDate);if(!sheds.length)return '';
-  const h=skov.hist&&skov.hist.days;
-  const head=`<div class="skv-hh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><b>Day by day</b><span class="skv-note">dead · culled, and water against the Guide</span><span class="skv-grow"></span>`;
-  if(!h)return `<section class="skv-hist">${head}</div><div class="skv-none" style="padding:16px 20px">${skov.histErr?escapeHtml(skov.histErr):'Loading…'}</div></section>`;
+// Day by day for the pair (enhanced 2026-12-11, the user: "clear separation of two sheds and add filter 7 14 21 days
+// and custom"): each shed is its own column group (Dead, Culled, Water, vs Guide) with a coloured band, a divider and
+// a tint; filters Last 7 / 14 / 21 days, This batch, Custom; water back to day 1 (SKOV's history), dead · culled from
+// the first SKOV read; a totals row for the days shown. On a phone only the shed picked with the Shed switch shows.
+const skovRange={};   // per pair: {r:'7'|'14'|'21'|'batch'|'custom', from, to}
+function skovRangeOf(g){return skovRange[g]||(skovRange[g]={r:'7',from:'',to:''});}
+function skovPairRows(g){
+  const sheds=shedsForGroup(g).filter(s=>s.placementDate);
+  const h=skov.hist&&skov.hist.days||{},today=dateOnly(new Date()),tIso=iso(today);
   const first=sheds.map(s=>dateOnly(s.placementDate)).sort((a,b)=>a-b)[0];
-  const days=Object.keys(h).filter(k=>k>=iso(first)).sort().reverse();
-  const csv=`<button type="button" class="skv-btn" data-skov-csv="${g}" ${days.length?'':'disabled'} title="Download these days as a spreadsheet (CSV)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</button></div>`;
-  const start=skov.hist.start?parseExcelDate(skov.hist.start):null;
-  const foot=`<div class="skv-hf">History starts <b>${start?escapeHtml(start.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})):'today'}</b> · one row a day, saved every hour even when nobody opens ProdWise</div>`;
-  if(!days.length)return `<section class="skv-hist">${head}${csv}<div class="skv-none" style="padding:16px 20px">No days yet — the first row is saved within the hour.</div>${foot}</section>`;
-  const tIso=iso(new Date());
-  const rows=days.map(k=>{
-    const d=parseExcelDate(k);
-    const cells=sheds.map(sh=>{const r=h[k][String(sh.id)];if(!r)return '<td class="num">–</td><td class="num">–</td>';
-      const std=r.alive&&r.day?Math.round(r.alive*skovGuideMl(r.day)/1000):0,pct=r.w!=null&&std>0?Math.round(r.w/std*100):null;
-      return `<td class="num skv-c" title="Shed ${sh.id}: ${skovN(r.d)} dead, ${skovN(r.c)} culled"><b>${skovN(r.d)}</b><span>· ${skovN(r.c)}</span></td><td class="num">${r.w!=null?`<span class="skv-wc" title="${std?`Guide ${skovN(std)} L (${skovN(r.alive)} birds, day ${r.day})`:'No Guide figure'}">${skovN(Math.round(r.w))} L${pct!=null?`<small class="${skovWaterTone(pct)}">${pct}%</small>`:''}</span>`:'–'}</td>`;}).join('');
-    return `<tr${k===tIso?' class="today"':''}><td class="d">${d?escapeHtml(d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})):k}${k===tIso?'<small>today so far</small>':''}</td>${cells}</tr>`;}).join('');
-  return `<section class="skv-hist">${head}${csv}<div class="skv-tw"><table class="skv-ht"><thead><tr><th></th>${sheds.map(sh=>`<th class="grp" colspan="2"><i class="skv-pd" style="background:var(--pair${g})"></i>Shed ${sh.id}</th>`).join('')}</tr>
-    <tr><th>Day</th>${sheds.map(()=>'<th class="num">Dead · culled</th><th class="num">Water</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${foot}</section>`;
+  const per={};sheds.forEach(sh=>{per[sh.id]={};skovWaterDays(sh).forEach(o=>{per[sh.id][o.k]=o;});});
+  const keys=new Set(Object.keys(h));
+  sheds.forEach(sh=>Object.keys(per[sh.id]).forEach(k=>{if(per[sh.id][k].w!=null)keys.add(k);}));
+  let days=[...keys].filter(k=>first&&k>=iso(first)&&k<=tIso).sort().reverse();
+  const R=skovRangeOf(g);
+  if(['7','14','21'].includes(R.r)){const from=iso(addDays(today,-(Number(R.r)-1)));days=days.filter(k=>k>=from);}
+  else if(R.r==='custom'){if(R.from)days=days.filter(k=>k>=R.from);if(R.to)days=days.filter(k=>k<=R.to);}
+  return {sheds,days:days.map(k=>({k,date:parseExcelDate(k),today:k===tIso,cells:sheds.map(sh=>{
+    const r=(h[k]||{})[String(sh.id)]||null,o=per[sh.id][k]||null;
+    let w=o&&o.w!=null?o.w:(r&&r.w!=null?r.w:null),gl=o?o.g:null;
+    if(k===tIso){w=r&&r.w!=null?r.w:null;const live=Math.max(0,liveAtStartOfDay(sh,today));gl=Math.round(live*skovGuideMl(ageInDays(sh,today))/1000);}
+    const pct=w!=null&&gl>0?Math.round(w/gl*100):null;
+    return {d:r&&r.d!=null?r.d:null,c:r&&r.c!=null?r.c:null,w,g:gl,pct,glitch:!!(o&&o.glitch)};})}))};
+}
+function skovPairHistHtml(g,extraHead){
+  if(!(skovOn()||skov.now))return '';
+  const sheds0=shedsForGroup(g).filter(s=>s.placementDate);if(!sheds0.length)return '';
+  const R=skovRangeOf(g);
+  const chip=(v,l,t)=>`<button type="button" class="skv-rc${R.r===v?' on':''}" data-skov-range="${g}|${v}" aria-pressed="${R.r===v}" title="${escapeAttr(t)}">${l}</button>`;
+  const filt=`<div class="skv-rf" role="group" aria-label="Days shown">${chip('7','7 days','The last 7 days')}${chip('14','14 days','The last 14 days')}${chip('21','21 days','The last 21 days')}${chip('batch','This batch','Every day of this batch')}${chip('custom','Custom','Pick the first and last day')}
+    ${R.r==='custom'?`<span class="skv-rd"><label><span>From</span><input type="date" value="${escapeAttr(R.from||'')}" data-skov-from="${g}" aria-label="First day"></label><label><span>To</span><input type="date" value="${escapeAttr(R.to||'')}" max="${iso(new Date())}" data-skov-to="${g}" aria-label="Last day"></label></span>`:''}</div>`;
+  const icon=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>`;
+  if(!skov.hist&&!skov.whist)return `<section class="skv-hist"><div class="skv-hh">${icon}<b>Day by day</b><span class="skv-grow"></span>${extraHead||''}</div><div class="skv-none" style="padding:16px 20px">${skov.histErr?escapeHtml(skov.histErr):'Loading…'}</div></section>`;
+  const {sheds,days}=skovPairRows(g);
+  const csv=`<button type="button" class="skv-btn" data-skov-csv="${g}" ${days.length?'':'disabled'} title="Download the days shown as a spreadsheet (CSV)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</button>`;
+  const head=`<div class="skv-hh">${icon}<b>Day by day</b><span class="skv-note">dead · culled, and water against the Guide</span><span class="skv-grow"></span>${extraHead||''}${csv}</div>${filt}`;
+  const start=skov.hist&&skov.hist.start?parseExcelDate(skov.hist.start):null;
+  const foot=`<div class="skv-hf">Water from day 1 (SKOV history) · dead and culled from <b>${start?escapeHtml(start.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})):'the first SKOV read'}</b> · saved every hour, even when nobody opens ProdWise</div>`;
+  if(!days.length)return `<section class="skv-hist">${head}<div class="skv-none" style="padding:16px 20px">No days in this range.</div>${foot}</section>`;
+  const today=dateOnly(new Date()),phone=sheds.length>1&&typeof psPhoneShed==='function'?String(psPhoneShed(g)):null;
+  const cls=(i,sh,first)=>`sg sg${i}${first?' sgf':''}${phone&&String(sh.id)!==phone?' sg-off':''}`;
+  const pctCell=(c)=>c.glitch?`<span class="skv-pill bad" title="One day well above the days either side and the Guide — likely a meter glitch; left out of the totals">glitch?</span>`:c.pct!=null?`<span class="skv-pill ${skovWaterTone(c.pct)}" title="Guide ${skovN(c.g)} L (birds that day × Ross 308 water)">${c.pct}%</span>`:'<span class="skv-dash">–</span>';
+  const rows=days.map(r=>`<tr${r.today?' class="today"':''}><th scope="row" class="d">${r.date?escapeHtml(r.date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})):r.k}${r.today?'<small>today so far</small>':''}</th>${r.cells.map((c,i)=>{const sh=sheds[i];
+    return `<td class="num ${cls(i,sh,true)}"><b>${skovN(c.d)}</b></td><td class="num ${cls(i,sh)}">${skovN(c.c)}</td><td class="num ${cls(i,sh)}${c.glitch?' gl':''}">${c.w!=null?skovN(Math.round(c.w))+' L':'–'}</td><td class="num ${cls(i,sh)}">${pctCell(c)}</td>`;}).join('')}</tr>`).join('');
+  // totals for the days shown (glitch days left out of the water)
+  const tot=sheds.map((sh,i)=>{let d=0,c=0,w=0,gs=0,nd=0;days.forEach(r=>{const x=r.cells[i];if(x.d!=null){d+=x.d;nd++;}if(x.c!=null)c+=x.c;if(x.w!=null&&!x.glitch&&x.g>0&&!r.today){w+=x.w;gs+=x.g;}});
+    const p=gs>0?Math.round(w/gs*100):null;
+    return `<td class="num ${cls(i,sh,true)}"><b>${nd?skovN(d):'–'}</b></td><td class="num ${cls(i,sh)}">${nd?skovN(c):'–'}</td><td class="num ${cls(i,sh)}">${w?skovN(Math.round(w))+' L':'–'}</td><td class="num ${cls(i,sh)}">${p!=null?`<span class="skv-pill ${skovWaterTone(p)}" title="Water against the Guide over the full days shown">${p}%</span>`:'–'}</td>`;}).join('');
+  const label=R.r==='batch'?'This batch':R.r==='custom'?`${days.length} day${days.length===1?'':'s'}`:`Last ${R.r} days`;
+  return `<section class="skv-hist">${head}<div class="skv-tw"><table class="skv-ht skv-ht2"><thead>
+    <tr class="skv-gh"><th rowspan="2" class="d" scope="col">Day</th>${sheds.map((sh,i)=>`<th colspan="4" scope="colgroup" class="${cls(i,sh,true)}" style="--pc:var(--pair${g})"><span class="skv-sgh"><i class="skv-pd" style="background:var(--pair${g})"></i>Shed ${sh.id}<small>day ${ageInDays(sh,today)}</small></span></th>`).join('')}</tr>
+    <tr>${sheds.map((sh,i)=>`<th scope="col" class="num ${cls(i,sh,true)}">Dead</th><th scope="col" class="num ${cls(i,sh)}">Culled</th><th scope="col" class="num ${cls(i,sh)}">Water</th><th scope="col" class="num ${cls(i,sh)}">vs Guide</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><th scope="row" class="d">${escapeHtml(label)}<small>total</small></th>${tot}</tr></tfoot></table></div>${foot}</section>`;
 }
 function skovCsv(g){
-  const sheds=shedsForGroup(g).filter(s=>s.placementDate),h=skov.hist&&skov.hist.days||{};
-  const first=sheds.map(s=>dateOnly(s.placementDate)).sort((a,b)=>a-b)[0];
-  const days=Object.keys(h).filter(k=>!first||k>=iso(first)).sort().reverse();
+  const {sheds,days}=skovPairRows(g);
   const q=v=>v==null?'':String(v);
-  const lines=[['Date'].concat(sheds.flatMap(s=>[`Shed ${s.id} dead`,`Shed ${s.id} culled`,`Shed ${s.id} water L`,`Shed ${s.id} Guide L`,`Shed ${s.id} birds`,`Shed ${s.id} day`])).join(',')]
-    .concat(days.map(k=>[k].concat(sheds.flatMap(s=>{const r=h[k][String(s.id)]||{};const std=r.alive&&r.day?Math.round(r.alive*skovGuideMl(r.day)/1000):'';return [q(r.d),q(r.c),r.w!=null?Math.round(r.w):'',std,q(r.alive),q(r.day)];})).join(',')));
+  const lines=[['Date'].concat(sheds.flatMap(s=>[`Shed ${s.id} dead`,`Shed ${s.id} culled`,`Shed ${s.id} water L`,`Shed ${s.id} Guide L`,`Shed ${s.id} % of Guide`,`Shed ${s.id} meter glitch`])).join(',')]
+    .concat(days.map(r=>[r.k].concat(r.cells.flatMap(c=>[q(c.d),q(c.c),c.w!=null?Math.round(c.w):'',q(c.g),q(c.pct),c.glitch?'yes':''])).join(',')));
   const blob=new Blob([lines.join('\n')+'\n'],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`skov-${skovFarm()||'farm'}-sheds-${sheds.map(s=>s.id).join('-')}-${iso(new Date())}.csv`;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
   showToast('Day by day downloaded.');
 }
+document.addEventListener('click',e=>{
+  const r=e.target.closest&&e.target.closest('[data-skov-range]');if(!r)return;
+  const [g,v]=r.dataset.skovRange.split('|');const R=skovRangeOf(g);R.r=v;
+  if(v==='custom'&&!R.from){R.to=iso(new Date());R.from=iso(addDays(new Date(),-6));}
+  render();
+});
+document.addEventListener('change',e=>{
+  const f=e.target.closest&&e.target.closest('[data-skov-from],[data-skov-to]');if(!f)return;
+  const g=f.dataset.skovFrom||f.dataset.skovTo,R=skovRangeOf(g);
+  if(f.dataset.skovFrom)R.from=f.value;else R.to=f.value;
+  if(R.from&&R.to&&R.from>R.to){const t=R.from;R.from=R.to;R.to=t;}
+  render();
+});
 // ── Growth tab: the water curve under the growth curve (2026-12-11) ──
 // Daily water (meter 1) from day 1, from SKOV's own history, against the Guide: birds alive that day × Ross 308 water
 // for the age (feed × 1.8). Thinning lowers the Guide the same day. A one-day spike well above the days either side and
