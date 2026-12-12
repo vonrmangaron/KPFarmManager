@@ -913,6 +913,23 @@ console.log('42. Daily shed card (2026-12-12)');
   ok(c&&/PMTS farm code/.test(c.set)&&/data-sc="codeapply"[^>]*disabled/.test(c.set),'Settings: farm code waits for Apply');
 }
 
+console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','aireport.js'),'utf8'),ctx,{filename:'aireport.js'});passed++;}catch(e){failed++;console.log('  ✗ aireport.js:',e.message);}
+  const c=run('aireport',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;const keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate}));
+    const today=dateOnly(new Date()),tk=iso(today),y=iso(addDays(today,-1)),y2=iso(addDays(today,-2));
+    sh.forEach((s,i)=>{s.placementDate=addDays(today,-30);s.cleanoutDate=addDays(today,10);});
+    sc.list={farmCode:'WKIRI01',start:iso(addDays(today,-3)),cards:{[y+'|'+sh[0].id]:{date:y,shed:sh[0].id,values:{mortality:'8',culled:'2',water:'13540',tempHigh:'29.1',tempLow:'23',humidity:'83',ammonia:'10',clTank:'5',clLine:'2',cullReason:'1 [Legs]'},at:Date.now()}},marks:{[y+'|'+sh[0].id]:{pmts:Date.now()}},defaults:null};
+    skov.now={at:Date.now(),day:tk,sheds:{[sh[0].id]:{deadToday:9,culledToday:1,water24:12963.4,tMax:27.44,tMin:22.06,hMax:78.2}}};
+    skov.whist={v:2,sheds:{[sh[1].id]:{[y2]:12000}},dead:{[sh[1].id]:{[y2]:5}},culled:{}};sc.climate={v:1,tmax:{},tmin:{},tair:{},hmax:{}};
+    let md='';try{md=aiReportMd();}catch(e){md='ERR '+e.message;}
+    sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;});skov.now=null;skov.whist=null;sc.climate=null;sc.list=null;syncFarmName=keepFarm;
+    const i=md.indexOf('Shed climate, water and the daily shed card');return {sec:i<0?'':md.slice(i,md.indexOf('\\n## ',i+5)>0?md.indexOf('\\n## ',i+5):undefined),err:/could not be worked out/.test(md.slice(i,i+4000))};})()`);
+  ok(c&&c.sec&&!c.err&&/Today from SKOV/.test(c.sec)&&/\| Shed 1 \| 30 \| 9 \| 1 \| 12,963 \|/.test(c.sec)&&/27\.4 \| 22\.1 \| 78\.2/.test(c.sec),'today: dead, culls, water, temps, humidity from SKOV');
+  ok(c&&/Shed 1 \|[^\n]*\| 8 \| 2 \| 13,540 \|[^\n]*\| 10 \|[^\n]*5 \/ 2 \| 1 \[Legs\] \| Applied, PMTS ✓/.test(c.sec),'an applied card goes in with its PMTS mark');
+  ok(c&&/Shed 2 \|[^\n]*\| 5 \|[^\n]*12,000[^\n]*Not applied \(SKOV only\)/.test(c.sec)&&/not applied yet/.test(c.sec)&&!/NaN|undefined/.test(c.sec),'a day without a card uses SKOV’s own figures; missed cards listed; no NaN');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

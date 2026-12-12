@@ -113,6 +113,40 @@ function aiReportMd(){
     out.push('Daily numbers are the change in each shed\'s recorded total between the days this device saw it (blank = not seen that day). "Forecast rate" is the daily mortality the forecast assumes from here.','');
   });
 
+  // SKOV climate/water + the daily shed card (v364)
+  safe('SKOV and daily shed card',()=>{
+    if(typeof scShedsOn!=='function'||typeof skov==='undefined')return;
+    const hasSkov=!!(skov.now||skov.whist||(typeof sc!=='undefined'&&sc.climate));
+    const hasCards=typeof sc!=='undefined'&&sc.list&&sc.list.cards;
+    if(!hasSkov&&!hasCards)return;
+    out.push(H('Shed climate, water and the daily shed card (SKOV)'),'');
+    const n1=x=>x==null||x===''?'':String(x),pct=(w,g)=>w!=null&&w!==''&&g>0?Math.round(Number(w)/g*100)+'%':'';
+    const guide=(info,k)=>{const s=info.ref;if(!s)return 0;try{return Math.round(Math.max(0,liveAtStartOfDay(s,dateOnly(scDay(k))))*skovGuideMl(info.age)/1000);}catch(e){return 0;}};
+    // Today so far, straight from SKOV
+    const now=skov.now&&skov.now.sheds&&skov.now.day===T?skov.now:null;
+    if(now){
+      const rows=scShedsOn(T).map(info=>{const v=scSkovFor(info.shed,T).v,g=guide(info,T);
+        return [`Shed ${info.shed}`,info.age,n1(v.mortality),n1(v.culled),v.water?arN(v.water):'',g?arN(g):'',pct(v.water,g),n1(v.tempHigh),n1(v.tempLow),n1(v.humidity)];});
+      out.push(`**Today from SKOV** (read ${now.at?fmt12(new Date(now.at)):'today'}):`,'',
+        arTable(['Shed','Day','Dead today','Culls today','Water last 24 h (L)','Water guide (L)','vs guide','Max temp °C','Min temp °C','Max humidity %'],rows),'');
+    }
+    // Last 7 days: the applied card where there is one (the manager checked it), else SKOV's own figures for that day
+    const days=[];for(let i=7;i>=1;i--)days.push(iso(addDays(today,-i)));
+    const cards=hasCards?sc.list.cards:{},marks=hasCards&&sc.list.marks||{};
+    const rows=[];
+    days.forEach(k=>scShedsOn(k).forEach(info=>{
+      const id=scId(k,info.shed),c=cards[id],m=marks[id]||{},v=c?c.values||{}:scSkovFor(info.shed,k).v,g=guide(info,k);
+      if(!c&&!Object.keys(v).length)return;
+      const st=c?['Applied',m.pmts?'PMTS ✓':'',m.ileader?'iLeader ✓':''].filter(Boolean).join(', '):'Not applied (SKOV only)';
+      rows.push([arD(scDay(k)),`Shed ${info.shed}`,info.batch||batch,info.age,n1(v.mortality),n1(v.culled),v.water?arN(v.water):'',pct(v.water,g),n1(v.tempHigh),n1(v.tempLow),n1(v.humidity),n1(v.ammonia),n1(v.weight),v.clTank||v.clLine?`${n1(v.clTank)} / ${n1(v.clLine)}`:'',n1(v.cullReason),st]);
+    }));
+    out.push('**Last 7 days, shed by shed:**','',
+      arTable(['Day','Shed','Batch','Age','Dead','Culls','Water (L)','vs guide','Max temp °C','Min temp °C','Max humidity %','Ammonia ppm','Weight kg','Chlorine tank / line','Cull reason','Card'],rows),'');
+    if(hasCards){const miss=scMissed();
+      out.push(miss.length?`**Shed cards not applied yet:** ${miss.length} (${[...new Set(miss.map(x=>arD(scDay(x.date))))].join(' · ')}).`:'**Shed cards:** every day is applied.','');}
+    out.push('Dead and culls are that day\'s own counts (today = so far). Water, temperatures and humidity cover the last 24 hours for today, and the whole day (midnight to midnight) for past days. Max/min temp is the temperature the birds experience (SKOV "sensed"). "vs guide" compares water with SKOV\'s guide for the birds alive that morning. A "Card" marked Applied was checked by the manager in ProdWise; PMTS ✓ / iLeader ✓ means the filler script has put it into that system.','');
+  });
+
   // 4. Pickups
   safe('Pickups',()=>{
     out.push(H('Pickups'),'');
@@ -276,12 +310,24 @@ function aiRepStoreKey(){return 'pw-airep-'+String(syncFarmName||'').toLowerCase
 function aiRepState(){try{return JSON.parse(localStorage.getItem(aiRepStoreKey())||'{}')||{};}catch(e){return {};}}
 function aiRepSave(x){try{localStorage.setItem(aiRepStoreKey(),JSON.stringify(x));}catch(e){}}
 function scheduleAiReport(ms){clearTimeout(aiRepTimer);aiRepTimer=setTimeout(()=>publishAiReport(false),ms==null?20000:ms);}
+// SKOV and shed-card data the report reads (each has its own cache, so this is cheap when called often)
+async function arLoadSkov(){
+  if(typeof skovOn!=='function'||!skovOn())return;
+  const t=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
+  const jobs=[];
+  if(!skov.now&&typeof skovRefresh==='function'&&!skov.busy)jobs.push(skovRefresh(false));
+  if(typeof skovLoadWater==='function')jobs.push(skovLoadWater());
+  if(typeof scLoad==='function')jobs.push(scLoad());
+  if(typeof scLoadClimate==='function')jobs.push(scLoadClimate());
+  await t(Promise.allSettled(jobs),20000);
+}
 async function publishAiReport(force){
   if(aiRepBusy||!syncFarmName||!farmData||!navigator.onLine||!window.FarmKey)return null;
   const st=aiRepState();if(st.off&&st.offDay===iso(mgrToday())&&!force)return null;   // no link on this farm: asked again the next day
   if(!force&&st.at&&Date.now()-st.at<AIREP_MIN_GAP_MS){scheduleAiReport(AIREP_MIN_GAP_MS-(Date.now()-st.at)+1000);return null;}
   aiRepBusy=true;
   try{if(typeof rsTasksReady==='function'&&!rsTasksReady()&&typeof pwEnsureTasksFrame==='function'){pwEnsureTasksFrame(()=>{});await rsWaitTasks(15000);}}catch(e){}
+  try{await arLoadSkov();}catch(e){}
   aiRepBusy=false;
   let md='';try{md=aiReportMd();}catch(e){return null;}if(!md)return null;
   const body=md.replace(/^- \*\*Made:\*\*.*$/m,''),h=aiRepHash(body);
@@ -296,6 +342,7 @@ async function publishAiReport(force){
 // Save the same report to this device (Settings › Sync & cloud › AI read-only link)
 async function downloadAiReport(){
   try{if(typeof rsTasksReady==='function'&&!rsTasksReady()&&typeof pwEnsureTasksFrame==='function'){showToast('Getting Tasks ready…');pwEnsureTasksFrame(()=>{});await rsWaitTasks(15000);}}catch(e){}
+  try{await arLoadSkov();}catch(e){}
   const md=aiReportMd();if(!md){showToast('No farm loaded yet.',true);return;}
   const name=`${sanitizeUserFarmName(syncFarmName||'farm')}-report-${iso(mgrToday())}.md`;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download=name;document.body.appendChild(a);a.click();
