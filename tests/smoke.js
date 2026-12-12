@@ -902,8 +902,8 @@ console.log('42. Daily shed card (2026-12-12)');
     sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.targetCurve=keep[i].t;});skov.now=null;skov.whist=null;sc.climate=null;sc.list=null;syncFarmName=keepFarm;
     return {tk,batch:String(currentBatchKey()),on,onY,ent:i1.entity,age:i1.age,v7,v1,vy,chk42,chk42ok,chk1,clean,cleanNR,miss,page,cu,set,id1:sh[0].id,id2:sh[1].id};})()`);
   ok(c&&!c.on.includes(c.id2)&&c.onY.includes(c.id2)&&c.ent==='WKIRI01-'+c.batch+'-'+String(c.id1).padStart(2,'0'),'a shed has cards from placement to the day before clean-out; PMTS name farm code-batch-shed');
-  ok(c&&c.v1.mortality==='9'&&c.v1.water==='12963'&&c.v1.tempHigh==='27.4'&&c.v1.tempLow==='22.1'&&c.v1.humidity==='78.2'&&c.v1.clTank==='5'&&c.v1.envAM==='Optimal'&&c.v1.feed==='Yes','today: SKOV today so far / last 24 h, your usual values');
-  ok(c&&c.vy.mortality==='8'&&c.vy.culled==='2'&&c.vy.water==='13540'&&c.vy.tempHigh==='29.1'&&c.vy.tempLow==='23'&&c.vy.humidity==='83','a past day: that day’s own figures (max temp falls back to the house max)');
+  ok(c&&c.v1.mortality==='9'&&c.v1.water==='12963'&&c.v1.tempHigh==='27'&&c.v1.tempLow==='22'&&c.v1.humidity==='78.2'&&c.v1.clTank==='5'&&c.v1.envAM==='Optimal'&&c.v1.feed==='Yes','today: SKOV today so far / last 24 h, your usual values');
+  ok(c&&c.vy.mortality==='8'&&c.vy.culled==='2'&&c.vy.water==='13540'&&c.vy.tempHigh==='29'&&c.vy.tempLow==='23'&&c.vy.humidity==='83','a past day: that day’s own figures (max temp falls back to the house max)');
   ok(c&&c.age===42&&/weight is needed/.test(c.chk42)&&/Assess day 42/.test(c.chk42)&&!/Assess|count/.test(c.chk42ok),'weigh and Assess days are checked (pad and hock out of 25)');
   ok(c&&/24Hr checks/.test(c.chk1)&&!/crop/.test(c.chk1)&&c.v7.crop==='90','day 1: the 24Hr checks are due; the crop count starts at 90');
   ok(c&&!('cullReason' in c.clean)&&!('frOpen1' in c.cleanNR)&&/No ranging/.test(c.cleanNR.frNotes),'no cull reason without culls; no range times on a no-ranging day');
@@ -911,6 +911,8 @@ console.log('42. Daily shed card (2026-12-12)');
   ok(c&&/Daily shed card/.test(c.page)&&c.page.includes('WKIRI01-'+c.batch+'-')&&/data-sc="apply"/.test(c.page)&&/not done/.test(c.page)&&!/NaN|undefined/.test(c.page),'the page: shed list, card, missed-days banner; no NaN');
   ok(c&&/data-sc="catchall"/.test(c.cu)&&/sc-t/.test(c.cu)&&!/NaN|undefined/.test(c.cu),'catch up: a table of missed days with Apply all');
   ok(c&&/PMTS farm code/.test(c.set)&&/data-sc="codeapply"[^>]*disabled/.test(c.set),'Settings: farm code waits for Apply');
+  const rt=run('temp round',`(()=>{const o=scClean({age:30},{tempHigh:'21.5',tempLow:'21.3',humidity:'78.2'});return o.tempHigh+'|'+o.tempLow+'|'+o.humidity;})()`);
+  ok(rt==='22|21|78.2','max/min temp go in as whole degrees (21.5 → 22, 21.3 → 21); humidity unchanged');
 }
 
 console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
@@ -925,7 +927,7 @@ console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
     let md='';try{md=aiReportMd();}catch(e){md='ERR '+e.message;}
     sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;});skov.now=null;skov.whist=null;sc.climate=null;sc.list=null;syncFarmName=keepFarm;
     const i=md.indexOf('Shed climate, water and the daily shed card');return {sec:i<0?'':md.slice(i,md.indexOf('\\n## ',i+5)>0?md.indexOf('\\n## ',i+5):undefined),err:/could not be worked out/.test(md.slice(i,i+4000))};})()`);
-  ok(c&&c.sec&&!c.err&&/Today from SKOV/.test(c.sec)&&/\| Shed 1 \| 30 \| 9 \| 1 \| 12,963 \|/.test(c.sec)&&/27\.4 \| 22\.1 \| 78\.2/.test(c.sec),'today: dead, culls, water, temps, humidity from SKOV');
+  ok(c&&c.sec&&!c.err&&/Today from SKOV/.test(c.sec)&&/\| Shed 1 \| 30 \| 9 \| 1 \| 12,963 \|/.test(c.sec)&&/\| 27 \| 22 \| 78\.2/.test(c.sec),'today: dead, culls, water, temps, humidity from SKOV');
   ok(c&&/Shed 1 \|[^\n]*\| 8 \| 2 \| 13,540 \|[^\n]*\| 10 \|[^\n]*5 \/ 2 \| 1 \[Legs\] \| Applied, PMTS ✓/.test(c.sec),'an applied card goes in with its PMTS mark');
   ok(c&&/Shed 2 \|[^\n]*\| 5 \|[^\n]*12,000[^\n]*Not applied \(SKOV only\)/.test(c.sec)&&/not applied yet/.test(c.sec)&&!/NaN|undefined/.test(c.sec),'a day without a card uses SKOV’s own figures; missed cards listed; no NaN');
 }

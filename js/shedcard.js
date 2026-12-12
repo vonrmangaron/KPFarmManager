@@ -69,14 +69,14 @@ function scSkovFor(shedId,dateKey){
   const now=skov.now&&skov.now.sheds&&skov.now.day===dateKey?skov.now.sheds[id]:null;
   if(dateKey===scToday()&&now){
     put('mortality',now.deadToday);put('culled',now.culledToday);put('water',now.water24);
-    put('tempHigh',now.tMax!=null?now.tMax:now.tAir,1);put('tempLow',now.tMin,1);put('humidity',now.hMax,1);
+    put('tempHigh',now.tMax!=null?now.tMax:now.tAir);put('tempLow',now.tMin);put('humidity',now.hMax,1);
     src.when='today so far / last 24 h';
   }else{
     const W=skov.whist||{},C=sc.climate||{},h=skov.hist&&skov.hist.days&&skov.hist.days[dateKey]&&skov.hist.days[dateKey][id];
     const g=(m,f)=>m&&m[id]&&m[id][dateKey]!=null?m[id][dateKey]:f;
     put('mortality',g(W.dead,h&&h.fin?h.d:null));put('culled',g(W.culled,h&&h.fin?h.c:null));
     put('water',g(W.sheds,null));
-    put('tempHigh',g(C.tmax,g(C.tair,null)),1);put('tempLow',g(C.tmin,null),1);put('humidity',g(C.hmax,null),1);
+    put('tempHigh',g(C.tmax,g(C.tair,null)));put('tempLow',g(C.tmin,null));put('humidity',g(C.hmax,null),1);
     src.when='that day';
   }
   return {v,src};
@@ -131,6 +131,7 @@ function scCheck(info,v){
 function scClean(info,v){
   const o={};
   for(const [k,x] of Object.entries(v)){if(x==null||String(x).trim()==='')continue;o[k]=String(x).trim();}
+  ['tempHigh','tempLow'].forEach(k=>{if(o[k]!=null&&isFinite(+o[k]))o[k]=String(Math.round(+o[k]));});   // whole degrees (21.5 → 22)
   if(!(parseInt(o.culled,10)>0))delete o.cullReason;
   if(!scIsFR(info.age)){['frOpen1','frClose1','frOpen2','frClose2','frNotes','noRange'].forEach(k=>delete o[k]);}
   if(o.noRange){['frOpen1','frClose1','frOpen2','frClose2'].forEach(k=>delete o[k]);if(!o.frNotes)o.frNotes='No ranging - max above 32°C';}
