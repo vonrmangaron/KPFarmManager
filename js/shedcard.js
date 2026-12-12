@@ -171,7 +171,10 @@ function scEnsure(){
   if(!skov.now&&typeof skovRefresh==='function'&&!skov.busy)setTimeout(()=>skovRefresh(false),0);
   else if(skov.now&&typeof skovLoadWater==='function'&&!skov.whist)setTimeout(skovLoadWater,0);
   if(!sc.climate&&!sc.climateErr)setTimeout(scLoadClimate,0);
+  // a SKOV read with no temperatures (made before the worker asked SKOV's climate group): read again once
+  if(skov.now&&skov.now.sheds&&!scNowHasClimate()&&!sc.nowForced&&!skov.busy){sc.nowForced=true;setTimeout(()=>skovRefresh(true).then(scRerender),0);}
 }
+function scNowHasClimate(){return Object.values(skov.now&&skov.now.sheds||{}).some(x=>x&&(x.tMax!=null||x.tMin!=null||x.hMax!=null||x.tAir!=null));}
 function scRerender(){if(typeof activeTab!=='undefined'&&activeTab==='shedcard'&&!scTyping())render();else if(activeTab==='farmsettings'){const c=document.getElementById('scSetCard');if(c&&!scTyping())c.outerHTML=scSettingsHtml();}}
 function scTyping(){const a=document.activeElement;return !!(a&&a.matches&&a.matches('input,select,textarea')&&a.closest('.sc-page,#scSetCard'));}
 
@@ -297,7 +300,7 @@ function scCardHtml(info){
   return `<section class="sc-card" aria-label="Shed ${info.shed} card">
     <div class="sc-ch"><h2>Shed ${info.shed}</h2><span class="sc-sub">day ${a} · ${escapeHtml(scDay(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}</span>
       <span class="sc-grow"></span><span class="sc-ent" title="PMTS record">${info.entity?`PMTS record <b>${escapeHtml(info.entity)}</b>`:`Batch <b>${escapeHtml(info.batch||'–')}</b>`}</span></div>
-    ${sec('From SKOV',isToday?'today so far · last 24 h':'that day\'s figures',`<div class="sc-tiles">${tiles}</div>${!skov.now&&!skov.whist?`<p class="sc-help">${escapeHtml(skov.nowErr||'Reading SKOV…')}</p>`:''}${!isToday&&sc.climateErr?`<p class="sc-help">Temperatures for past days: ${escapeHtml(sc.climateErr)}</p>`:''}`)}
+    ${sec('From SKOV',isToday?'today so far · last 24 h':'that day\'s figures',`<div class="sc-tiles">${tiles}</div>${!skov.now&&!skov.whist?`<p class="sc-help">${escapeHtml(skov.nowErr||'Reading SKOV…')}</p>`:''}${!isToday&&sc.climateErr?`<p class="sc-help">Temperatures for past days: ${escapeHtml(sc.climateErr)}</p>`:''}${isToday&&skov.now&&sc.nowForced&&!skov.busy&&sk.tempHigh==null&&sk.tempLow==null&&sk.humidity==null?`<p class="sc-help">SKOV sent no temperature or humidity for this shed${scNowHasClimate()?'':' (or any shed)'}. Type them in the boxes above.</p>`:''}`)}
     ${sec('You enter','usual values set · change only what\'s different',`<div class="sc-f4">
       <div class="sc-fld"><label for="scAm">Ammonia (ppm)</label>${scIn('ammonia',v.ammonia,{id:'scAm',ph:'not taken'})}</div>
       <div class="sc-fld"><label for="scCt">Chlorine tank (&gt;5 ppm)</label>${scIn('clTank',v.clTank,{id:'scCt'})}</div>

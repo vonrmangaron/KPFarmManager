@@ -13,7 +13,8 @@
 //              Kept here for 6 hours. Three calls a shed (24 for 8 sheds), under the 50-call limit of a worker run.
 //   climate    { farm, from }              → { at, from, v:1, tmax:{ "1":{ day: °C } }, tmin:{…}, tair:{…}, hmax:{…} }
 //              per day: max and min temperature as the birds feel it (Sensed), max house temperature, max humidity.
-//              For the Daily shed card's missed days. Four calls a shed (32 for 8 sheds), kept 6 hours.
+//              For the Daily shed card's missed days. Asked in SKOV's climate group (tried on one shed first, then the
+//              production group, then none). Four calls a shed (32 for 8 sheds) + up to 3 tries, kept 6 hours.
 //
 // Daily shed cards (2026-12-12, mockup 9NaUuBvPcPyPZrj74E2yZy): ProdWise sends each card you Apply; the Shed card filler
 // script on the PMTS and iLeader pages reads them back with its own read-only key and fills the forms (you press Save).
@@ -49,8 +50,10 @@ const NAMES = ['DayNumber', 'BatchName', 'BroilerGroupDeadAsHatched', 'BroilerGr
   'BroilerGroupDeadSinceMidnightAsHatched', 'BroilerGroupCulledSinceMidnightAsHatched',
   'BroilerGroupDeadYesterdayAsHatched', 'BroilerGroupCulledYesterdayAsHatched',
   'BroilerGroupTotalStockedAsHatched', 'BroilerGroupRemovedAsHatched', 'BirdsAliveAsHatched', 'BroilerGroupMortalityAsHatched',
-  'WaterMeter24h1', 'WaterMeterYesterday1',
-  'MaxSensedTemp24h', 'MinSensedTemp24h', 'MaxTemperatureSinceMidnight', 'MaxHumidity24h'];
+  'WaterMeter24h1', 'WaterMeterYesterday1'];
+// Temperature and humidity live in SKOV's climate group (FarmOnline asks for them with category=ClimateCategory)
+const CLIMATE_NAMES = ['MaxSensedTemp24h', 'MinSensedTemp24h', 'MaxTemperatureSinceMidnight', 'MaxHumidity24h', 'MaxHumiditySinceMidnight'];
+const CLIMATE_CATS = ['ClimateCategory', 'BroilerProdCategory', ''];
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -147,14 +150,18 @@ async function readFarm(env, farm) {
   let login;
   try { login = await unseal(env, farm, rec.box); } catch (e) { throw new Error('The saved login could not be opened (SKOV_SECRET changed?). Connect again.'); }
   try {
-    const [locs, vals] = await Promise.all([skovGet(rec.site, login, 'locations'), skovGet(rec.site, login, 'keyvalues?Name=' + NAMES.join('+'))]);
+    const [locs, vals, cvA, cvB] = await Promise.all([skovGet(rec.site, login, 'locations'), skovGet(rec.site, login, 'keyvalues?Name=' + NAMES.join('+')),
+      skovGet(rec.site, login, 'keyvalues?Name=' + CLIMATE_NAMES.join('+') + '&category=ClimateCategory').catch(() => []),
+      skovGet(rec.site, login, 'keyvalues?Name=' + CLIMATE_NAMES.join('+')).catch(() => [])]);
+    const got = new Set();
     const ids = shedsFrom(locs), sheds = {};
     let stamp = '';
-    for (const v of vals || []) {
+    for (const v of [...(vals || []), ...(Array.isArray(cvB) ? cvB : []), ...(Array.isArray(cvA) ? cvA : [])]) {
       const id = ids[v && v.Location]; if (!id) continue;
       const k = v.Keyinfo && v.Keyinfo.Name; if (!k) continue;
       const s = sheds[id] = sheds[id] || {};
       const raw = v.RawValue != null ? v.RawValue : v.Value;
+      if (CLIMATE_NAMES.includes(k)) { if (num(raw) == null) continue; got.add(k); }
       if (v.TimeStamp && v.TimeStamp > stamp) stamp = v.TimeStamp;
       if (k === 'BatchName') s.batch = clip(v.Value, 40);
       else if (k === 'DayNumber') s.day = num(raw);
@@ -174,8 +181,10 @@ async function readFarm(env, farm) {
       else if (k === 'MinSensedTemp24h') s.tMin = r1(raw);
       else if (k === 'MaxTemperatureSinceMidnight') s.tAir = r1(raw);
       else if (k === 'MaxHumidity24h') s.hMax = r1(raw);
+      else if (k === 'MaxHumiditySinceMidnight') s.hMaxT = r1(raw);
     }
-    const now = { at: Date.now(), stamp, day: stampDay(stamp), sheds };
+    for (const s of Object.values(sheds)) if (s.hMax == null && s.hMaxT != null) s.hMax = s.hMaxT;   // no 24 h max: today's max
+    const now = { at: Date.now(), stamp, day: stampDay(stamp), sheds, climate: [...got].sort() };
     await Promise.all([putJson(env.SKOV, nowKey(farm), now), saveDay(env, farm, now)]);
     if (!rec.lastOk || rec.lastErr || Date.now() - rec.lastOk > 3 * 3600e3) await putJson(env.SKOV, loginKey(farm), { ...rec, lastOk: now.at, lastErr: '' });
     return now;
@@ -244,7 +253,7 @@ async function climateHistory(env, farm, from) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) || from > today) from = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
   if (from < min) from = min;
   const cached = await getJson(env.SKOV, climateKey(farm));
-  if (cached && cached.v === 1 && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
+  if (cached && cached.v === 2 && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
   const rec = await getJson(env.SKOV, loginKey(farm));
   if (!rec) { const e = new Error('Not connected to SKOV'); e.notConnected = true; throw e; }
   let login;
@@ -252,13 +261,17 @@ async function climateHistory(env, farm, from) {
   const ids = shedsFrom(await skovGet(rec.site, login, 'locations'));
   const end = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
   const n = Math.min(200, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
-  const out = { at: Date.now(), from, v: 1, tmax: {}, tmin: {}, tair: {}, hmax: {} };
+  const out = { at: Date.now(), from, v: 2, cat: '', tmax: {}, tmin: {}, tair: {}, hmax: {} };
+  let cat = 'ClimateCategory';
   const series = async (loc, name) => {
-    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}&category=BroilerProdCategory&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
+    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}${cat ? '&category=' + cat : ''}&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
     const k = (j || []).find(x => x && x.Values && x.TimeStamps) || {}, days = {};
     (k.Values || []).forEach((v, i) => { const ts = String((k.TimeStamps || [])[i] || ''), val = num(v); if (/^\d{4}-\d{2}-\d{2}/.test(ts) && val != null) days[prevDay(ts.slice(0, 10))] = Math.round(val * 10) / 10; });
     return days;
   };
+  const first = Object.keys(ids)[0];
+  if (first) for (const c of CLIMATE_CATS) { cat = c; const t = await series(first, 'MaxSensedTempPerDay').catch(() => ({})); if (Object.keys(t).length) break; }
+  out.cat = cat;
   await Promise.all(Object.entries(ids).map(async ([loc, id]) => {
     const [a, b2, c, d] = await Promise.all(['MaxSensedTempPerDay', 'MinSensedTempPerDay', 'MaxTemperaturePerDay', 'MaxHumidityPerDay'].map(nm => series(loc, nm).catch(() => ({}))));
     out.tmax[id] = a; out.tmin[id] = b2; out.tair[id] = c; out.hmax[id] = d;
@@ -292,7 +305,7 @@ async function status(env, farm) {
   if (!rec) return { connected: false };
   const now = await getJson(env.SKOV, nowKey(farm));
   return { connected: true, site: rec.site, user: rec.userHint, at: rec.at, by: rec.by || '', lastOk: rec.lastOk || null, lastErr: rec.lastErr || '', errAt: rec.errAt || null,
-    sheds: now ? Object.keys(now.sheds).sort((a, b) => a - b) : [], readAt: now ? now.at : null };
+    sheds: now ? Object.keys(now.sheds).sort((a, b) => a - b) : [], readAt: now ? now.at : null, climate: now && now.climate || [] };
 }
 
 async function handle(request, env, ctx) {
