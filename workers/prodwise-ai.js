@@ -16,6 +16,19 @@
 //   • Settings → Bindings → Add → KV namespace: the sync server's KEYS    (optional: only the manager may ask)
 //   • Settings → Bindings → Add → KV namespace: a new one, variable USAGE (optional: daily limit per farm)
 //
+// CLAUDE FOR THE MORNING REPORT (2026-12-13, optional — paid, prepaid credit):
+//   • Settings → Variables and Secrets → Add → type Secret, name ANTHROPIC_API_KEY, value = your key from
+//     platform.claude.com (Console → API Keys). Never put the key in the app or in a chat.
+//   • The USAGE KV binding above is REQUIRED for Claude (it holds the month's spend and today's saved report).
+//     Without it the worker never calls Claude.
+//   • Optional plain-text variables: CLAUDE_MONTH_BUDGET (US$, default 3), CLAUDE_EFFORT (low | medium, default low).
+//   Once a day per farm the app sends the whole farm report; Claude writes the morning report (overview, plan, crew,
+//   warnings, weather and a note per shed) in ONE request, saved for the day — a second device or a reopen gets the
+//   saved copy at no cost. The model steps down as the month's spend grows, to stretch the credit:
+//     Opus 5.5 until 60 % of the month budget → Sonnet 5.5 until 90 % → Haiku 5.5 until 100 % → the free AI below.
+//   Any Claude problem (credit used up, key wrong, busy) falls back to the free AI the same morning.
+//   "Ask the farm" and the old greeting always use the free AI, so they never spend the credit.
+//
 // Free plan: 10,000 neurons a day for the whole account. When they're used up Workers AI refuses until
 // 00:00 UTC — there is never a bill. The app then shows the plain facts instead.
 // The app sends only a short summary of today's numbers, never the farm file. Nothing is stored here
@@ -24,7 +37,12 @@
 const ALLOWED_ORIGINS = ['https://vonrmangaron.github.io'];
 const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];   // first one that works
 const DAILY_LIMIT = 40;          // questions + greetings per farm per day (only with USAGE bound)
-const MAX_BODY = 40 * 1024;
+const MAX_BODY = 200 * 1024;     // the morning report carries the whole farm report (~50 KB)
+const CLAUDE_MODELS = [          // US$ per million tokens (input, output); thinking counts as output
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', inP: 4, outP: 20, upTo: 0.6, fallback: true },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', inP: 2, outP: 10, upTo: 0.9, fallback: true },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', inP: 0.1, outP: 0.5, upTo: 1.0, fallback: false },
+];
 
 function corsHeaders(origin) {
   return {
@@ -133,6 +151,92 @@ ${clip(b.facts, 4000)}` },
   ];
 }
 
+
+// ── Claude: the morning report in one request ──
+const REPORT_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['overview', 'plan', 'crew', 'warnings', 'weather', 'sheds'],
+  properties: {
+    overview: { type: 'string' },
+    plan: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['fact', 'title', 'why'],
+      properties: { fact: { type: 'string' }, title: { type: 'string' }, why: { type: 'string' } } } },
+    crew: { type: 'string' },
+    warnings: { type: 'array', items: { type: 'string' } },
+    weather: { type: 'string' },
+    sheds: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['shed', 'note'],
+      properties: { shed: { type: 'string' }, note: { type: 'string' } } } },
+  },
+};
+function claudePrompt(b) {
+  const name = clip(b.name, 40).trim();
+  const system = `You are Plumo, the farm assistant inside ProdWise. ${RULES}
+You get two things: the app's FACTS for today (each with an id like F3) and the full FARM REPORT (every shed, SKOV water and climate, weighings, pickups, silos and feed loads, tasks, repairs, weather, history).
+Read the whole FARM REPORT. Your value is connecting things across it: weather on pickup days, open repairs that matter for the coming days, a shed whose water, mortality or weight moved, feed that runs short before a booked load, chick source (DOC, parent flock age) against growth.
+Write this morning's report for ${name || 'the manager'}:
+- overview: 3–5 sentences. Start with "Morning ${name || ''}." then what matters most today and this week, what to do first and why, and how the batch stands overall.
+- plan: the 3–5 most important things to do today, most urgent first. Each "fact" MUST be the id of one FACT marked JOB (e.g. "F3"); title = a short plain instruction naming the same sheds as that fact; why = one sentence with the useful number or reason, using the FARM REPORT.
+- crew: one sentence on the crew's workload today, or "".
+- warnings: 0–4 real risks building up (from the FARM REPORT), one sentence each, with the numbers.
+- weather: 1–2 sentences of farm advice for the coming days (heat, rain, wind on pickup or clean-out days), or "".
+- sheds: one note per shed that has birds, under 20 words: how it is doing and the one thing that matters for it next. shed = the shed number as text, e.g. "5".
+Only use numbers that are in the FACTS or the FARM REPORT. Check the report's "How fresh the data is" before calling anything today's. Calm and practical, like a good farm supervisor. No emoji, no exclamation marks.`;
+  const user = `TODAY: ${clip(b.today, 40)}\n\nFACTS AND APP NOTES:\n${clip(b.context, 20000)}\n\nFARM REPORT (Markdown):\n${clip(b.report, 150000)}`;
+  return { system, user };
+}
+async function claudeSpend(env, month) { return Number(await env.USAGE.get(`spend:${month}`)) || 0; }
+function claudePick(spent, budget) { return CLAUDE_MODELS.find(m => spent < budget * m.upTo) || null; }
+async function claudeCall(env, model, b, withFormat, noFallback) {
+  const { system, user } = claudePrompt(b);
+  const body = { model: model.id, max_tokens: 12000, system, messages: [{ role: 'user', content: user }],
+    output_config: { effort: env.CLAUDE_EFFORT === 'medium' ? 'medium' : 'low' } };
+  if (withFormat) body.output_config.format = { type: 'json_schema', schema: REPORT_SCHEMA };
+  const headers = { 'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21' };
+  if (model.fallback && !noFallback) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  return { status: r.status, j: j || {} };
+}
+// → { main, sheds, label } or null (then the free AI writes the report)
+async function claudeReport(env, farm, b) {
+  if (!env.ANTHROPIC_API_KEY || !env.USAGE || !String(b.report || '').trim()) return null;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(b.today || '')) ? b.today : new Date().toISOString().slice(0, 10);
+  const ck = `claude:${farm}:${day}`, lk = `claudelock:${farm}:${day}`;
+  const saved = await env.USAGE.get(ck);
+  if (saved) { try { return JSON.parse(saved); } catch (e) {} }
+  // another device is writing today's report right now: wait for it rather than pay twice
+  if (await env.USAGE.get(lk)) {
+    for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 5000)); const v = await env.USAGE.get(ck); if (v) { try { return JSON.parse(v); } catch (e) {} } }
+    return null;
+  }
+  await env.USAGE.put(lk, '1', { expirationTtl: 180 });
+  try {
+    const month = day.slice(0, 7), budget = Math.max(0, Number(env.CLAUDE_MONTH_BUDGET) || 3);
+    const model = claudePick(await claudeSpend(env, month), budget);
+    if (!model) return null;   // this month's budget is used: the free AI writes it
+    let r = await claudeCall(env, model, b, true);
+    // a 400 about the answer format: ask again without it and read the JSON from the text
+    if (r.status === 400 && /fallback|beta/i.test(JSON.stringify(r.j.error || ''))) r = await claudeCall(env, model, b, true, true);
+    if (r.status === 400 && /output_config|format|schema/i.test(JSON.stringify(r.j.error || ''))) r = await claudeCall(env, model, b, false, true);
+    if (r.status !== 200 || r.j.stop_reason === 'refusal') {   // kept for a day so the app's note can say why
+      await env.USAGE.put(`claudeerr:${farm}`, JSON.stringify({ at: Date.now(), status: r.status, stop: r.j.stop_reason || '', error: String((r.j.error && (r.j.error.type + ': ' + r.j.error.message)) || '').slice(0, 300) }), { expirationTtl: 86400 });
+      return null;
+    }
+    const u = r.j.usage || {}, cost = ((u.input_tokens || 0) * model.inP + (u.output_tokens || 0) * model.outP) / 1e6;
+    await env.USAGE.put(`spend:${month}`, String(+((await claudeSpend(env, month)) + cost).toFixed(4)), { expirationTtl: 3600 * 24 * 70 });
+    const text = (r.j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+    const a = text.indexOf('{'), z = text.lastIndexOf('}');
+    let out = null; try { out = JSON.parse(text.slice(a, z + 1)); } catch (e) { return null; }
+    if (!out || !(out.overview || (out.plan && out.plan.length))) return null;
+    const sheds = {}; (Array.isArray(out.sheds) ? out.sheds : []).forEach(x => { if (x && x.shed != null && x.note) sheds[String(x.shed).replace(/\D/g, '')] = String(x.note).slice(0, 240); });
+    const main = { overview: String(out.overview || ''), plan: Array.isArray(out.plan) ? out.plan.slice(0, 6) : [], crew: String(out.crew || ''),
+      warnings: Array.isArray(out.warnings) ? out.warnings.slice(0, 4).map(String) : [], weather: String(out.weather || '') };
+    const res = { main, sheds, label: (r.j.model && CLAUDE_MODELS.find(m => m.id === r.j.model) || model).label, cost: +cost.toFixed(4) };
+    await env.USAGE.put(ck, JSON.stringify(res), { expirationTtl: 172800 });
+    return res;
+  } catch (e) { return null; }
+  finally { try { await env.USAGE.delete(lk); } catch (e) {} }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -152,6 +256,13 @@ export default {
     if (raw.length > MAX_BODY) return reply(413, { error: 'Too much data' }, cors);
     let b; try { b = JSON.parse(raw); } catch (e) { return reply(400, { error: 'Bad request' }, cors); }
     if (b.mode !== 'greet' && !(b.mode === 'ross' && String(b.context || '').trim()) && !(b.mode === 'ask' && String(b.question || '').trim())) return reply(400, { error: 'Nothing to answer' }, cors);
+
+    // The morning report: Claude when it's set up (one request a day, saved), else the free AI below
+    if (b.mode === 'ross' && b.part === 'main' && b.report) {
+      const c = await claudeReport(env, farm, b);
+      if (c) return reply(200, { text: JSON.stringify(c.main), sheds: { sheds: c.sheds }, engine: 'claude', model: c.label, left: null }, cors);
+      if (env.ANTHROPIC_API_KEY && env.USAGE) { const e = await env.USAGE.get(`claudeerr:${farm}`); if (e) b._claudeErr = e; }
+    }
 
     // Daily limit per farm (optional)
     const day = new Date().toISOString().slice(0, 10), ck = `n:${farm}:${day}`;
@@ -192,6 +303,7 @@ export default {
     let src = '';
     const fm = text.match(/\n\s*\**From:\**\s*(.+)\s*$/i);
     if (fm) { src = fm[1].trim().replace(/\*+/g, ''); text = text.slice(0, fm.index).trim(); }
-    return reply(200, { text, src, left: env.USAGE ? Math.max(0, DAILY_LIMIT - used) : null }, cors);
+    let claudeErr = ''; try { if (b._claudeErr) { const e = JSON.parse(b._claudeErr); claudeErr = e.error || ('status ' + e.status); } } catch (e) {}
+    return reply(200, { text, src, left: env.USAGE ? Math.max(0, DAILY_LIMIT - used) : null, claudeErr }, cors);
   },
 };

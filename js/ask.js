@@ -306,7 +306,7 @@ function rsHtml(st,d,R){
         <div class="rs-two">${sec('since','Since yesterday',false,sinceHtml)}${sec('warn','Warnings',!!(M&&M.warnings&&M.warnings.length),warnHtml)}</div>
         ${sec('week','Week ahead',false,weekHtml)}
         ${sec('wx','Weather',!!(M&&M.weather),wxHtml)}
-        <div class="rs-endnote"><span>Numbers from ProdWise${d.cw?' and Tasks':''} at ${tm} · Plumo is AI — check before acting${aiLeft!=null?' · '+aiLeft+' AI requests left today':''}</span><label class="rs-on"><input type="checkbox" data-rs-on ${rsOn()?'checked':''}> Show at 7:00</label></div>
+        <div class="rs-endnote"><span>Numbers from ProdWise${d.cw?' and Tasks':''} at ${tm} · Plumo is AI${st.by?' (written by '+escapeHtml(st.by)+')':''} — check before acting${aiLeft!=null?' · '+aiLeft+' AI requests left today':''}</span><label class="rs-on"><input type="checkbox" data-rs-on ${rsOn()?'checked':''}> Show at 7:00</label></div>
       </div></div>
     <div class="rs-dock"><span class="rs-dface" id="rsDockFace">${rsFace(R.mood)}</span><div class="rs-msg" id="rsMsg" aria-live="polite"><b>Plumo:</b> ${st.busy?'One moment — I\'m reading the sheds and the jobs…':'Want me to walk you through this morning?'}</div>
       <span class="rs-dots" id="rsDots">${RS_TABS.map(()=>'<i></i>').join('')}</span><button type="button" class="rs-db" id="rsPrev" aria-label="Previous section">‹</button><button type="button" class="rs-db p" id="rsNext">Walk me through it</button></div>`;
@@ -374,11 +374,13 @@ async function rsOpen(){
   if(!need)return;
   if(!rsTasksReady()){if(typeof pwEnsureTasksFrame==='function')pwEnsureTasksFrame(()=>{});await rsWaitTasks(12000);d=rsData();rsPaint(st,d);}
   const ctx=rsContext(d);
-  const [a,b]=await Promise.all([
-    aiCall({mode:'ross',part:'main',name:aiName(),context:ctx}).then(j=>({ok:aiJson(j.text)})).catch(e=>({err:aiErrText(e)})),
-    aiCall({mode:'ross',part:'sheds',context:d.sheds.map(s=>`Shed ${s.id}: ${s.fact}`).join('\n')}).then(j=>({ok:aiJson(j.text)})).catch(e=>({err:aiErrText(e)}))]);
+  // v370: the whole farm report goes with the main request. When the worker has Claude set up it writes the whole
+  // morning report (shed notes included) in one request; otherwise the free AI writes it in two parts as before.
+  let rep='';try{if(typeof aiReportMd==='function')rep=aiReportMd();}catch(e){}
+  const a=await aiCall({mode:'ross',part:'main',name:aiName(),context:ctx,report:rep}).then(j=>({ok:aiJson(j.text),sheds:j.sheds&&j.sheds.sheds?j.sheds:null,by:j.engine==='claude'?String(j.model||'Claude'):'',cerr:String(j.claudeErr||'')})).catch(e=>({err:aiErrText(e)}));
+  const b=a.sheds?{ok:a.sheds}:await aiCall({mode:'ross',part:'sheds',context:d.sheds.map(s=>`Shed ${s.id}: ${s.fact}`).join('\n')}).then(j=>({ok:aiJson(j.text)})).catch(e=>({err:aiErrText(e)}));
   st=rsLoad();st.busy=false;
-  if(a.ok&&(a.ok.overview||a.ok.plan))st.main=a.ok;else st.err=a.err||'Plumo\'s notes didn\'t come through today';
+  if(a.ok&&(a.ok.overview||a.ok.plan)){st.main=a.ok;st.by=a.by||(a.cerr?'free AI — Claude didn\'t answer: '+(/billing|credit/i.test(a.cerr)?'credit used up':a.cerr.slice(0,80)):'free AI');}else st.err=a.err||'Plumo\'s notes didn\'t come through today';
   if(b.ok&&b.ok.sheds)st.sheds=b.ok;
   rsSave(st);
   if(m.classList.contains('open')){rsPaint(st,rsData(),true);const f=document.querySelector('#rsFace .rossR');if(f&&st.main){f.classList.add('crow');setTimeout(()=>f.classList.remove('crow'),950);}}
