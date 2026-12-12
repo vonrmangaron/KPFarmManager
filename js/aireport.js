@@ -42,7 +42,7 @@ function aiReportMd(){
   safe('Needs attention',()=>{
     out.push(H('Needs attention today'),'');
     const f=d&&d.facts||[],tone={r:'🔴 Urgent',a:'🟠 Soon',b:'🔵 Info',g:'🟢 Fine'};
-    if(!f.length)out.push('_Nothing flagged._');
+    if(!f.length)out.push('_Nothing flagged._','');
     else ['Today','Watch','Feed','Changeover & prep'].forEach(g=>{const l=f.filter(x=>x.grp===g);if(!l.length)return;out.push(`**${g}**`,...l.map(x=>`- ${tone[x.tone]||''} — ${x.text}${x.job?' _(job)_':''}`),'');});
     if(d&&d.trends&&d.trends.length)out.push('**Trends**',...d.trends.map(x=>'- '+x.text),'');
   });
@@ -82,9 +82,14 @@ function aiReportMd(){
     });
     out.push(arTable(['Shed','Status','Placed','Birds placed','Birds now','Mortality','Weight now','Standard','Forecast finish','Out'],rows),'');
     out.push('Weight "est." comes from the growth curve fitted to that shed\'s own weighings; the standard is '+stdName()+'. Mortality "since yesterday" is the change in the recorded total.','');
-    // Weigh-ins
-    const wi=[];(farmData.sheds||[]).forEach(s=>(s.inYardSamples||[]).filter(x=>x.date&&x.avgWeightKg>0).sort((a,b)=>dateOnly(b.date)-dateOnly(a.date)).slice(0,3).forEach(x=>wi.push([`Shed ${s.id}`,arD(x.date),`day ${sampleAge(s,x)}`,Number(x.avgWeightKg).toFixed(3)+' kg',x.birds?arN(x.birds):'',x.isOfficial?'plant (official)':'in-yard scale'])));
-    if(wi.length)out.push('**Latest weigh-ins (up to 3 per shed)**','',arTable(['Shed','Date','Age','Average','Birds','Source'],wi),'');
+    // Weighings (v369): every weighing this batch — shed scale on the grid days, other in-yard samples, plant (kill sheet)
+    const wi=[];(farmData.sheds||[]).forEach(s=>{if(!s.placementDate||s.closed)return;const L=[];
+      const tc=s.targetCurve||{};TARGET_DAYS.forEach(dd=>{if(Number(tc[dd])>0)L.push({age:dd,date:addDays(dateOnly(s.placementDate),dd),kg:Number(tc[dd]),src:'shed scale'});});
+      (s.inYardSamples||[]).filter(x=>x.date&&x.avgWeightKg>0).forEach(x=>{const a=sampleAge(s,x);if(!L.some(y=>y.age===a&&y.src==='shed scale'))L.push({age:a,date:dateOnly(x.date),kg:Number(x.avgWeightKg),birds:x.birds,src:x.isOfficial?'plant (official)':'shed scale'});});
+      (s.pickups||[]).filter(p=>p.date&&p.birds>0&&p.totalWeightKg>0&&!p.weightEstimated&&dateOnly(p.date)<=today).forEach(p=>L.push({age:ageInDays(s,dateOnly(p.date)),date:dateOnly(p.date),kg:p.totalWeightKg/p.birds,birds:p.birds,src:'plant (kill sheet)'}));
+      L.sort((a,b)=>a.age-b.age).forEach(x=>{const st=stdWeightKg(x.age);wi.push([`Shed ${s.id}`,arD(x.date),`day ${x.age}`,x.kg.toFixed(3)+' kg',st.toFixed(3)+' kg',st>0?Math.round(x.kg/st*100)+'%':'',x.birds?arN(x.birds):'',x.src]);});});
+    if(wi.length)out.push('**Weighings this batch (every shed, oldest first)**','',arTable(['Shed','Date','Age','Average','Standard','% of standard','Birds','Source'],wi),'',
+      'Shed scale = weighed in the shed. Plant = the kill sheet average for that pickup (birds after feed withdrawal and transport, so it can read a little different from the shed).','');
   });
 
   // Weight and density forecast
@@ -134,11 +139,14 @@ function aiReportMd(){
     const guide=(info,k)=>{const s=info.ref;if(!s)return 0;try{return Math.round(Math.max(0,liveAtStartOfDay(s,dateOnly(scDay(k))))*skovGuideMl(info.age)/1000);}catch(e){return 0;}};
     // Today so far, straight from SKOV
     const now=skov.now&&skov.now.sheds&&skov.now.day===T?skov.now:null;
+    const gAt=a=>{try{return tk&&typeof tk.guideAt==='function'?tk.guideAt(a):null;}catch(e){return null;}};
     if(now){
       const rows=scShedsOn(T).map(info=>{const v=scSkovFor(info.shed,T).v,g=guide(info,T);
-        return [`Shed ${info.shed}`,info.age,n1(v.mortality),n1(v.culled),v.water?arN(v.water):'',g?arN(g):'',pct(v.water,g),n1(v.tempHigh),n1(v.tempLow),n1(v.humidity)];});
+        const gd=gAt(info.age),bt=typeof scBatchTotal==='function'?scBatchTotal(info,T):null;
+        return [`Shed ${info.shed}`,info.age,n1(v.mortality),n1(v.culled),bt!=null?arN(bt):'',v.water?arN(v.water):'',g?arN(g):'',pct(v.water,g),n1(v.tempHigh),n1(v.tempLow),gd&&gd.temp!=null?gd.temp.toFixed(1):'',n1(v.humidity),gd&&gd.rh!=null?String(gd.rh):''];});
       out.push(`**Today from SKOV** (read ${now.at?fmt12(new Date(now.at)):'today'}):`,'',
-        arTable(['Shed','Day','Dead today','Culls today','Water last 24 h (L)','Water guide (L)','vs guide','Max temp °C','Min temp °C','Max humidity %'],rows),'');
+        arTable(['Shed','Day','Dead today','Culls today','SKOV dead + culls since placement','Water last 24 h (L)','Water guide (L)','vs guide','Max temp °C','Min temp °C','Guide temp °C','Max humidity %','Guide humidity %'],rows),'',
+        'Guide temp and humidity are the farm guide\'s set points for that age (Tasks › Farm guide), so the max/min temps can be read against them.','');
     }
     // Last 7 days: the applied card where there is one (the manager checked it), else SKOV's own figures for that day
     const days=[];for(let i=7;i>=1;i--)days.push(iso(addDays(today,-i)));
@@ -154,7 +162,7 @@ function aiReportMd(){
       arTable(['Day','Shed','Batch','Age','Dead','Culls','Water (L)','vs guide','Max temp °C','Min temp °C','Max humidity %','Ammonia ppm','Weight kg','Chlorine tank / line','Cull reason','Card'],rows),'');
     if(hasCards){const miss=scMissed();
       out.push(miss.length?`**Shed cards not applied yet:** ${miss.length} (${[...new Set(miss.map(x=>arD(scDay(x.date))))].join(' · ')}).`:'**Shed cards:** every day is applied.','');}
-    out.push('Dead and culls are that day\'s own counts (today = so far). Water, temperatures and humidity cover the last 24 hours for today, and the whole day (midnight to midnight) for past days. Max/min temp is the temperature the birds experience (SKOV "sensed"). "vs guide" compares water with SKOV\'s guide for the birds alive that morning. A "Card" marked Applied was checked by the manager in ProdWise; PMTS ✓ / iLeader ✓ means the filler script has put it into that system.','');
+    out.push('Dead and culls are that day\'s own counts (today = so far). Water, temperatures and humidity cover the last 24 hours for today, and the whole day (midnight to midnight) for past days. Max/min temp is the temperature the birds experience (SKOV "sensed"). "vs guide" compares water with the water guide (Ross 308 feed for the age × 1.8 = ml a bird a day) for the birds alive that morning; on hot days birds can drink up to double. A "Card" marked Applied was checked by the manager in ProdWise; PMTS ✓ / iLeader ✓ means the filler script has put it into that system.','');
   });
 
   // 4. Pickups
@@ -175,6 +183,7 @@ function aiReportMd(){
     const byWeek={};coming.forEach(r=>{const k=iso(addDays(r[0],-((r[0].getDay()+6)%7)));byWeek[k]=(byWeek[k]||0)+(Number(String(r[2]).replace(/,/g,''))||0);});
     out.push(`"Est. avg weight" is the plant weight the app forecasts for that pickup (from each shed's growth curve; a final pickup includes the farm's final-catch uplift of ${Math.round((finalUpliftFactor()-1)*100)}%). "App forecast" pickups are not booked yet: the app spreads the birds to keep density under the farm limits until clean-out.`,'');
     if(Object.keys(byWeek).length)out.push('Birds going out per week (Mon start): '+Object.entries(byWeek).sort().map(([k,n])=>`${arD(new Date(k+'T12:00:00'))} ${arN(n)}`).join(' · ')+'.','');
+    try{const fo=typeof foEvents==='function'?foEvents(30):[];if(fo.length)out.push('**Feed off (the morning before each shed\'s last pickup)**','',arTable(['Feed off','Sheds','Catch / kill sheet','Birds','Done'],fo.map(e=>[arD(new Date(e.date+'T12:00:00'))+' 7:00 AM',e.sheds.map(n=>'Shed '+n).join(', '),arD(new Date(e.kill+'T12:00:00')),e.birds?arN(e.birds):'',e.done?'yes':'not yet'])),'');}catch(e){}
     out.push('**Done this batch (newest first)**','',arTable(['Date','Shed','Birds','Average weight','Age','Type'],done.map(r=>[arD(r[0]),...r.slice(1)])),'');
   });
 
@@ -309,6 +318,16 @@ function aiReportMd(){
     '- **Days behind/ahead:** how many days younger or older a bird of this weight would be on the standard.',
     '- **Ring reading:** each silo is a cone (10 t) and 5 rings (8 t each); the manager reads the highest window still showing feed.',
     '- **Open / Closed / Held silo:** open = the birds eat from it; closed = has feed, used next; held = feed kept back (e.g. the last batch\'s leftover): counted as stock, not eaten until it opens.','');
+  // v369: how fresh each source is, and a contents list, right under the title
+  const fr=[];
+  try{if(skov.now&&skov.now.at)fr.push(`SKOV (dead, culls, water, climate) read ${skov.now.day===T?'today':arD(new Date(skov.now.day+'T12:00:00'))} at ${fmt12(new Date(skov.now.at))}`);else fr.push('SKOV: no reading loaded');}catch(e){}
+  try{const rr=[1,2,3,4].map(g=>{const r=latestReading(g);return r?`${pairLabel(g)} ${arD(r.date)} ${readingIsMorning(r)?'morning':'evening'}`:null;}).filter(Boolean);if(rr.length)fr.push('Latest silo readings: '+rr.join(' · '));}catch(e){}
+  try{const lw=(farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&dateOnly(s.placementDate)<=today).map(s=>{let best=null;const tc=s.targetCurve||{};TARGET_DAYS.forEach(dd=>{if(Number(tc[dd])>0&&(!best||dd>best))best=dd;});(s.inYardSamples||[]).forEach(x=>{if(x.date&&x.avgWeightKg>0){const a=sampleAge(s,x);if(!best||a>best)best=a;}});return `Shed ${s.id} ${best!=null?'day '+best:'none'}`;});if(lw.length)fr.push('Last shed weighing: '+lw.join(' · '));}catch(e){}
+  try{const lm=(farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&s.mortalityUpdatedAt).map(s=>dateOnly(s.mortalityUpdatedAt)).sort((a,b)=>a-b)[0];if(lm)fr.push('Mortality totals entered up to '+arD(lm)+' (oldest shed)');}catch(e){}
+  if(tk)fr.push('Tasks, problem reports and weather from Tasks, loaded with this report');
+  const heads=out.filter(l=>/^## \d+\. /.test(l)).map(l=>l.slice(3));
+  const intro=['**How fresh the data is**','',...fr.map(x=>'- '+x),'','**Contents:** '+heads.join(' · '),''];
+  const at=out.findIndex(l=>/^## 1\. /.test(l));if(at>0)out.splice(at,0,...intro);
   out.push('---','_Made by ProdWise for reading only. To change anything, the manager uses the app; this file is replaced when the farm changes._');
   return out.join('\n');
 }

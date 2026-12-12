@@ -920,16 +920,18 @@ console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','aireport.js'),'utf8'),ctx,{filename:'aireport.js'});passed++;}catch(e){failed++;console.log('  ✗ aireport.js:',e.message);}
   const c=run('aireport',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;const keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate}));
     const today=dateOnly(new Date()),tk=iso(today),y=iso(addDays(today,-1)),y2=iso(addDays(today,-2));
-    sh.forEach((s,i)=>{s.placementDate=addDays(today,-30);s.cleanoutDate=addDays(today,10);});
+    sh.forEach((s,i)=>{s.placementDate=addDays(today,-30);s.cleanoutDate=addDays(today,10);});const keepTc=sh[0].targetCurve;sh[0].targetCurve={7:0.2,14:0.52,21:null,28:null};
     sc.list={farmCode:'WKIRI01',start:iso(addDays(today,-3)),cards:{[y+'|'+sh[0].id]:{date:y,shed:sh[0].id,values:{mortality:'8',culled:'2',water:'13540',tempHigh:'29.1',tempLow:'23',humidity:'83',ammonia:'10',clTank:'5',clLine:'2',cullReason:'1 [Legs]'},at:Date.now()}},marks:{[y+'|'+sh[0].id]:{pmts:Date.now()}},defaults:null};
     skov.now={at:Date.now(),day:tk,sheds:{[sh[0].id]:{deadToday:9,culledToday:1,water24:12963.4,tMax:27.44,tMin:22.06,hMax:78.2}}};
     skov.whist={v:2,sheds:{[sh[1].id]:{[y2]:12000}},dead:{[sh[1].id]:{[y2]:5}},culled:{}};sc.climate={v:1,tmax:{},tmin:{},tair:{},hmax:{}};
     let md='';try{md=aiReportMd();}catch(e){md='ERR '+e.message;}
-    sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;});skov.now=null;skov.whist=null;sc.climate=null;sc.list=null;syncFarmName=keepFarm;
+    sh[0].targetCurve=keepTc;sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;});skov.now=null;skov.whist=null;sc.climate=null;sc.list=null;syncFarmName=keepFarm;
     const j=md.indexOf('## 5. Mortality'),mort=j<0?'':md.slice(j,md.indexOf('\\n## ',j+5));
-    const i=md.indexOf('Shed climate, water and the daily shed card');return {mort,sec:i<0?'':md.slice(i,md.indexOf('\\n## ',i+5)>0?md.indexOf('\\n## ',i+5):undefined),err:/could not be worked out/.test(md.slice(i,i+4000))};})()`);
-  ok(c&&c.sec&&!c.err&&/Today from SKOV/.test(c.sec)&&/\| Shed 1 \| 30 \| 9 \| 1 \| 12,963 \|/.test(c.sec)&&/\| 27 \| 22 \| 78\.2/.test(c.sec),'today: dead, culls, water, temps, humidity from SKOV');
+    const i=md.search(/## \\d+\\. Shed climate, water and the daily shed card/);return {mort,md,sec:i<0?'':md.slice(i,md.indexOf('\\n## ',i+5)>0?md.indexOf('\\n## ',i+5):undefined),err:/could not be worked out/.test(md.slice(i,i+4000))};})()`);
+  ok(c&&c.sec&&!c.err&&/Today from SKOV/.test(c.sec)&&/\| Shed 1 \| 30 \| 9 \| 1 \| [^|]* \| 12,963 \|/.test(c.sec)&&/\| 27 \| 22 \| [^|]* \| 78\.2/.test(c.sec),'today: dead, culls, water, temps, humidity from SKOV');
   ok(c&&/Shed 1 \|[^\n]*\| 8 \| 2 \| 13,540 \|[^\n]*\| 10 \|[^\n]*5 \/ 2 \| 1 \[Legs\] \| Applied, PMTS ✓/.test(c.sec),'an applied card goes in with its PMTS mark');
+  ok(c&&/How fresh the data is/.test(c.md)&&/SKOV \(dead, culls, water, climate\) read today/.test(c.md)&&/\*\*Contents:\*\* 1\. Needs attention today · 2\. Key numbers · 3\. Sheds/.test(c.md)&&c.md.indexOf('Contents:')<c.md.indexOf('## 1. '),'report opens with how fresh the data is and a contents list');
+  ok(c&&/Weighings this batch/.test(c.md)&&/\| Shed 1 \|[^\n]*\| day 14 \| 0\.520 kg \|[^\n]*\| shed scale \|/.test(c.md)&&/SKOV dead \+ culls since placement/.test(c.sec)&&/Guide temp °C/.test(c.sec)&&!/NaN|undefined/.test(c.md),'weighings table, SKOV batch total and guide temp columns; no NaN');
   ok(c&&/\| Shed 1 \|[^\n]*\| 8 \+ 2 \| 9 \+ 1 \|/.test(c.mort)&&/\| Shed 2 \|[^\n]*\| 5 \+ 0 \|/.test(c.mort)&&/\(so far\)/.test(c.mort)&&!/NaN|undefined/.test(c.mort),'mortality table: each day from the card, else SKOV (today so far), not the recorded-total change');
   ok(c&&/Shed 2 \|[^\n]*\| 5 \|[^\n]*12,000[^\n]*Not applied \(SKOV only\)/.test(c.sec)&&/not applied yet/.test(c.sec)&&!/NaN|undefined/.test(c.sec),'a day without a card uses SKOV’s own figures; missed cards listed; no NaN');
 }

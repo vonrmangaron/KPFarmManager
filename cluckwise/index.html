@@ -16714,7 +16714,11 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       .sort((a, b)=> String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 40)
       .map(x=> ({ label: rpLabel(x), by: x.createdBy || '', status: x.status, urgent: !!x.urgent, created: x.createdAt ? new Date(x.createdAt) : null,
         notes: String(x.notes || '').slice(0, 200), managerNotes: String(x.managerNotes || '').slice(0, 200) }));
-    return Object.assign({}, r, { next, doneWeek: { done: past.filter(t=> t.status === 'done').length, total: past.length }, reports: rep });
+    // the farm guide's set points for an age (v369: the AI report reads SKOV's temps against them)
+    const guideAtAge = age=>{ const c = guideCfg(settings.guide), a = Math.max(0, Number(age) || 0);
+      const t = window.CWGuide2 && window.CWGuide2.tempAt ? window.CWGuide2.tempAt(c.temp, a) : Number(guideAt(c.temp, a));
+      return { temp: Number.isFinite(t) ? t : null, rh: guideAt(c.rh, a), dark: guideAt(c.dark, a) }; };
+    return Object.assign({}, r, { next, doneWeek: { done: past.filter(t=> t.status === 'done').length, total: past.length }, reports: rep, guideAt: guideAtAge });
   };
   window.__cwOpen = (what)=>{ try{ closeOverlays(); }catch(e){}
     if(what === 'prep') openPrepBoard(null);
