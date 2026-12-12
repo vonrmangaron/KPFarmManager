@@ -8489,3 +8489,39 @@ body .group-view-head.gvh2::before{left:20px;top:50%;bottom:auto;width:12px;heig
 }
 @media (max-width:480px){.sc-f4{grid-template-columns:minmax(0,1fr)}.sc-two{grid-column:1/-1}.sc-f6{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.sc-ib,.sc-shed,.sc-btn{transition:none}}
+
+/* ── v367: Daily shed card in Tools + All sheds mortality (board MortGlance on 9NaUuBvPcPyPZrj74E2yZy) ── */
+@media (min-width:769px){
+  body.pwp-tools #sidebarNav .sb-link.sb-tooltab[data-tab]{display:flex!important}
+  body.pwp-sheds #sidebarNav .sb-link.sb-tooltab[data-tab]{display:none!important}
+}
+.sc-glbtn{border-color:var(--primary);background:var(--primary-soft);color:var(--primary-dark)}
+.sc-glbtn svg{flex:none}
+.sc-gl-ov{position:fixed;inset:0;z-index:1200;background:rgba(16,24,40,.45);display:flex;align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto}
+.sc-gl{width:100%;max-width:1000px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(16,24,40,.18);overflow:hidden;animation:scGlIn .2s ease-out}
+@keyframes scGlIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sc-gl-head{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
+.sc-gl-head>div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.sc-gl-head b{font:700 17px Sora,sans-serif}
+.sc-gl-head span{font-size:13px;color:var(--muted)}
+.sc-gl-scroll{overflow-x:auto}
+.sc-gl-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;min-width:720px}
+.sc-gl-t th{font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.sc-gl-t th:first-child,.sc-gl-t td:first-child{text-align:left;padding-left:24px}
+.sc-gl-t th.l,.sc-gl-t td.l,.sc-gl-t td.sc-gl-today{text-align:left}
+.sc-gl-t td{text-align:right;padding:0 12px;height:48px;border-bottom:1px solid var(--line);white-space:nowrap}
+.sc-gl-t tbody tr[data-sc-glshed]{cursor:pointer;transition:background .15s}
+.sc-gl-t tbody tr[data-sc-glshed]:hover,.sc-gl-t tbody tr[data-sc-glshed]:focus-visible{background:var(--surface-soft);outline:none}
+.sc-gl-bar{display:inline-block;height:8px;border-radius:4px;background:var(--line);vertical-align:middle;margin-right:8px}
+.sc-gl-t tr.top .sc-gl-bar{background:var(--primary)}
+.sc-gl-t tr.top td.sc-gl-today b{color:var(--primary-dark)}
+.sc-gl-t tr.tot td{font-weight:700;border-bottom:0;background:var(--surface-soft)}
+.sc-gl-foot,.sc-gl-empty{margin:0;padding:12px 24px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);line-height:1.5}
+@media (max-width:768px){
+  .sc-glbtn{order:3;width:100%;justify-content:center}
+  .sc-gl-ov{align-items:flex-end;padding:0}
+  .sc-gl{max-width:none;border-radius:16px 16px 0 0;max-height:85vh;overflow:auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .sc-gl-head{padding:16px;position:sticky;top:0;background:var(--surface);z-index:1}
+  .sc-gl-t th:first-child,.sc-gl-t td:first-child{padding-left:16px}
+}
+@media (prefers-reduced-motion:reduce){.sc-gl{animation:none}.sc-gl-t tbody tr[data-sc-glshed]{transition:none}}

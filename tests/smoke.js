@@ -932,6 +932,24 @@ console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
   ok(c&&/Shed 2 \|[^\n]*\| 5 \|[^\n]*12,000[^\n]*Not applied \(SKOV only\)/.test(c.sec)&&/not applied yet/.test(c.sec)&&!/NaN|undefined/.test(c.sec),'a day without a card uses SKOV’s own figures; missed cards listed; no NaN');
 }
 
+console.log('44. Daily shed card in Tools + All sheds mortality (2026-12-12)');
+{
+  const c=run('glance',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;const keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate,n:s.initialPopulation}));
+    const today=dateOnly(new Date()),tk=iso(today),y=iso(addDays(today,-1));
+    sh.forEach((s,i)=>{s.placementDate=addDays(today,-30);s.cleanoutDate=addDays(today,10);s.initialPopulation=50000;});
+    sc.list={farmCode:'WKIRI01',start:tk,cards:{[tk+'|'+sh[1].id]:{date:tk,shed:sh[1].id,values:{mortality:'4',culled:'1'},at:Date.now()}},marks:{},defaults:null};
+    const S={};sh.forEach((s,i)=>{S[s.id]={deadToday:i===2?25:3,culledToday:1,dead:900+i,culled:100};});
+    skov.now={at:Date.now(),day:tk,sheds:S};
+    skov.whist={v:2,sheds:{},dead:{[sh[0].id]:{[y]:7}},culled:{[sh[0].id]:{[y]:2}}};
+    sc.date=tk;sc.glance=true;const page=renderShedCardPage();const rows=scGlanceRows(tk);sc.glance=false;const page2=renderShedCardPage();
+    const nav=NAV_ITEMS.map(x=>x.id||x.section).join(',');
+    sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.initialPopulation=keep[i].n;});skov.now=null;skov.whist=null;sc.list=null;syncFarmName=keepFarm;
+    return {page,page2,nav,r0:rows[0],r1:rows[1],r2:rows[2],n:rows.length};})()`);
+  ok(c&&/TOOLS,feedloads,pickups,comparefeed,shedcard,history/.test(c.nav)&&/Tools › Daily shed card/.test(c.page2)&&/data-sc="glance"/.test(c.page2),'Daily shed card sits in Tools; the page has the All sheds mortality button');
+  ok(c&&c.n===8&&c.r0.d===3&&c.r0.c===1&&c.r0.t===4&&c.r0.yt===9&&c.r0.bt===1000&&Math.abs(c.r0.pct-2)<1e-9&&c.r1.t===5&&c.r1.applied,'each shed: dead, culls, today, the day before, batch total, % of placed; an applied card uses its own numbers');
+  ok(c&&/All sheds mortality/.test(c.page)&&/class="top" data-sc-glshed="3"/.test(c.page)&&/Farm<\/td>/.test(c.page)&&/1 of 8/.test(c.page)&&!/NaN|undefined/.test(c.page)&&!/sc-gl-ov/.test(c.page2),'the window: highest shed in amber, farm total, cards applied; closed = not drawn');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

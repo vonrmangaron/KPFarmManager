@@ -228,7 +228,7 @@ async function scApplyMissed(onlyShed){
 
 // ── The page ──
 function scIcon(d,sz){return `<svg viewBox="0 0 24 24" width="${sz||16}" height="${sz||16}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;}
-const SC_I={prev:'<path d="M15 6l-6 6 6 6"/>',next:'<path d="M9 6l6 6-6 6"/>',cal:'<path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',ok:'<path d="M5 12l5 5L20 7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/>',warn:'<path d="M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'};
+const SC_I={bars:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',prev:'<path d="M15 6l-6 6 6 6"/>',next:'<path d="M9 6l6 6-6 6"/>',cal:'<path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',ok:'<path d="M5 12l5 5L20 7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/>',warn:'<path d="M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'};
 function scStatus(k,info){
   const id=scId(k,info.shed),c=sc.list&&sc.list.cards&&sc.list.cards[id],m=sc.list&&sc.list.marks&&sc.list.marks[id]||{};
   if(!c)return {cls:'am',label:'To check',sub:scEdited(k,info.shed)?'edited · not applied':'SKOV filled · not applied',m};
@@ -238,7 +238,8 @@ function scDueNote(a){
   const t=[];if(scIsWeigh(a))t.push('weigh day');if(scIsAssess(a))t.push('Assess');if(scIs24h(a))t.push('24Hr checks');if(scIsCrop(a))t.push('crop count');
   return t.join(' · ');
 }
-function renderShedCardPage(){
+function renderShedCardPage(){return scPageInner()+(sc.glance?scGlanceHtml():'');}
+function scPageInner(){
   scEnsure();
   const today=scToday();if(!sc.date||sc.date>today)sc.date=today;
   if(!skovFarm())return `<div class="sc-page"><div class="sc-empty">Connect ProdWise to your farm first (Settings › Sync &amp; cloud).</div></div>`;
@@ -259,11 +260,11 @@ function scHeadHtml(){
   const k=sc.date||scToday(),isToday=k===scToday();
   const read=skov.now&&skov.now.at?`<span class="sc-read" title="SKOV's last read">${'<i></i>'}SKOV read ${escapeHtml(fmtClock(skov.now.at))}</span>`:'';
   const code=scFarmCode();
-  return `<div class="sc-head"><div class="sc-ht"><span class="sc-k">Batch › Daily shed card</span><h1>Daily shed card</h1></div>
+  return `<div class="sc-head"><div class="sc-ht"><span class="sc-k">Tools › Daily shed card</span><h1>Daily shed card</h1></div>
     <div class="sc-date"><button type="button" class="sc-ib" data-sc="prev" aria-label="Day before" title="Day before">${scIcon(SC_I.prev)}</button>
       <label class="sc-dl" title="Pick a day"><span>${escapeHtml(scDay(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}${isToday?' · today':''}</span><input type="date" value="${k}" max="${scToday()}" data-sc-date aria-label="Day"></label>
       <button type="button" class="sc-ib" data-sc="next" aria-label="Next day" title="Next day" ${isToday?'disabled':''}>${scIcon(SC_I.next)}</button></div>
-    <span class="sc-grow"></span>${read}<span class="sc-meta">${code?`Farm code <b>${escapeHtml(code)}</b>`:'<button type="button" class="sc-link" data-pw-goset="shedcard" title="Set the PMTS farm code">Set the farm code</button>'}</span></div>`;
+    <span class="sc-grow"></span><button type="button" class="sc-btn sc-glbtn" data-sc="glance" title="Dead and culls for every shed at once">${scIcon(SC_I.bars)}<span>All sheds mortality</span></button>${read}<span class="sc-meta">${code?`Farm code <b>${escapeHtml(code)}</b>`:'<button type="button" class="sc-link" data-pw-goset="shedcard" title="Set the PMTS farm code">Set the farm code</button>'}</span></div>`;
 }
 function scCodeWarn(){return scFarmCode()?'':`<div class="sc-note warn">${scIcon(SC_I.warn)}<span>Set your PMTS farm code (like WKIRI01) in <button type="button" class="sc-link" data-pw-goset="shedcard">Settings › Shed card filler</button>, so each card knows its PMTS record.</span></div>`;}
 function scMissBanner(){
@@ -372,6 +373,8 @@ document.addEventListener('input',e=>{
   const ap=card.querySelector('[data-sc="codeapply"]'),di=card.querySelector('[data-sc="codediscard"]');if(ap)ap.disabled=!dirty||!!sc.keyBusy;if(di)di.disabled=!dirty;
 });
 document.addEventListener('click',e=>{
+  if(sc.glance&&e.target.classList&&e.target.classList.contains('sc-gl-ov')){sc.glance=false;render();return;}
+  const gs=e.target.closest('[data-sc-glshed]');if(gs){sc.shed=Number(gs.dataset.scGlshed);sc.glance=false;sc.err='';sc.bad=[];render();return;}
   const sh=e.target.closest('[data-sc-shed]');if(sh){sc.shed=Number(sh.dataset.scShed);sc.err='';sc.bad=[];render();return;}
   const sg=e.target.closest('[data-sc-seg]');if(sg){const [f,x]=sg.dataset.scSeg.split('|');const id=scId(sc.date,sc.shed);sc.draft[id]=sc.draft[id]||{};sc.draft[id][f]=x;render();return;}
   const cs=e.target.closest('[data-sc-cshed]');if(cs){sc.catchShed=Number(cs.dataset.scCshed);render();return;}
@@ -379,6 +382,8 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-sc]');if(!b)return;
   const a=b.dataset.sc;
   if(a==='mkusual')return;
+  if(a==='glance'){sc.glance=true;render();setTimeout(()=>{const c=document.querySelector('.sc-gl [data-sc="glanceoff"]');if(c)c.focus();},0);return;}
+  if(a==='glanceoff'){sc.glance=false;render();return;}
   if(a==='prev'||a==='next'){const d=addDays(scDay(sc.date||scToday()),a==='prev'?-1:1);if(iso(d)<=scToday())sc.date=iso(d);sc.err='';sc.bad=[];render();return;}
   if(a==='apply'){scApply();return;}
   if(a==='usual'){const id=scId(sc.date,sc.shed),info=scShedsOn(sc.date).find(x=>x.shed===sc.shed);delete sc.draft[id];
@@ -443,3 +448,49 @@ function scSettingsHtml(){
     ${keyPart}
     ${sc.listState==='error'?`<p class="settings-section-desc skv-err">${escapeHtml(sc.listErr)}</p>`:''}</div>`;
 }
+
+// ── All sheds mortality (v367, mockup board MortGlance): dead + culls for every shed on the page's day ──
+const scNum=x=>x==null||String(x).trim()===''||!isFinite(+x)?null:Number(x);
+// Dead + culls since placement up to the end of day k: SKOV's batch total today, else the sum of SKOV's daily history
+function scBatchTotal(info,k){
+  const id=String(info.shed);
+  if(k===scToday()){const n=skov.now&&skov.now.sheds&&skov.now.day===k?skov.now.sheds[id]:null;const t=n?skovTotal(n):null;if(t!=null)return t;return info.ref&&info.ref.mortality!=null?Math.max(0,Number(info.ref.mortality)||0):null;}
+  const W=skov.whist||{},D=W.dead&&W.dead[id],C=W.culled&&W.culled[id];if(!D&&!C)return null;
+  let t=0,any=false;for(let d=new Date(info.placed);iso(d)<=k;d=addDays(d,1)){const x=iso(d),a=D&&D[x],b=C&&C[x];if(a!=null){t+=Number(a)||0;any=true;}if(b!=null){t+=Number(b)||0;any=true;}}
+  return any?t:null;
+}
+function scGlanceRows(k){
+  const y=iso(addDays(scDay(k),-1)),onY=scShedsOn(y);
+  return scShedsOn(k).map(info=>{
+    const v=scValues(info,k),d=scNum(v.mortality),c=scNum(v.culled);
+    const yi=onY.find(x=>x.shed===info.shed);let yt=null;
+    if(yi){const vy=scValues(yi,y),a=scNum(vy.mortality),b=scNum(vy.culled);if(a!=null||b!=null)yt=(a||0)+(b||0);}
+    const placed=info.ref?Number(info.ref.initialPopulation)||0:0,bt=scBatchTotal(info,k);
+    return {info,d,c,t:d==null&&c==null?null:(d||0)+(c||0),yt,bt,placed,pct:placed&&bt!=null?bt/placed*100:null,applied:!!(sc.list&&sc.list.cards&&sc.list.cards[scId(k,info.shed)])};
+  });
+}
+function scGlanceHtml(){
+  const k=sc.date||scToday(),isToday=k===scToday(),rows=scGlanceRows(k);
+  const n=x=>x==null?'–':Number(x).toLocaleString('en-US'),max=Math.max(0,...rows.map(r=>r.t||0));
+  const sum=f=>{const xs=rows.map(r=>r[f]).filter(x=>x!=null);return xs.length?xs.reduce((a,b)=>a+b,0):null;};
+  const pr=rows.filter(r=>r.placed&&r.bt!=null),fp=pr.length?pr.reduce((a,r)=>a+r.bt,0)/pr.reduce((a,r)=>a+r.placed,0)*100:null;
+  const when=isToday?`dead and culls today so far${skov.now&&skov.now.at&&skov.now.day===k?' · SKOV read '+fmtClock(skov.now.at):''}`:'dead and culls that day';
+  const body=rows.map(r=>{const top=max>0&&r.t===max;
+    return `<tr class="${top?'top':''}" data-sc-glshed="${r.info.shed}" tabindex="0" title="Open Shed ${r.info.shed}'s card"><td><b>Shed ${r.info.shed}</b></td><td>${r.info.age}</td><td>${n(r.d)}</td><td>${n(r.c)}</td>
+      <td class="sc-gl-today"><span class="sc-gl-bar" style="width:${r.t?Math.max(4,Math.round(r.t/max*96)):0}px"></span>${top?`<b>${n(r.t)}</b>`:n(r.t)}</td><td>${n(r.yt)}</td><td>${n(r.bt)}</td><td>${r.pct==null?'–':r.pct.toFixed(2)+'%'}</td>
+      <td><span class="sc-chip ${r.applied?'ok':'gr'}">${r.applied?'Applied':'Not yet'}</span></td></tr>`;}).join('');
+  const done=rows.filter(r=>r.applied).length;
+  return `<div class="sc-gl-ov"><section class="sc-gl" role="dialog" aria-modal="true" aria-label="All sheds mortality">
+    <div class="sc-gl-head"><div><b>All sheds mortality</b><span>${escapeHtml(scDay(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))} · ${escapeHtml(when)}</span></div>
+      <button type="button" class="sc-btn" data-sc="glanceoff" title="Close (Esc)">Close</button></div>
+    ${rows.length?`<div class="sc-gl-scroll"><table class="sc-gl-t"><thead><tr><th>Shed</th><th>Day</th><th>Dead</th><th>Culls</th><th class="l">${isToday?'Today':'That day'}</th><th>Day before</th><th>Batch total</th><th title="Batch total ÷ birds placed">% of placed</th><th>Card</th></tr></thead>
+      <tbody>${body}<tr class="tot"><td>Farm</td><td></td><td>${n(sum('d'))}</td><td>${n(sum('c'))}</td><td class="l">${n(sum('t'))}</td><td>${n(sum('yt'))}</td><td>${n(sum('bt'))}</td><td>${fp==null?'–':fp.toFixed(2)+'%'}</td><td>${done} of ${rows.length}</td></tr></tbody></table></div>`
+      :`<p class="sc-gl-empty">No shed has birds on this day.</p>`}
+    <p class="sc-gl-foot">The highest ${isToday?'today':'that day'} is in amber. Click a shed to open its card. Batch total = dead + culls since placement (SKOV). % of placed = batch total ÷ birds placed.</p>
+  </section></div>`;
+}
+document.addEventListener('keydown',e=>{
+  if(!sc.glance||typeof activeTab==='undefined'||activeTab!=='shedcard')return;
+  if(e.key==='Escape'){sc.glance=false;render();return;}
+  if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-sc-glshed]')){e.preventDefault();e.target.closest('[data-sc-glshed]').click();}
+});

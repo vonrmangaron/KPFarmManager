@@ -134,6 +134,7 @@ const NAV_ITEMS = [
   { id: 'feedloads', label: 'Feed Loads', icon: 'loads', modalBtnId: 'loadsBtn' },
   { id: 'pickups', label: 'Pickups', icon: 'pickups', modalBtnId: 'pickupsBtn' },
   { id: 'comparefeed', label: 'Compare Feed', icon: 'compare', modalBtnId: 'toolsCompareBtn' },
+  { id: 'shedcard', label: 'Daily shed card', icon: 'card', toolTab: true, title: 'Daily shed card: one entry per shed, filled into PMTS and iLeader by the Shed card filler' },
   { id: 'history', label: 'History', icon: 'history' },
   { id: 'farmsettings', label: 'Settings', icon: 'gear' },
   { section: 'APPS' },

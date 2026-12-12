@@ -358,7 +358,7 @@ function sidebarHtml() {
         ${navIcon(item.icon)}<span class="sb-link-label">${escapeHtml(item.label)}</span><span class="sb-link-meta">${chev}</span>
       </button>${open ? `<div class="sb-subnav">${subnav}</div>` : ''}`;
     }
-    return `<button class="sb-link${isActive?' active':''}" data-tab="${escapeAttr(item.id)}" type="button" title="${escapeAttr(item.label)}"${isActive?' aria-current="page"':''}>
+    return `<button class="sb-link${item.toolTab?' sb-tooltab':''}${isActive?' active':''}" data-tab="${escapeAttr(item.id)}" type="button" title="${escapeAttr(item.title||item.label)}"${isActive?' aria-current="page"':''}>
       ${navIcon(item.icon)}<span class="sb-link-label">${escapeHtml(item.label)}</span>${meta}
     </button>`;
   }).join('');

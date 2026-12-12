@@ -675,7 +675,6 @@ function renderPwBatchPanel(){
     <button type="button" class="sb-link${onHome?' active':''}" data-tab="home">${navIcon('home')}<span class="sb-link-label">Home</span></button>
     <button type="button" class="sb-link${on?' active':''}" data-tab="dashboard">${navIcon('grid')}<span class="sb-link-label">Result detail</span></button>
     <button type="button" class="sb-link${activeTab==='shedsetup'?' active':''}" data-tab="shedsetup">${navIcon('shed')}<span class="sb-link-label">Set up sheds</span></button>
-    <button type="button" class="sb-link${activeTab==='shedcard'?' active':''}" data-tab="shedcard" title="Daily shed card: one entry per shed, filled into PMTS and iLeader by the Shed card filler">${navIcon('card')}<span class="sb-link-label">Daily shed card</span></button>
     <button type="button" class="sb-link${activeTab==='placement'?' active':''}" data-tab="placement" title="Printable placement report: donors, DOC weight and birds per shed">${navIcon('print')}<span class="sb-link-label">Placement report</span></button></div>
     <button type="button" class="pwb-new" data-pwb-newbatch>${navIcon('refresh')}<span>New batch</span></button>`;
 }
@@ -727,7 +726,7 @@ function pwOneRailSync(r){
 function syncPwRail(){
   const r=document.getElementById('pwRail');if(!r)return;
   // One lit button: the section of the page you are on (the open panel shows itself)
-  const sec=toolPageOpen?'tools':PW_SHED_PAGES.includes(activeTab)?'sheds':(activeTab==='dashboard'||activeTab==='home'||activeTab==='shedcard')?'batch':activeTab;
+  const sec=toolPageOpen?'tools':PW_SHED_PAGES.includes(activeTab)?'sheds':activeTab==='shedcard'?'tools':(activeTab==='dashboard'||activeTab==='home')?'batch':activeTab;
   r.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===sec));
   const fbtn=r.querySelector('[data-pwr-farm]');if(fbtn)fbtn.classList.toggle('on',sec==='farmsettings'||sec==='account');
   // Like CluckWise: the button of the open panel is lit; with the panel shut, the section you are in gets a softer mark
