@@ -103,14 +103,24 @@ function aiReportMd(){
   safe('Mortality',()=>{
     const act=(farmData.sheds||[]).filter(s=>s.placementDate&&dateOnly(s.placementDate)<=today);if(!act.length)return;
     out.push(H('Mortality'),'');
-    const hist=typeof rsHist==='function'?rsHist():{},ks=Object.keys(hist).filter(k=>k<T).sort().slice(-7);
-    const days=ks.concat([T]);
-    const rows=act.map(s=>{const pop=Number(s.initialPopulation)||0,m=Math.max(0,Number(s.mortality)||0);
-      const tot=days.map(k=>k===T?m:(hist[k]&&hist[k].mort?hist[k].mort[s.id]:null));
-      const daily=days.slice(1).map((k,i)=>tot[i+1]!=null&&tot[i]!=null?tot[i+1]-tot[i]:null);
-      return [`Shed ${s.id}`,arN(m),pop?(m/pop*100).toFixed(2)+'%':'',...daily.map(x=>x==null?'':String(x)),s.mortalityUpdatedAt?arD(s.mortalityUpdatedAt):'',`${Number(s.mortalityRatePercent!=null?s.mortalityRatePercent:DEFAULT_MORT_RATE_PCT)}%/day`];});
-    out.push(arTable(['Shed','Total','% of placed',...days.slice(1).map(k=>arD(new Date(k+'T12:00:00'))),'Last entered','Forecast rate'],rows),'');
-    out.push('Daily numbers are the change in each shed\'s recorded total between the days this device saw it (blank = not seen that day). "Forecast rate" is the daily mortality the forecast assumes from here.','');
+    // v368: each day's own count — the applied shed card, else SKOV's figures for that day (today = SKOV so far).
+    // Only when neither has the day does it fall back to the change in the recorded total between the days this
+    // device saw it (marked *), which used to show 0 for days the app wasn't opened and a catch-up the next day.
+    const hist=typeof rsHist==='function'?rsHist():{};
+    const days=[];for(let i=6;i>=0;i--)days.push(iso(addDays(today,-i)));
+    const cards=typeof sc!=='undefined'&&sc.list&&sc.list.cards||{};
+    const own=(s,k)=>{
+      const c=cards[typeof scId==='function'?scId(k,s.id):''],v=c?c.values||{}:(typeof scSkovFor==='function'&&typeof skov!=='undefined'?scSkovFor(s.id,k).v:{});
+      if(v.mortality==null&&v.culled==null)return null;
+      const d=Number(v.mortality)||0,cu=Number(v.culled)||0;return `${d} + ${cu}`;
+    };
+    const tot=(s,k)=>k===T?Math.max(0,Number(s.mortality)||0):(hist[k]&&hist[k].mort?hist[k].mort[s.id]:null);
+    const rows=act.map(s=>{const pop=Number(s.initialPopulation)||0,m=Math.max(0,Number(s.mortality)||0),pl=iso(dateOnly(s.placementDate));
+      const daily=days.map(k=>{if(k<pl)return '';const o=own(s,k);if(o!=null)return o;
+        const a=tot(s,k),b=tot(s,iso(addDays(parseExcelDate(k),-1)));return a!=null&&b!=null?`${a-b}*`:'';});
+      return [`Shed ${s.id}`,arN(m),pop?(m/pop*100).toFixed(2)+'%':'',...daily,s.mortalityUpdatedAt?arD(s.mortalityUpdatedAt):'',`${Number(s.mortalityRatePercent!=null?s.mortalityRatePercent:DEFAULT_MORT_RATE_PCT)}%/day`];});
+    out.push(arTable(['Shed','Total','% of placed',...days.map(k=>arD(parseExcelDate(k))+(k===T?' (so far)':'')),'Last entered','Forecast rate'],rows),'');
+    out.push('Each day is "dead + culls" for that day: the applied daily shed card where there is one, else SKOV\'s own count (today = so far, at the time of the SKOV reading). A number with * is the change in the recorded total instead (no card or SKOV figure that day); blank = no figure. "Total" is the recorded total since placement. "Forecast rate" is the daily mortality the forecast assumes from here.','');
   });
 
   // SKOV climate/water + the daily shed card (v364)

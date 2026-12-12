@@ -926,9 +926,11 @@ console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
     skov.whist={v:2,sheds:{[sh[1].id]:{[y2]:12000}},dead:{[sh[1].id]:{[y2]:5}},culled:{}};sc.climate={v:1,tmax:{},tmin:{},tair:{},hmax:{}};
     let md='';try{md=aiReportMd();}catch(e){md='ERR '+e.message;}
     sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;});skov.now=null;skov.whist=null;sc.climate=null;sc.list=null;syncFarmName=keepFarm;
-    const i=md.indexOf('Shed climate, water and the daily shed card');return {sec:i<0?'':md.slice(i,md.indexOf('\\n## ',i+5)>0?md.indexOf('\\n## ',i+5):undefined),err:/could not be worked out/.test(md.slice(i,i+4000))};})()`);
+    const j=md.indexOf('## 5. Mortality'),mort=j<0?'':md.slice(j,md.indexOf('\\n## ',j+5));
+    const i=md.indexOf('Shed climate, water and the daily shed card');return {mort,sec:i<0?'':md.slice(i,md.indexOf('\\n## ',i+5)>0?md.indexOf('\\n## ',i+5):undefined),err:/could not be worked out/.test(md.slice(i,i+4000))};})()`);
   ok(c&&c.sec&&!c.err&&/Today from SKOV/.test(c.sec)&&/\| Shed 1 \| 30 \| 9 \| 1 \| 12,963 \|/.test(c.sec)&&/\| 27 \| 22 \| 78\.2/.test(c.sec),'today: dead, culls, water, temps, humidity from SKOV');
   ok(c&&/Shed 1 \|[^\n]*\| 8 \| 2 \| 13,540 \|[^\n]*\| 10 \|[^\n]*5 \/ 2 \| 1 \[Legs\] \| Applied, PMTS ✓/.test(c.sec),'an applied card goes in with its PMTS mark');
+  ok(c&&/\| Shed 1 \|[^\n]*\| 8 \+ 2 \| 9 \+ 1 \|/.test(c.mort)&&/\| Shed 2 \|[^\n]*\| 5 \+ 0 \|/.test(c.mort)&&/\(so far\)/.test(c.mort)&&!/NaN|undefined/.test(c.mort),'mortality table: each day from the card, else SKOV (today so far), not the recorded-total change');
   ok(c&&/Shed 2 \|[^\n]*\| 5 \|[^\n]*12,000[^\n]*Not applied \(SKOV only\)/.test(c.sec)&&/not applied yet/.test(c.sec)&&!/NaN|undefined/.test(c.sec),'a day without a card uses SKOV’s own figures; missed cards listed; no NaN');
 }
 
