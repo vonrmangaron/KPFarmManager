@@ -11,6 +11,17 @@
 //              water meter 1, birds dead and birds culled per day, from SKOV's own history (back to day 1 of the batch).
 //              SKOV stamps a day's total at the midnight that ends it, so the value stamped 11 Dec 00:00 is 10 Dec's.
 //              Kept here for 6 hours. Three calls a shed (24 for 8 sheds), under the 50-call limit of a worker run.
+//   climate    { farm, from }              → { at, from, v:1, tmax:{ "1":{ day: °C } }, tmin:{…}, tair:{…}, hmax:{…} }
+//              per day: max and min temperature as the birds feel it (Sensed), max house temperature, max humidity.
+//              For the Daily shed card's missed days. Four calls a shed (32 for 8 sheds), kept 6 hours.
+//
+// Daily shed cards (2026-12-12, mockup 9NaUuBvPcPyPZrj74E2yZy): ProdWise sends each card you Apply; the Shed card filler
+// script on the PMTS and iLeader pages reads them back with its own read-only key and fills the forms (you press Save).
+//   cardsave   { farm, farmCode?, defaults?, start?, cards:[card…], remove?:[id] }   manager · each card by date + shed (21 days)
+//   cardlist   { farm }                            manager · → { at, farmCode, defaults, start, cards:{ "YYYY-MM-DD|3": card }, marks, keyOn }
+//   cardkey    { farm, off? }                      manager · a new read-only key for the script (shown once) / off
+//   cards      { farm }  header X-Card-Key         the script · → { farmCode, cards, marks } (read only)
+//   cardmark   { farm, id, sys }  X-Card-Key       the script · notes "filled in PMTS / iLeader" for a card
 //
 // The login: the manager types it once in ProdWise › Settings › SKOV FarmOnline. It comes here over HTTPS, is tried
 // against FarmOnline, then saved encrypted with AES-256-GCM. The key is the SKOV_SECRET secret below, which never
@@ -38,7 +49,8 @@ const NAMES = ['DayNumber', 'BatchName', 'BroilerGroupDeadAsHatched', 'BroilerGr
   'BroilerGroupDeadSinceMidnightAsHatched', 'BroilerGroupCulledSinceMidnightAsHatched',
   'BroilerGroupDeadYesterdayAsHatched', 'BroilerGroupCulledYesterdayAsHatched',
   'BroilerGroupTotalStockedAsHatched', 'BroilerGroupRemovedAsHatched', 'BirdsAliveAsHatched', 'BroilerGroupMortalityAsHatched',
-  'WaterMeter24h1', 'WaterMeterYesterday1'];
+  'WaterMeter24h1', 'WaterMeterYesterday1',
+  'MaxSensedTemp24h', 'MinSensedTemp24h', 'MaxTemperatureSinceMidnight', 'MaxHumidity24h'];
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -49,12 +61,14 @@ async function getJson(kv, k) { const v = await kv.get(k); try { return v ? JSON
 const putJson = (kv, k, v) => kv.put(k, JSON.stringify(v));
 const loginKey = farm => `login:${farm}`, nowKey = farm => `now:${farm}`, histKey = farm => `hist:${farm}`, waterKey = farm => `water:${farm}`;
 const WATER_KEEP_MS = 6 * 3600e3;
+const climateKey = farm => `climate:${farm}`, cardsKey = farm => `cards:${farm}`, cardKeyKey = farm => `cardkey:${farm}`;
+const CARD_KEEP_DAYS = 21, CARD_MAX_BODY = 96 * 1024;
 
 function corsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Farm-Device, X-Farm-Key',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Farm-Device, X-Farm-Key, X-Card-Key',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
@@ -122,6 +136,7 @@ function shedsFrom(locations) {
   return out;
 }
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+const r1 = v => num(v) != null ? Math.round(num(v) * 10) / 10 : null;
 // The controller's own date and time: "2026-12-11T17:08:01+08:00" → "2026-12-11"
 const stampDay = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? String(s).slice(0, 10) : new Date().toISOString().slice(0, 10);
 const prevDay = k => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
@@ -155,6 +170,10 @@ async function readFarm(env, farm) {
       else if (k === 'WaterMeter24h1') s.water24 = num(raw) != null ? Math.round(num(raw) * 10) / 10 : null;
       else if (k === 'WaterMeterYesterday1') s.waterY = num(raw) != null ? Math.round(num(raw) * 10) / 10 : null;
       else if (k === 'BroilerGroupMortalityAsHatched') s.skovPct = num(raw) != null ? Math.round(num(raw) * 100) / 100 : null;
+      else if (k === 'MaxSensedTemp24h') s.tMax = r1(raw);
+      else if (k === 'MinSensedTemp24h') s.tMin = r1(raw);
+      else if (k === 'MaxTemperatureSinceMidnight') s.tAir = r1(raw);
+      else if (k === 'MaxHumidity24h') s.hMax = r1(raw);
     }
     const now = { at: Date.now(), stamp, day: stampDay(stamp), sheds };
     await Promise.all([putJson(env.SKOV, nowKey(farm), now), saveDay(env, farm, now)]);
@@ -218,6 +237,56 @@ async function waterHistory(env, farm, from) {
   return out;
 }
 
+// Max/min experienced temperature, max house temperature and max humidity per day (for missed days)
+async function climateHistory(env, farm, from) {
+  const today = new Date().toISOString().slice(0, 10);
+  const min = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) || from > today) from = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
+  if (from < min) from = min;
+  const cached = await getJson(env.SKOV, climateKey(farm));
+  if (cached && cached.v === 1 && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
+  const rec = await getJson(env.SKOV, loginKey(farm));
+  if (!rec) { const e = new Error('Not connected to SKOV'); e.notConnected = true; throw e; }
+  let login;
+  try { login = await unseal(env, farm, rec.box); } catch (e) { throw new Error('The saved login could not be opened (SKOV_SECRET changed?). Connect again.'); }
+  const ids = shedsFrom(await skovGet(rec.site, login, 'locations'));
+  const end = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+  const n = Math.min(200, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
+  const out = { at: Date.now(), from, v: 1, tmax: {}, tmin: {}, tair: {}, hmax: {} };
+  const series = async (loc, name) => {
+    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}&category=BroilerProdCategory&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
+    const k = (j || []).find(x => x && x.Values && x.TimeStamps) || {}, days = {};
+    (k.Values || []).forEach((v, i) => { const ts = String((k.TimeStamps || [])[i] || ''), val = num(v); if (/^\d{4}-\d{2}-\d{2}/.test(ts) && val != null) days[prevDay(ts.slice(0, 10))] = Math.round(val * 10) / 10; });
+    return days;
+  };
+  await Promise.all(Object.entries(ids).map(async ([loc, id]) => {
+    const [a, b2, c, d] = await Promise.all(['MaxSensedTempPerDay', 'MinSensedTempPerDay', 'MaxTemperaturePerDay', 'MaxHumidityPerDay'].map(nm => series(loc, nm).catch(() => ({}))));
+    out.tmax[id] = a; out.tmin[id] = b2; out.tair[id] = c; out.hmax[id] = d;
+  }));
+  await putJson(env.SKOV, climateKey(farm), out);
+  return out;
+}
+
+// ---------- Daily shed cards ----------
+const cleanCode = s => String(s || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+const CARD_FIELDS = /^[a-zA-Z][a-zA-Z0-9]{0,23}$/;
+function cleanCard(c) {
+  if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.date || '')) || !/^\d{1,2}$/.test(String(c.shed || ''))) return null;
+  const values = {};
+  for (const [k, v] of Object.entries(c.values || {}).slice(0, 80)) if (CARD_FIELDS.test(k) && v != null && v !== '') values[k] = clip(v, 120);
+  return { date: c.date, shed: String(Number(c.shed)), batch: clip(c.batch, 20), entity: clip(c.entity, 40), age: num(c.age), values, at: num(c.at) || Date.now(), by: clip(c.by, 60) };
+}
+function trimCards(rec) {
+  const cut = new Date(Date.now() - CARD_KEEP_DAYS * 864e5).toISOString().slice(0, 10);
+  for (const id of Object.keys(rec.cards)) if (id.slice(0, 10) < cut) { delete rec.cards[id]; delete rec.marks[id]; }
+  for (const id of Object.keys(rec.marks)) if (!rec.cards[id]) delete rec.marks[id];
+}
+async function cardRole(request, env, farm) {
+  const key = request.headers.get('X-Card-Key') || '';
+  const rec = await getJson(env.SKOV, cardKeyKey(farm));
+  return !!(key && rec && rec.hash && rec.hash === await sha256(key));
+}
+
 async function status(env, farm) {
   const rec = await getJson(env.SKOV, loginKey(farm));
   if (!rec) return { connected: false };
@@ -231,10 +300,21 @@ async function handle(request, env, ctx) {
   const action = url.searchParams.get('action') || '';
   if (!env.SKOV || !env.SKOV_SECRET || !env.KEYS) return { s: 501, b: { error: 'The SKOV worker is not set up yet (SKOV storage, KEYS or SKOV_SECRET missing)', setup: true } };
   const text = await request.text();
-  if (text.length > MAX_BODY) return { s: 413, b: { error: 'Too big' } };
+  if (text.length > (action === 'cardsave' ? CARD_MAX_BODY : MAX_BODY)) return { s: 413, b: { error: 'Too big' } };
   let b = {}; try { b = text ? JSON.parse(text) : {}; } catch (e) { return { s: 400, b: { error: 'Bad JSON' } }; }
   const farm = slug(b.farm);
   if (!farm) return { s: 400, b: { error: 'No farm' } };
+  // The Shed card filler script: its own read-only key, no phone sign-in
+  if (action === 'cards' || action === 'cardmark') {
+    if (!(await cardRole(request, env, farm))) return { s: 401, b: { error: 'The ProdWise key is wrong or was turned off. Make a new one in ProdWise › Settings › Shed card filler.', badKey: true } };
+    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    if (action === 'cards') { trimCards(rec); return { s: 200, b: { at: rec.at || null, farmCode: rec.farmCode || '', cards: rec.cards, marks: rec.marks } }; }
+    const id = String(b.id || ''), sys = b.sys === 'ileader' ? 'ileader' : b.sys === 'pmts' ? 'pmts' : '';
+    if (!sys || !rec.cards[id]) return { s: 400, b: { error: 'No such card' } };
+    rec.marks[id] = { ...(rec.marks[id] || {}), [sys]: Date.now() };
+    await putJson(env.SKOV, cardsKey(farm), rec);
+    return { s: 200, b: { ok: true, marks: rec.marks[id] } };
+  }
   const role = await phoneRole(request, env, farm);
   if (role === 'nopw') return { s: 403, b: { error: 'Turn on the farm passwords first (Settings › Security).', needPw: true } };
   if (!role) return { s: 401, b: { error: 'Sign in to this farm with the manager password first.', needKey: true } };
@@ -252,7 +332,7 @@ async function handle(request, env, ctx) {
     try { await readFarm(env, farm); } catch (e) {}
     return { s: 200, b: { ok: true, ...(await status(env, farm)) } };
   }
-  if (action === 'disconnect') { await env.SKOV.delete(loginKey(farm)); await env.SKOV.delete(nowKey(farm)); await env.SKOV.delete(waterKey(farm)); return { s: 200, b: { ok: true, connected: false } }; }
+  if (action === 'disconnect') { await env.SKOV.delete(loginKey(farm)); await env.SKOV.delete(nowKey(farm)); await env.SKOV.delete(waterKey(farm)); await env.SKOV.delete(climateKey(farm)); return { s: 200, b: { ok: true, connected: false } }; }
   if (action === 'now') {
     const last = await getJson(env.SKOV, nowKey(farm));
     const age = last ? Date.now() - last.at : Infinity;
@@ -267,6 +347,42 @@ async function handle(request, env, ctx) {
     catch (e) { return e.notConnected ? { s: 200, b: { connected: false } } : { s: 502, b: { error: clip(e.message, 200) } }; }
   }
   if (action === 'history') return { s: 200, b: (await getJson(env.SKOV, histKey(farm))) || { start: null, days: {} } };
+  if (action === 'climate') {
+    try { return { s: 200, b: await climateHistory(env, farm, b.from) }; }
+    catch (e) { return e.notConnected ? { s: 200, b: { connected: false } } : { s: 502, b: { error: clip(e.message, 200) } }; }
+  }
+  if (action === 'cardsave') {
+    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    let n = 0;
+    for (const c of (Array.isArray(b.cards) ? b.cards : []).slice(0, 200)) {
+      const x = cleanCard(c); if (!x) continue;
+      const id = x.date + '|' + x.shed;
+      const old = rec.cards[id];
+      // a changed card has to be filled again
+      if (old && JSON.stringify(old.values) !== JSON.stringify(x.values)) delete rec.marks[id];
+      rec.cards[id] = x; n++;
+    }
+    for (const id of (Array.isArray(b.remove) ? b.remove : []).slice(0, 200)) { delete rec.cards[String(id)]; delete rec.marks[String(id)]; }
+    if (b.farmCode != null) rec.farmCode = cleanCode(b.farmCode);
+    if (b.defaults && typeof b.defaults === 'object') { const d = {}; for (const [k, v] of Object.entries(b.defaults).slice(0, 40)) if (CARD_FIELDS.test(k) && v != null) d[k] = clip(v, 60); rec.defaults = d; }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.start || '')) && (!rec.start || b.start < rec.start)) rec.start = b.start;
+    rec.at = Date.now(); trimCards(rec);
+    await putJson(env.SKOV, cardsKey(farm), rec);
+    return { s: 200, b: { ok: true, saved: n, farmCode: rec.farmCode || '', marks: rec.marks } };
+  }
+  if (action === 'cardlist') {
+    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const k = await getJson(env.SKOV, cardKeyKey(farm));
+    trimCards(rec);
+    return { s: 200, b: { at: rec.at || null, farmCode: rec.farmCode || '', defaults: rec.defaults || null, start: rec.start || null, cards: rec.cards, marks: rec.marks, keyOn: !!(k && k.hash), keyAt: k ? k.at : null } };
+  }
+  if (action === 'cardkey') {
+    if (b.off) { await env.SKOV.delete(cardKeyKey(farm)); return { s: 200, b: { ok: true, keyOn: false } }; }
+    const raw = crypto.getRandomValues(new Uint8Array(24));
+    const key = b64(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await putJson(env.SKOV, cardKeyKey(farm), { hash: await sha256(key), at: Date.now(), by: clip(b.name, 60) });
+    return { s: 200, b: { ok: true, key, keyOn: true } };
+  }
   return { s: 400, b: { error: 'Unknown action' } };
 }
 

@@ -675,6 +675,7 @@ function renderPwBatchPanel(){
     <button type="button" class="sb-link${onHome?' active':''}" data-tab="home">${navIcon('home')}<span class="sb-link-label">Home</span></button>
     <button type="button" class="sb-link${on?' active':''}" data-tab="dashboard">${navIcon('grid')}<span class="sb-link-label">Result detail</span></button>
     <button type="button" class="sb-link${activeTab==='shedsetup'?' active':''}" data-tab="shedsetup">${navIcon('shed')}<span class="sb-link-label">Set up sheds</span></button>
+    <button type="button" class="sb-link${activeTab==='shedcard'?' active':''}" data-tab="shedcard" title="Daily shed card: one entry per shed, filled into PMTS and iLeader by the Shed card filler">${navIcon('card')}<span class="sb-link-label">Daily shed card</span></button>
     <button type="button" class="sb-link${activeTab==='placement'?' active':''}" data-tab="placement" title="Printable placement report: donors, DOC weight and birds per shed">${navIcon('print')}<span class="sb-link-label">Placement report</span></button></div>
     <button type="button" class="pwb-new" data-pwb-newbatch>${navIcon('refresh')}<span>New batch</span></button>`;
 }
@@ -726,7 +727,7 @@ function pwOneRailSync(r){
 function syncPwRail(){
   const r=document.getElementById('pwRail');if(!r)return;
   // One lit button: the section of the page you are on (the open panel shows itself)
-  const sec=toolPageOpen?'tools':PW_SHED_PAGES.includes(activeTab)?'sheds':(activeTab==='dashboard'||activeTab==='home')?'batch':activeTab;
+  const sec=toolPageOpen?'tools':PW_SHED_PAGES.includes(activeTab)?'sheds':(activeTab==='dashboard'||activeTab==='home'||activeTab==='shedcard')?'batch':activeTab;
   r.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===sec));
   const fbtn=r.querySelector('[data-pwr-farm]');if(fbtn)fbtn.classList.toggle('on',sec==='farmsettings'||sec==='account');
   // Like CluckWise: the button of the open panel is lit; with the panel shut, the section you are in gets a softer mark
@@ -940,7 +941,7 @@ async function organiseCloudFiles(btn){
 // Account (profile, security) lives here too: the Account buttons open Settings › Account.
 // Works without a batch loaded (Account, Sync, App pages); production pages then say so.
 const SET_GROUPS=[   // regrouped 2026-12-07 (approved mockup round 2); page keys unchanged
-  ['Farm & Sheds',[['profile','Farm profile','Your farm’s name, its manager and the silo numbers. Shared by Production, Tasks and the Crew app.'],['pairs','Per pair & shed','Scale corrections and normal daily mortality, shed by shed.'],['security','Security','Passwords keep your farm’s data to you and your crew.'],['skov','SKOV FarmOnline','Dead and culled straight from your SKOV controllers. The login is kept encrypted on the server.'],['workers','Crew workers','Who uses the Crew app on your farm.']]],
+  ['Farm & Sheds',[['profile','Farm profile','Your farm’s name, its manager and the silo numbers. Shared by Production, Tasks and the Crew app.'],['pairs','Per pair & shed','Scale corrections and normal daily mortality, shed by shed.'],['security','Security','Passwords keep your farm’s data to you and your crew.'],['skov','SKOV FarmOnline','Dead and culled straight from your SKOV controllers. The login is kept encrypted on the server.'],['shedcard','Shed card filler','Your PMTS farm code and the key the Shed card filler script uses to read your daily shed cards.'],['workers','Crew workers','Who uses the Crew app on your farm.']]],
   ['Silos & Feed',[['feed','Feed forecast','How the feed forecast plans deliveries. Your recorded readings never change.']]],
   ['Flock & Placement',[['weights','Weights & result','The target weight and how shed weights turn into plant weights.'],['pickups','Pickup planning','When sheds are thinned and how many pickups to plan. Logged pickups never change.'],['batches','Batches & history','Past batches and the farm’s results over time.']]],
   ['Alerts',[['alerts','Alerts','What ProdWise tells you about, in Production and in Tasks.'],['notify','Phone notifications','Phone notifications for you and the crew: quiet hours, schedule and recipients.']]],
@@ -948,11 +949,11 @@ const SET_GROUPS=[   // regrouped 2026-12-07 (approved mockup round 2); page key
   ['Data & Backup',[['sync','Sync & cloud','Where this farm’s files live and how this device syncs.'],['backup','Backup & reports','Copies and reports for both sections in one place.'],['about','About','Version and credits.']]]
 ];
 // Icon and one short line per page, for the menu and the phone's Settings home
-const SET_META={profile:['home','Name, manager, silo numbers'],pairs:['grid','Scale and normal mortality'],security:['lock','Passwords and devices'],skov:['skull','Mortality from the controllers'],workers:['users','Who uses the Crew app'],
+const SET_META={profile:['home','Name, manager, silo numbers'],pairs:['grid','Scale and normal mortality'],security:['lock','Passwords and devices'],skov:['skull','Mortality from the controllers'],shedcard:['card','PMTS and iLeader filler'],workers:['users','Who uses the Crew app'],
   feed:['silo','Accuracy, safety stock, trucks'],weights:['trend','Target weight, shed to plant weight'],pickups:['truck','Thinning density, pickups'],batches:['archive','Past batches and results'],
   alerts:['bell','What the app tells you about'],notify:['phone','Quiet hours and who gets them'],appearance:['display','Theme, text size, units'],calendar:['cal','What opens first'],weather:['cloud','Forecast location'],
   sync:['sync','Farm folder, this device'],backup:['down','Copies, PDF and Excel'],about:['info','Version and credits']};
-const SET_IC={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+const SET_IC={card:'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',silo:'M6 21V8a6 6 0 0 1 12 0v13M4 21h16M6 13h12',
   trend:'M3 17l6-6 4 4 8-8M15 7h6v6',truck:'M1 6h13v10H1zM14 10h4l3 3v3h-7M5.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
   archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',phone:'M7 2h10v20H7zM11 18h2',display:'M3 4h18v12H3zM8 20h8M12 16v4',
@@ -997,7 +998,7 @@ function setPageInfo(k){for(const [g,items] of SET_GROUPS){const it=items.find(x
 function setOffCount(k){if(!farmData||!SET_SEC[k])return 0;const keys=new Set(FS_ITEMS.filter(i=>i.sec===SET_SEC[k]).map(i=>i.key));return farmSettingsNotNormal().filter(o=>keys.has(o.key)).length;}
 // words each page answers to in the search box (its name, its group and the settings on it)
 function setKeywords(k){const p=setPageInfo(k);let w=[p.label,p.group,p.sub];if(SET_SEC[k])w=w.concat(FS_ITEMS.filter(i=>i.sec===SET_SEC[k]).map(i=>i.label+' '+(i.hint||'')));
-  const extra={notify:'notifications push phone quiet hours your day reminder crew alerts test',appearance:'display theme dark light text size font units kg tonnes feed batch labels icons',calendar:'opening view month day agenda board',weather:'weather location units forecast',workers:'crew farm password joined invite',backup:'backup restore export import excel pdf csv checklist report download',profile:'farm name manager silo numbers',security:'password lock unlock devices sign out crew',skov:'skov farmonline controller mortality dead culled morts login climate',pairs:'scale mortality morts shed',sync:'cloud folder disconnect switch farm sync now download excel',batches:'farm history past batch results',alerts:'notifications reminders overdue reports silos shed performance empty shed close',about:'version credits'}[k]||'';
+  const extra={notify:'notifications push phone quiet hours your day reminder crew alerts test',appearance:'display theme dark light text size font units kg tonnes feed batch labels icons',calendar:'opening view month day agenda board',weather:'weather location units forecast',workers:'crew farm password joined invite',backup:'backup restore export import excel pdf csv checklist report download',profile:'farm name manager silo numbers',security:'password lock unlock devices sign out crew',skov:'skov farmonline controller mortality dead culled morts login climate',shedcard:'pmts ileader shed card filler script tampermonkey farm code key baiada proten daily record',pairs:'scale mortality morts shed',sync:'cloud folder disconnect switch farm sync now download excel',batches:'farm history past batch results',alerts:'notifications reminders overdue reports silos shed performance empty shed close',about:'version credits'}[k]||'';
   return (w.join(' ')+' '+extra).toLowerCase();}
 function setPageBody(k){
   if(!farmData&&SET_NEEDS_BATCH.includes(k))return `<div class="st2-empty">Load or start a batch to see these settings.</div>`;
@@ -1006,6 +1007,7 @@ function setPageBody(k){
   if(k==='profile')return `<div id="accBody">${accProfileHtml()}</div>`;
   if(k==='security')return `<div id="accBody">${accSecurityHtml()}</div>`;
   if(k==='skov')return `<div class="set-cards">${typeof skovSettingsHtml==='function'?skovSettingsHtml():''}</div>`;
+  if(k==='shedcard')return `<div class="set-cards">${typeof scSettingsHtml==='function'?scSettingsHtml():''}</div>`;
   if(SET_SEC[k])return renderFarmSettingsView(true,SET_SEC[k])+(k==='weights'?(typeof autoScaleCardHtml==='function'?autoScaleCardHtml():'')+settingsGrowthStdHtml():'')+(k==='pickups'?settingsPickupExtrasHtml():'')+setDangerHtml(k);
   if(k==='pairs')return settingsPairsHtml();
   if(k==='sync'){if(aiLink.state==='idle')setTimeout(aiLinkLoad,0);return `<div class="set-cards">${settingsCloudFolderHtml()}${settingsAiLinkHtml()}${renderSettingsSyncCard()}</div>`+setDangerHtml(k);}

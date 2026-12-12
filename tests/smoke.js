@@ -879,6 +879,40 @@ console.log('41. Automatic farm-wide scale correction (2026-12-11)');
   ok(a&&a.stable,'nothing changes when the weights don’t');
 }
 
+console.log('42. Daily shed card (2026-12-12)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','shedcard.js'),'utf8'),ctx,{filename:'shedcard.js'});passed++;}catch(e){failed++;console.log('  ✗ shedcard.js:',e.message);}
+  const c=run('shedcard',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;const keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate,t:s.targetCurve}));
+    const today=dateOnly(new Date()),tk=iso(today);
+    sh.forEach((s,i)=>{s.placementDate=addDays(today,-[42,42,40,40,30,30,1,1][i]);s.cleanoutDate=addDays(today,i===6||i===7?40:5);});
+    sh[1].cleanoutDate=today;   // clean-out today: no card today, last card yesterday
+    sh[0].targetCurve={7:0.2,14:0.5,21:1.0,28:1.6};
+    sc.list={farmCode:'WKIRI01',start:iso(addDays(today,-3)),cards:{},marks:{},defaults:null};
+    skov.now={at:Date.now(),day:tk,sheds:{[sh[0].id]:{deadToday:9,culledToday:0,water24:12963.4,tMax:27.44,tMin:22.06,tAir:26,hMax:78.2}}};
+    const y=iso(addDays(today,-1));skov.whist={v:2,sheds:{[sh[0].id]:{[y]:13540}},dead:{[sh[0].id]:{[y]:8}},culled:{[sh[0].id]:{[y]:2}}};
+    sc.climate={v:1,tmax:{[sh[0].id]:{}},tmin:{[sh[0].id]:{[y]:23}},tair:{[sh[0].id]:{[y]:29.1}},hmax:{[sh[0].id]:{[y]:83}}};
+    const on=scShedsOn(tk).map(x=>x.shed),onY=scShedsOn(y).map(x=>x.shed);
+    const i1=scShedsOn(tk).find(x=>x.shed===sh[0].id),v1=scValues(i1,tk),vy=scValues(scShedsOn(y).find(x=>x.shed===sh[0].id),y);
+    const chk42=scCheck(i1,Object.assign({},v1,{weight:''})).errs.join(' '),chk42ok=scCheck(i1,Object.assign({},v1,{pad0:'22',pad1:'3',pad2:'0',hock0:'24',hock1:'1',hock2:'0'})).errs.join(' ');
+    const i7=scShedsOn(tk).find(x=>x.shed===sh[6].id),v7=scValues(i7,tk),chk1=scCheck(i7,v7).errs.join(' ');
+    const clean=scClean(i1,Object.assign({},v1,{culled:'0'})),cleanNR=scClean(i1,Object.assign({},v1,{noRange:'1'}));
+    const miss=scMissed().map(m=>m.date+'|'+m.info.shed);
+    sc.date=tk;sc.shed=sh[0].id;skov.nowErr='';const page=renderShedCardPage();sc.catch=true;const cu=renderShedCardPage();sc.catch=false;
+    const set=scSettingsHtml();
+    sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.targetCurve=keep[i].t;});skov.now=null;skov.whist=null;sc.climate=null;sc.list=null;syncFarmName=keepFarm;
+    return {tk,batch:String(currentBatchKey()),on,onY,ent:i1.entity,age:i1.age,v7,v1,vy,chk42,chk42ok,chk1,clean,cleanNR,miss,page,cu,set,id1:sh[0].id,id2:sh[1].id};})()`);
+  ok(c&&!c.on.includes(c.id2)&&c.onY.includes(c.id2)&&c.ent==='WKIRI01-'+c.batch+'-'+String(c.id1).padStart(2,'0'),'a shed has cards from placement to the day before clean-out; PMTS name farm code-batch-shed');
+  ok(c&&c.v1.mortality==='9'&&c.v1.water==='12963'&&c.v1.tempHigh==='27.4'&&c.v1.tempLow==='22.1'&&c.v1.humidity==='78.2'&&c.v1.clTank==='5'&&c.v1.envAM==='Optimal'&&c.v1.feed==='Yes','today: SKOV today so far / last 24 h, your usual values');
+  ok(c&&c.vy.mortality==='8'&&c.vy.culled==='2'&&c.vy.water==='13540'&&c.vy.tempHigh==='29.1'&&c.vy.tempLow==='23'&&c.vy.humidity==='83','a past day: that day’s own figures (max temp falls back to the house max)');
+  ok(c&&c.age===42&&/weight is needed/.test(c.chk42)&&/Assess day 42/.test(c.chk42)&&!/Assess|count/.test(c.chk42ok),'weigh and Assess days are checked (pad and hock out of 25)');
+  ok(c&&/24Hr checks/.test(c.chk1)&&!/crop/.test(c.chk1)&&c.v7.crop==='90','day 1: the 24Hr checks are due; the crop count starts at 90');
+  ok(c&&!('cullReason' in c.clean)&&!('frOpen1' in c.cleanNR)&&/No ranging/.test(c.cleanNR.frNotes),'no cull reason without culls; no range times on a no-ranging day');
+  ok(c&&c.miss.length>0&&c.miss.every(k=>k<c.tk),'missed days: before today, from the first applied card');
+  ok(c&&/Daily shed card/.test(c.page)&&c.page.includes('WKIRI01-'+c.batch+'-')&&/data-sc="apply"/.test(c.page)&&/not done/.test(c.page)&&!/NaN|undefined/.test(c.page),'the page: shed list, card, missed-days banner; no NaN');
+  ok(c&&/data-sc="catchall"/.test(c.cu)&&/sc-t/.test(c.cu)&&!/NaN|undefined/.test(c.cu),'catch up: a table of missed days with Apply all');
+  ok(c&&/PMTS farm code/.test(c.set)&&/data-sc="codeapply"[^>]*disabled/.test(c.set),'Settings: farm code waits for Apply');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
