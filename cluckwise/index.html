@@ -1517,15 +1517,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .kanban-column.has-plumo{ position:relative; overflow:visible; }
   .kanban-column.has-plumo .col-head-top{ padding-left:74px; min-height:66px; }
   .kanban-column.has-plumo .wx-card-col .wxc-ic{ display:none; }
-  @media (min-width:761px){ #calendarWrap .kanban-board:has(.kanban-column.has-plumo){ padding-left:24px !important; padding-top:96px !important; scroll-padding-left:24px; } }
-  @media (max-width:760px){ #calendarWrap .kanban-board:has(.kanban-column.has-plumo){ padding-top:96px !important; } }
+  @media (min-width:761px){ #calendarWrap .kanban-board:has(.kanban-column.has-plumo){ padding-left:24px !important; padding-top:30px !important; scroll-padding-left:24px; } }
+  @media (max-width:760px){ #calendarWrap .kanban-board:has(.kanban-column.has-plumo){ padding-top:30px !important; } }
   .col-wxb{ position:absolute; left:-20px; top:-22px; z-index:3; width:92px; height:92px; }
   .col-wxb .wxb-win{ position:absolute; inset:0; border-radius:50%; overflow:hidden; background:linear-gradient(180deg, var(--sky1, #8FA3BC), var(--sky2, #D3DCE7));
     box-shadow:0 6px 16px rgba(0,0,0,.32); }
   .col-wxb .wxb-win > svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .col-wxb .wxb-win{ z-index:1; }
-  .col-wxb .wxb-fig{ position:absolute; left:11px; top:-52px; width:98px; height:104px; z-index:0; pointer-events:none; }
-  .col-wxb .wxb-fig .plumoF{ width:100%; height:100%; }
   .col-wxb .pf-aura{ display:none; }
   .col-wxb .wxb-front{ z-index:2; }
   .col-wxb .wxb-rim{ z-index:3; }
@@ -1534,48 +1532,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .col-wxb .wxb-t b{ font:800 14px 'Sora',sans-serif; }
   .col-wxb.wxb-now .wxb-t b{ font-size:15px; }
   .col-wxb .wxb-t span{ font:800 8px 'Inter',sans-serif; letter-spacing:.06em; opacity:.75; }
-  /* Plumo's weather reactions behind the window: no flight here (2026-12-13) */
-  .col-wxb .rx svg.pr .pr-fly, .col-wxb .rx svg.pr [class^=pr-x]{ animation:none !important; }
-  .col-wxb .rx svg.pr .pr-jet{ animation:none !important; transform:scale(0); }
-  .col-wxb .rx svg.pr .pr-smoke, .col-wxb .rx svg.pr .pr-trail, .col-wxb .rx svg.pr .pr-wing{ display:none; }
-  .col-wxb .rx svg.pr .pr-fly{ transform-origin:256px 512px; }
-  .col-wxb .rx-sun svg.pr .pr-fly{ animation:rxHop 2.4s ease-in-out infinite !important; }
-  .col-wxb .rx-sun svg.pr .pr-xarmR{ animation:rxWave 4s ease-in-out infinite !important; }
-  .col-wxb .rx-cloud svg.pr .pr-xhead{ animation:rxLookUp 5s ease-in-out infinite alternate !important; }
-  .col-wxb .rx-drizzle svg.pr .pr-xarmR{ transform:rotate(-38deg); animation:rxPalm 1.6s ease-in-out infinite !important; }
-  .col-wxb .rx-drizzle svg.pr .pr-xhead{ transform:rotate(-6deg) translateY(-4px); }
-  .col-wxb .rx-rain svg.pr .rx-umb{ transform-origin:438px 452px; animation:rxUmb 2.6s ease-in-out infinite; }
-  .col-wxb .rx-rain svg.pr .pr-xarmR{ transform:rotate(-8deg); }
-  .col-wxb .rx-spl{ opacity:0; animation:rxSpl .9s ease-out infinite; } .col-wxb .rx-spl2{ animation-delay:-.3s; } .col-wxb .rx-spl3{ animation-delay:-.6s; }
-  .col-wxb .rx-storm svg.pr .pr-fly{ animation:rxFlinch 3.2s linear infinite !important; }
-  .col-wxb .rx-storm svg.pr .pr-xarmL{ animation:rxCovL 3.2s linear infinite !important; }
-  .col-wxb .rx-storm svg.pr .pr-xarmR{ animation:rxCovR 3.2s linear infinite !important; }
-  .col-wxb .rx-heat svg.pr .pr-xarmR{ animation:rxFan .32s ease-in-out infinite alternate !important; }
-  .col-wxb .rx-heat svg.pr .pr-xhead{ transform:rotate(4deg) translateY(6px); }
-  .col-wxb .rx-sw1, .col-wxb .rx-sw2, .col-wxb .rx-sw3{ animation:rxSweat 1.4s ease-in infinite; } .col-wxb .rx-sw2{ animation-delay:-.5s; } .col-wxb .rx-sw3{ animation-delay:-.9s; }
-  .col-wxb .rx-frost svg.pr .pr-fly{ animation:rxShiver .14s linear infinite !important; }
-  .col-wxb .rx-frost svg.pr .pr-xarmL{ transform:rotate(-14deg); } .col-wxb .rx-frost svg.pr .pr-xarmR{ transform:rotate(14deg); }
-  .col-wxb .rx-br{ opacity:0; transform-box:fill-box; transform-origin:50% 50%; animation:rxBreath 2.2s ease-out infinite; } .col-wxb .rx-br2{ animation-delay:-1.1s; }
-  .col-wxb .rx-wind svg.pr .pr-fly{ animation:rxLean 1.3s ease-in-out infinite !important; }
-  .col-wxb .rx-wind svg.pr .pr-xfinL, .col-wxb .rx-wind svg.pr .pr-xfinR{ animation:rxFlut .22s ease-in-out infinite alternate !important; }
-  .col-wxb .rx-fog svg.pr .pr-xhead{ animation:rxPeer 4s ease-in-out infinite !important; }
-  @keyframes rxHop{ 0%,60%,100%{ transform:none } 70%{ transform:translateY(-14px) } 80%{ transform:scale(1.04,.96) } }
-  @keyframes rxWave{ 0%,45%,100%{ transform:rotate(0) } 52%{ transform:rotate(-80deg) } 60%{ transform:rotate(-55deg) } 68%{ transform:rotate(-82deg) } 76%{ transform:rotate(-55deg) } 84%{ transform:rotate(0) } }
-  @keyframes rxLookUp{ 0%,40%{ transform:none } 70%,100%{ transform:rotate(-5deg) translateY(-6px) } }
-  @keyframes rxPalm{ 0%,100%{ transform:rotate(-38deg) } 50%{ transform:rotate(-44deg) } }
-  @keyframes rxUmb{ 0%,100%{ transform:rotate(-3deg) } 50%{ transform:rotate(3deg) } }
-  @keyframes rxSpl{ 0%{ opacity:0; transform:translateY(0) scale(.4) } 20%{ opacity:1 } 100%{ opacity:0; transform:translateY(-30px) scale(1.4) } }
-  @keyframes rxFlinch{ 0%,83%,100%{ transform:none } 85%{ transform:translate(0,10px) scale(1.08,.88) } 87%{ transform:translate(-6px,6px) scale(1.04,.92) } 89%{ transform:translate(6px,6px) scale(1.04,.92) } 91%{ transform:translate(-5px,8px) scale(1.06,.9) } 95%{ transform:translate(0,2px) } }
-  @keyframes rxCovL{ 0%,82%,100%{ transform:none } 85%,94%{ transform:rotate(150deg) } }
-  @keyframes rxCovR{ 0%,82%,100%{ transform:none } 85%,94%{ transform:rotate(-150deg) } }
-  @keyframes rxFan{ from{ transform:rotate(-55deg) } to{ transform:rotate(-80deg) } }
-  @keyframes rxSweat{ 0%{ opacity:0; transform:translateY(-10px) } 20%{ opacity:1 } 100%{ opacity:0; transform:translateY(60px) } }
-  @keyframes rxShiver{ 0%,100%{ transform:translateX(-3px) } 50%{ transform:translateX(3px) } }
-  @keyframes rxBreath{ 0%{ opacity:0; transform:translate(0,0) scale(.4) } 25%{ opacity:.9 } 100%{ opacity:0; transform:translate(70px,-50px) scale(2.2) } }
-  @keyframes rxLean{ 0%,100%{ transform:rotate(-7deg) } 50%{ transform:rotate(-11deg) translateX(-6px) } }
-  @keyframes rxFlut{ from{ transform:rotate(-8deg) } to{ transform:rotate(10deg) } }
-  @keyframes rxPeer{ 0%,100%{ transform:translateX(0) rotate(0) } 25%{ transform:translateX(-14px) rotate(-6deg) } 60%{ transform:translateX(14px) rotate(6deg) } }
-  .col-wxb.cp-pop .wxb-fig{ animation:cpPop .52s cubic-bezier(.22,1,.36,1); }
   @keyframes cpPop{ 0%{ transform:translateY(10px) scale(.55); opacity:0 } 55%{ transform:translateY(-4px) scale(1.12,.92); opacity:1 } 78%{ transform:scale(.96,1.05) } 100%{ transform:none } }
   .wxb-dz{ animation:wxbFallS 1.3s linear infinite } @keyframes wxbFallS{ from{ transform:translate(6px,-104px) } to{ transform:translate(0,0) } }
   .wxb-rn{ animation:wxbFall .55s linear infinite } @keyframes wxbFall{ from{ transform:translate(14px,-104px) } to{ transform:translate(0,0) } }
@@ -9561,28 +9517,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   const WXB_SKY = { drizzle: ['#8FA7C4', '#C9D6E4'], rain: ['#5F7FA8', '#A7BCD6'], sun: ['#3E9BEA', '#A9DBFF'], cloud: ['#8FA3BC', '#D3DCE7'],
     heat: ['#F27B2E', '#FFD28A'], storm: ['#221B3D', '#4B3D73'], frost: ['#0E1A3C', '#34508A'], wind: ['#5FA8D8', '#BFE3F2'], fog: ['#A9B4C0', '#DDE3EA'] };
   const WXB_RIM = `<svg class="wxb-rim" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.7" fill="none" stroke="#2A3550" stroke-width="6.6"/><circle cx="50" cy="50" r="42.9" fill="none" stroke="#141824" stroke-width="1.2"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i=> `<circle cx="${(50 + 46.5 * Math.cos(i * Math.PI / 4)).toFixed(1)}" cy="${(50 + 46.5 * Math.sin(i * Math.PI / 4)).toFixed(1)}" r="1.3" fill="#8E99AC"/>`).join('')}<path d="M20 22Q34 10 52 9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".35"/></svg>`;
-  // Plumo behind the window (2026-12-13, approved board PlumoPlanner on canvas 9NaUuBvPcPyPZrj74E2yZy; the user: 'make plumo fly
-  // animation in planner removed, and make him bigger. but not covering the weather animation'): he stands behind the circle and
-  // peeks over its top, about 100 px, no flight, and reacts to the day's weather — sun: shades + wave and hop; cloud: glances up;
-  // drizzle: hand out; rain: amber umbrella; storm: flinches and covers his head with the lightning; heat: sweat + fans himself;
-  // frost: scarf, shivers, breath puffs; wind: leans in, fins flutter; fog: peers left and right. Drawn in his 512 picture space.
-  const PWX_ACC = {
-    sun: { head: '<g><rect x="150" y="168" width="100" height="58" rx="24" fill="#1A1F2B"/><rect x="262" y="168" width="100" height="58" rx="24" fill="#1A1F2B"/><path d="M248 186h16" stroke="#1A1F2B" stroke-width="10"/><path d="M170 184h30M282 184h30" stroke="#fff" stroke-width="8" opacity=".4" stroke-linecap="round"/></g>' },
-    heat: { head: '<g fill="#8FD0FF" stroke="#fff" stroke-width="3"><path class="rx-sw1" d="M128 150c-12 20-12 32 0 34s12-14 0-34z"/><path class="rx-sw2" d="M392 136c-12 20-12 32 0 34s12-14 0-34z"/><path class="rx-sw3" d="M150 230c-10 17-10 27 0 29s10-12 0-29z"/></g>' },
-    frost: { body: '<g><path d="M164 318q92 34 184 0l6 30q-98 36-196 0z" fill="#D9412F"/><path d="M170 330q86 26 172 0" stroke="#fff" stroke-width="5" stroke-dasharray="10 12" fill="none" opacity=".7"/></g>',
-      head: '<g fill="#fff"><circle class="rx-br rx-br1" cx="300" cy="250" r="14"/><circle class="rx-br rx-br2" cx="300" cy="250" r="11"/></g>' },
-    rain: { top: '<g class="rx-umb"><path d="M300 -10L438 452" stroke="#5B6474" stroke-width="10" stroke-linecap="round"/><path d="M438 452q8 26-14 28" stroke="#5B6474" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M110 -6Q290 -190 470 -6Q438 -26 406 -6Q374 -26 342 -6Q310 -26 278 -6Q246 -26 214 -6Q182 -26 150 -6Q130 -20 110 -6Z" fill="#F0A21A" stroke="#C47F0C" stroke-width="5"/><path d="M290 -100Q250 -70 214 -8M290 -100Q330 -70 342 -8" stroke="#C47F0C" stroke-width="4" fill="none" opacity=".6"/><g fill="#E3EEFB"><circle class="rx-spl rx-spl1" cx="170" cy="-40" r="8"/><circle class="rx-spl rx-spl2" cx="300" cy="-96" r="8"/><circle class="rx-spl rx-spl3" cx="420" cy="-34" r="8"/></g></g>' }
-  };
-  function plumoWxFig(kind, mood){
-    if(!window.PlumoFace) return '';
-    let h = PlumoFace.html(mood, 'wxb-pl');
-    if(!h || h.indexOf('pr-lids') < 0) return h ? `<span class="wxb-fig rx rx-${kind}">${h}</span>` : '';
-    const a = PWX_ACC[kind] || {};
-    if(a.head) h = h.replace(/(<g class="pr-lids">[\s\S]*?<\/g>)/, '$1' + a.head);
-    if(a.body) h = h.replace(/(<g class="pr-body">[\s\S]*?<\/g>)/, '$1' + a.body);
-    if(a.top) h = h.replace('<g class="pr-xhead">', a.top + '<g class="pr-xhead">');
-    return `<span class="wxb-fig rx rx-${kind}">${h}</span>`;
-  }
   // Porthole (option A of mockup KnxVpT4PC14mqLSDtxkp1e): a window onto the day's sky, Plumo peeks up from the bottom,
   // the temperature on a tab under the circle
   function buildWxBadge(key, w, now){
@@ -9596,7 +9530,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     el.setAttribute('aria-label', `${label}, ${now ? 'now ' + wxT(w.current.temp) : 'high ' + wxT(w.max) + ', low ' + wxT(w.min)}`);
     el.title = (now ? `Now: ${label} · ${wxT(w.current.temp)}` + (w.current.hum != null ? ` · RH ${Math.round(w.current.hum)}%` : '') : `${label} · High ${wxT(w.max)} · Low ${wxT(w.min)}`) + ` — Plumo: ${pTip}`;
     el.style.setProperty('--sky1', WXB_SKY[kind][0]); el.style.setProperty('--sky2', WXB_SKY[kind][1]);
-    el.innerHTML = plumoWxFig(kind, pm) + `<span class="wxb-win"><svg viewBox="0 0 100 100" aria-hidden="true">${back}</svg>`
+    el.innerHTML = `<span class="wxb-win"><svg viewBox="0 0 100 100" aria-hidden="true">${back}</svg>`
       + `<svg class="wxb-front" viewBox="0 0 100 100" aria-hidden="true">${front}</svg>${WXB_RIM}</span><span class="wxb-t"><b></b><span></span></span>`;
     el.querySelector('.wxb-t b').textContent = now ? wxT(w.current.temp) : wxT(w.max);
     el.querySelector('.wxb-t span').textContent = now ? 'NOW' : '/' + wxT(w.min);
