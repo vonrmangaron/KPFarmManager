@@ -12,7 +12,7 @@
 // can't be loaded, Tasks opens in the frame as before.
 const CW_INLINE_KEY='pw-tasks-inline',CW_INLINE_DEFAULT=true;
 // Scripts both apps load: ProdWise has them already
-const CW_SHARED_JS=/\/js\/(core|farmsync|taskstore|farmkey|notify|plumo-face)\.js(\?|$)/;
+const CW_SHARED_JS=/\/js\/(core|farmsync|taskstore|readings|farmkey|notify|plumo-face)\.js(\?|$)/;
 // Style sheets made by shared scripts: they belong to both apps
 const CW_SHARED_CSS=['plumoFaceCss','plumoMovesCss','fkCss'];
 let cwInline=null,cwInlineFailed=false;

@@ -21,6 +21,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 <script src="../js/taskstore.js"></script>
 <script src="../js/farmkey.js"></script>
 <script src="../js/notify.js"></script>
+<script src="../js/readings.js"></script>
 <script src="../js/plumo-face.js"></script>
 <script src="guide2.js"></script>
 <script src="guide-mgr.js"></script>
@@ -3639,6 +3640,34 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .st-addrow input, .ds-add input{ flex:1; border:0; background:transparent; padding:8px 0; font:600 14px Inter,system-ui,sans-serif; color:var(--ink); outline:none; }
   .detail-subs{ display:flex; flex-direction:column; gap:6px; padding:10px 0 4px; border-top:1px solid var(--line); margin-top:4px; }
   .detail-subs[hidden]{ display:none; }
+  /* Readings (2026-12-14): the editor rows and the task window (fields themselves: js/readings.js) */
+  .detail-reads{ display:flex; flex-direction:column; gap:12px; }
+  .detail-reads[hidden]{ display:none; }
+  .rd-past{ display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
+  .rd-csv{ margin-left:auto; min-height:36px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12px Inter,system-ui,sans-serif; cursor:pointer; transition:border-color .15s; }
+  .rd-csv:hover{ border-color:#F0A21A; }
+  .rde-hint{ margin:-2px 0 8px; font-size:12px; color:var(--muted); }
+  .rde-list{ display:flex; flex-direction:column; gap:8px; container-type:inline-size; }
+  .rde-fl{ display:flex; flex-direction:column; gap:4px; margin:0; min-width:0; }
+  .rde-fl input{ width:100%; }
+  .rde-cap{ display:none; font:700 11px Inter,system-ui,sans-serif; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  .rde-row{ display:grid; grid-template-columns:minmax(0,1fr) 64px 56px 56px auto 44px; gap:8px; align-items:center; }
+  .rde-row input[type=text]{ min-width:0; height:44px; box-sizing:border-box; border:1px solid var(--line); background:var(--surface-soft); border-radius:8px; padding:0 10px; font-size:16px; font-family:inherit; color:var(--ink); }
+  .rde-row.rde-hd{ font:700 11px Inter,system-ui,sans-serif; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  .rde-up{ display:inline-flex; align-items:center; gap:6px; min-height:44px; font-size:13px; color:var(--ink); white-space:nowrap; margin:0; cursor:pointer; }
+  .rde-up input{ width:18px; height:18px; accent-color:#F0A21A; }
+  .rde-row .st-x{ width:44px; height:44px; }
+  .rde-add{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 4px; }
+  .rde-q{ font-size:12px; color:var(--muted); }
+  .rde-chip{ min-height:36px; padding:0 12px; border-radius:18px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12px Inter,system-ui,sans-serif; cursor:pointer; transition:border-color .15s,background .15s; }
+  .rde-chip:hover{ border-color:#F0A21A; }
+  .rde-chip.rde-new{ border-color:#F0A21A; }
+  .rde-req{ display:flex; align-items:center; gap:8px; min-height:44px; font-size:13px; color:var(--ink); margin:0 0 8px; cursor:pointer; }
+  .rde-req[hidden]{ display:none; }
+  .rde-req input{ width:18px; height:18px; accent-color:#F0A21A; }
+  /* a narrow window (the edit window is 440 px): two rows per reading, a caption on each box */
+  @container (max-width:600px){ .rde-row{ grid-template-columns:repeat(3,minmax(0,1fr)) auto; align-items:end; padding-bottom:8px; border-bottom:1px solid var(--line); } .rde-row:last-child{ border-bottom:0; }
+    .rde-row > .rde-nm{ grid-column:1 / 4; } .rde-row > .st-x{ grid-column:4; grid-row:1; justify-self:end; } .rde-row.rde-hd{ display:none; } .rde-cap{ display:block; } }
   .ds-head{ display:flex; justify-content:space-between; align-items:baseline; }
   .ds-n{ font:700 12px Inter,system-ui,sans-serif; color:var(--muted); }
   .ds-pb{ flex:none; }
@@ -5985,6 +6014,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       <div class="assignee-list" id="detailAssigneeList"></div>
     </div>
     <div class="detail-subs" id="detailSubs" hidden></div>
+    <div class="detail-reads" id="detailReads" hidden></div>
     <div class="series-note" id="detailSeriesNote" style="display:none;"></div>
   </div>
   <div class="detail-actions">
@@ -6008,6 +6038,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     <label for="editTaskSubInput">Subtasks (optional)</label>
     <div class="st-edit" id="editTaskSubs"></div>
     <div class="st-addrow"><span aria-hidden="true">＋</span><input type="text" id="editTaskSubInput" maxlength="80" placeholder="Add a step (Enter adds the next)" autocomplete="off"></div>
+
+    <label>Readings (optional)</label>
+    <p class="rde-hint">Numbers to type in when doing the task, like a water meter, chlorine or vehicle hours. A repeating task keeps them every time.</p>
+    <div class="rde-list" id="editTaskReads"></div>
+    <div class="rde-add"><button type="button" class="rde-chip rde-new" data-rde-add="" title="Add an empty reading">＋ Reading</button><span class="rde-q">Quick add:</span><button type="button" class="rde-chip" data-rde-add="meter" title="Adds Water meter (m³), counts up">Water meter</button><button type="button" class="rde-chip" data-rde-add="chlorine" title="Adds Chlorine (ppm), normal 1–3">Chlorine</button><button type="button" class="rde-chip" data-rde-add="hours" title="Adds Engine hours (h), counts up">Engine hours</button><button type="button" class="rde-chip" data-rde-add="odo" title="Adds Odometer (km), counts up">Odometer</button></div>
+    <label class="rde-req" for="editTaskRdReq" id="editTaskRdReqRow" title="The task can't be ticked off until every reading is typed in"><input type="checkbox" id="editTaskRdReq"> Needs every reading before Done</label>
 
     <label for="editTaskAssigneeInput">Assignees (optional)</label>
     <div class="ai-icon-row">
@@ -7454,6 +7490,78 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       ${open ? `<div class="tsubs-list">${subsShown(task.subs).map((x, i, a)=> `${x.sec && x.sec !== (a[i - 1] || {}).sec ? `<div class="tsubs-h">${escapeHtml(x.sec)}</div>` : ''}<button type="button" class="tsub${x.done ? ' done' : ''}" data-sub-tick="${escapeHtmlAttr(task.id + '|' + x.id)}" aria-pressed="${!!x.done}" aria-label="${escapeHtmlAttr((x.done ? 'Untick ' : 'Tick ') + x.t)}"><span class="tsub-n">${i + 1}</span><span class="tsub-t"><span class="tsub-nm">${escapeHtml(x.t)}</span>${x.note ? `<small class="tsub-note">📝 ${escapeHtml(x.note)}</small>` : ''}${x.done && x.doneBy ? `<small class="tsub-by">${escapeHtml(x.doneBy)}${x.doneAt ? ' · ' + escapeHtml(fmt12(new Date(x.doneAt))) : ''}</small>` : ''}</span><span class="tsub-cb" aria-hidden="true">${x.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : ''}</span></button>`).join('')}</div>` : ''}
     </div>`;
   }
+  // ── Readings (2026-12-14, js/readings.js): number boxes on any task ──
+  let editingReads = [];
+  const RD_QUICK = { meter:{ n:'Water meter', u:'m³', up:true }, chlorine:{ n:'Chlorine', u:'ppm', lo:1, hi:3 }, hours:{ n:'Engine hours', u:'h', up:true }, odo:{ n:'Odometer', u:'km', up:true } };
+  function renderReadEditor(){
+    const box = $('#editTaskReads'); if(!box) return;
+    box.innerHTML = editingReads.length ? `<div class="rde-row rde-hd" aria-hidden="true"><span>Name</span><span>Unit</span><span>Low</span><span>High</span><span>Counts up</span><span></span></div>` + editingReads.map((r, i)=> `<div class="rde-row" data-i="${i}">
+      <label class="rde-fl rde-nm"><span class="rde-cap">Reading ${i + 1}</span><input type="text" data-rde="${i}|n" value="${escapeHtmlAttr(r.n || '')}" maxlength="40" placeholder="e.g. Pump meter" aria-label="Reading ${i + 1} name" title="What to read"></label>
+      <label class="rde-fl"><span class="rde-cap">Unit</span><input type="text" data-rde="${i}|u" value="${escapeHtmlAttr(r.u || '')}" maxlength="12" placeholder="–" aria-label="Unit" title="Unit (optional), e.g. m³, ppm, h, km"></label>
+      <label class="rde-fl"><span class="rde-cap">Low</span><input type="text" inputmode="decimal" data-rde="${i}|lo" value="${r.lo == null ? '' : escapeHtmlAttr(String(r.lo))}" placeholder="–" aria-label="Normal low" title="Lowest normal value (optional): below it shows amber"></label>
+      <label class="rde-fl"><span class="rde-cap">High</span><input type="text" inputmode="decimal" data-rde="${i}|hi" value="${r.hi == null ? '' : escapeHtmlAttr(String(r.hi))}" placeholder="–" aria-label="Normal high" title="Highest normal value (optional): above it shows amber"></label>
+      <label class="rde-up" title="A meter, hours or odometer: shows how much was used since last time"><input type="checkbox" data-rde="${i}|up"${r.up ? ' checked' : ''}><span>Counts up</span></label>
+      <button type="button" class="st-x" data-rde-x="${i}" title="Remove this reading" aria-label="Remove reading">✕</button></div>`).join('') : '';
+    const rq = $('#editTaskRdReqRow'); if(rq) rq.hidden = !editingReads.length;
+  }
+  // the editor's boxes → task.rd (keeps values already typed, matched by id)
+  function readsFromEditor(old){
+    const prev = new Map((old || []).map(r=> [r.id, r]));
+    return editingReads.filter(r=> String(r.n || '').trim()).map(r=>{ const o = { id: r.id || RD.rid(), n: String(r.n).trim() };
+      if(String(r.u || '').trim()) o.u = String(r.u).trim();
+      const lo = RD.num(r.lo), hi = RD.num(r.hi); if(lo != null) o.lo = lo; if(hi != null) o.hi = hi; if(r.up) o.up = true;
+      const p = prev.get(o.id); if(p && p.v != null){ o.v = p.v; if(p.by) o.by = p.by; if(p.at) o.at = p.at; }
+      return o; });
+  }
+  // the readings in the task window: type and it saves (no re-draw, so the keyboard stays up)
+  function renderDetailReads(t){
+    const box = $('#detailReads'); if(!box) return;
+    if(!RD.has(t)){ box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = RD.fieldsHtml(tasks, t) + rdPastHtml(t);
+  }
+  const rdPastHtml = t=> `<div class="rd-past"><div class="rd-head"><span class="rd-title">Past readings</span><button type="button" class="rd-csv" data-rd-csv="${escapeHtmlAttr(t.id)}" title="Download every day's readings of this task as a CSV file">Export CSV</button></div>${RD.historyHtml(tasks, t)}</div>`;
+  const rdSaveTimers = {};
+  function rdSave(tid, rid, raw, now){
+    const t = tasks.find(x=> x.id === tid); if(!t) return;
+    const r = RD.set(t, rid, raw, managerName() || 'Manager'); if(!r) return;
+    RD.refresh($('#detailReads'), tasks, t);
+    clearTimeout(rdSaveTimers[tid + rid]);
+    const go = ()=>{ const ps = document.querySelector('#detailReads .rd-past'); if(ps && detailTaskId === tid) ps.outerHTML = rdPastHtml(t);
+      addHistory('Reading', `${taskLabel(t)} · ${r.n} ${r.v == null ? 'cleared' : RD.fmt(r.v) + (r.u ? ' ' + r.u : '')}`); persist(); renderAll(); };
+    if(now) go(); else rdSaveTimers[tid + rid] = setTimeout(go, 1200);
+  }
+  document.addEventListener('input', (e)=>{
+    const f = e.target.dataset && e.target.dataset.rde;
+    if(f){ const [i, k] = f.split('|'); const r = editingReads[Number(i)]; if(r) r[k] = k === 'up' ? e.target.checked : e.target.value; return; }
+    const ri = e.target.dataset && e.target.dataset.rdIn;
+    if(ri){ const [tid, rid] = ri.split('|'); rdSave(tid, rid, e.target.value, false); }
+  });
+  document.addEventListener('change', (e)=>{
+    const f = e.target.dataset && e.target.dataset.rde; if(f && /\|up$/.test(f)){ const r = editingReads[Number(f.split('|')[0])]; if(r) r.up = e.target.checked; return; }
+    const ri = e.target.dataset && e.target.dataset.rdIn;
+    if(ri){ const [tid, rid] = ri.split('|'); rdSave(tid, rid, e.target.value, true); }
+  });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key !== 'Enter' || !(e.target.dataset && e.target.dataset.rdIn)) return;
+    e.preventDefault(); const all = [...document.querySelectorAll('#detailReads .rd-in')], i = all.indexOf(e.target);
+    if(all[i + 1]) all[i + 1].focus(); else e.target.blur();
+  });
+  document.addEventListener('click', (e)=>{
+    const a = e.target.closest && e.target.closest('[data-rde-add]');
+    if(a){ e.preventDefault(); const q = RD_QUICK[a.dataset.rdeAdd]; editingReads.push(Object.assign({ id: RD.rid() }, q || { n:'' })); renderReadEditor();
+      if(!q){ const ins = document.querySelectorAll('#editTaskReads [data-rde$="|n"]'); if(ins.length) ins[ins.length - 1].focus(); } return; }
+    const x = e.target.closest && e.target.closest('[data-rde-x]');
+    if(x){ e.preventDefault(); editingReads.splice(Number(x.dataset.rdeX), 1); renderReadEditor(); return; }
+    const o = e.target.closest && e.target.closest('[data-rd-open]');
+    if(o){ e.preventDefault(); e.stopPropagation(); openTaskDetailModal(o.dataset.rdOpen); setTimeout(()=>{ const i = document.querySelector('#detailReads .rd-in:placeholder-shown'); if(i) i.focus(); }, 250); return; }
+    const c = e.target.closest && e.target.closest('[data-rd-csv]');
+    if(c){ e.preventDefault(); const t = tasks.find(y=> y.id === c.dataset.rdCsv); if(!t) return;
+      const blob = new Blob([RD.csv(tasks, t)], { type:'text/csv' }), url = URL.createObjectURL(blob), l = document.createElement('a');
+      l.href = url; l.download = `${String(t.name).replace(/[^\w-]+/g, '-')}-readings.csv`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=> URL.revokeObjectURL(url), 4000); }
+  }, true);
+  // copied onto a new day of a repeating task (boxes only, no values)
+  function rdMeta(src){ return RD.has(src) ? Object.assign({ rd: RD.fresh(src.rd) }, src.rdReq ? { rdReq: true } : {}) : {}; }
   // steps editor in the Add/Edit window
   function renderSubEditor(){
     const box = $('#editTaskSubs'); if(!box) return;
@@ -7532,6 +7640,10 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(!t) return;
     const undoTick = captureUndo();
     // The maintenance check is done only once every repair job in progress is fixed
+    if(t.status !== 'done' && t.rdReq && RD.missing(t).length){   // readings first (2026-12-14)
+      const m = RD.missing(t); showToast(`Type ${m.length === 1 ? 'the ' + m[0].n + ' reading' : 'the ' + m.length + ' readings'} first.`, true);
+      openTaskDetailModal(t.id); return;
+    }
     if(t.status !== 'done' && isMaintCheckTask(t)){
       const n = repairsInProgress().length;
       if(n){ showToast(`${n} repair job${n === 1 ? ' is' : 's are'} still in progress — fix ${n === 1 ? 'it' : 'them'} first (Maintenance board or the Crew app).`, true); return; }
@@ -7642,7 +7754,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       return false;
     }
     const undoSnap = captureUndo();
-    const newTask = addTask(name, icon, dateVal);
+    const fq = frequentTemplates.find(x=> (x.name || '').trim().toLowerCase() === norm);
+    const newTask = addTask(name, icon, dateVal, fq && RD.has(fq) ? rdMeta(fq) : null);
     if(opts.dropEvt) placeTaskAtDrop(newTask.id, opts.dropEvt);
     persist();
     offerUndo(`Added "${name}" to ${dateVal ? formatShort(dateVal) : 'Backlog'}`, undoSnap);
@@ -7675,7 +7788,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(r) baseTask.rep = r; else delete baseTask.rep;
     let count = 0;
     for(const cur of repeatDates(rule, baseTask.date, baseTask.date, untilDate).slice(0, 366)){
-      addTask(baseTask.name, baseTask.icon, cur, Object.assign({ seriesId, assignees: (baseTask.assignees || []).slice() }, r ? { id: seriesId + '_' + cur, rep: Object.assign({}, r) } : {}, baseTask.cat ? { cat: baseTask.cat } : {}, (baseTask.subs || []).length ? { subs: freshSubs(baseTask.subs) } : {}));
+      addTask(baseTask.name, baseTask.icon, cur, Object.assign({ seriesId, assignees: (baseTask.assignees || []).slice() }, r ? { id: seriesId + '_' + cur, rep: Object.assign({}, r) } : {}, baseTask.cat ? { cat: baseTask.cat } : {}, (baseTask.subs || []).length ? { subs: freshSubs(baseTask.subs) } : {}, rdMeta(baseTask)));
       count++;
     }
     if(count>0) addHistory('Recurring task created', `"${baseTask.name}" repeats ${(REPEAT_LABELS[rule]||rule).toLowerCase()} — ${count} occurrence(s) added through ${formatFull(untilDate)}`);
@@ -9144,7 +9257,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         ${task.notes ? '<span class="task-note-dot" title="Has a note"></span>' : ''}
         ${showMenu ? '<button class="task-menu-btn" type="button" aria-label="Task menu" title="More options">⋯</button>' : ''}
       </div>
-      ${subsBlockHtml(task)}
+      ${subsBlockHtml(task)}${RD.cardHtml(tasks, task)}
       ${showMenu ? `<div class="task-menu-popup">
         ${isOverdue ? '<div class="task-menu-flag overdue-flag">⚠ Overdue</div>' : (isHighPriority ? '<div class="task-menu-flag priority-flag">🔥 High priority</div>' : '')}
         <button class="task-menu-item btn-open-card" type="button"><span class="tmi-ic">▣</span>Open card</button>
@@ -10099,6 +10212,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       const meta = { seriesId, assignees: (last.assignees || []).slice() };
       ['cat', 'notes', 'priority', 'shedNum'].forEach(k=>{ if(last[k] != null) meta[k] = last[k]; });
       if((last.subs || []).length) meta.subs = freshSubs(last.subs);
+      Object.assign(meta, rdMeta(last));
       addTask(last.name, last.icon, cur, meta); n++;
     }
     if(!n){ showToast('Nothing to add — it already runs that far.'); return; }
@@ -10167,6 +10281,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
           const meta = { id, seriesId: sid, rep: Object.assign({}, first.rep), assignees: (last.assignees || []).slice() };
           ['cat', 'notes', 'priority', 'shedNum'].forEach(k=>{ if(last[k] != null) meta[k] = last[k]; });
           if((last.subs || []).length) meta.subs = freshSubs(last.subs);
+          Object.assign(meta, rdMeta(last));
           addTask(last.name, last.icon, d, meta); n++;
         });
       }
@@ -11390,7 +11505,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         <button class="task-complete-btn kbig" type="button" aria-label="${task.status==='done'?'Reopen task':'Complete task'}" title="${task.status==='done'?'Reopen':'Mark done'}">${CHECK_ICON_SVG}</button>
       </div>
       ${kPrepC ? kPrepBodyHtml(task, kPrepC) : ''}<div class="kc-name"><span class="kname"></span>${(task.subs || []).length ? (()=>{ const sp = subProgress(task), open = subsOpen.has(task.id); return `<button type="button" class="kc-ring" data-subs-toggle="${escapeHtmlAttr(task.id)}" aria-expanded="${open}" title="${sp.done} of ${sp.total} steps — ${open ? 'hide' : 'show'} the steps" aria-label="${sp.done} of ${sp.total} steps, ${open ? 'hide' : 'show'} the steps">${cwRingSvg(sp.done, sp.total, sp.done === sp.total)}</button>`; })() : ''}</div>
-      ${subsBlockHtml(task, 'k')}
+      ${subsBlockHtml(task, 'k')}${RD.cardHtml(tasks, task)}
       <div class="kc-foot">${avatarsHtml}${task.notes ? `<span class="knote" title="${escapeHtmlAttr(task.notes)}" aria-label="Has a note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>` : ''}<span class="kc-st kc-st-${kSt[0]}" title="${escapeHtmlAttr(kSt[2])}"><i aria-hidden="true">${KST_ICON[kSt[0]]}</i>${escapeHtml(kSt[1])}</span></div>
       <div class="task-menu-popup">
         ${isOverdue ? '<div class="task-menu-flag overdue-flag">⚠ Overdue</div>' : (isHighPriority ? '<div class="task-menu-flag priority-flag">🔥 High priority</div>' : '')}
@@ -12649,6 +12764,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(!t) return;
     detailTaskId = id;
     renderDetailSubs(t);
+    renderDetailReads(t);
     renderTaskIcon($('#detailIcon'), t.name, t.icon);
     $('#detailName').textContent = t.name;
     const pill = $('#detailStatusPill');
@@ -12746,6 +12862,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     repRefresh();
     $('#editTaskNotesInput').value = t.notes || '';
     editingSubs = (t.subs || []).map(x=> ({ ...x })); renderSubEditor(); $('#editTaskSubInput').value = '';
+    editingReads = RD.list(t).map(x=> ({ ...x })); renderReadEditor(); $('#editTaskRdReq').checked = !!t.rdReq;
     $('#editTaskPriorityInput').checked = t.priority === 'high';
     $('#editTaskMaintInput').checked = t.cat === 'maintenance' || !!t.linkedReportId;
     const seriesRow = $('#editTaskSeriesRow');
@@ -12774,6 +12891,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     repRefresh();
     $('#editTaskNotesInput').value = '';
     editingSubs = []; renderSubEditor(); $('#editTaskSubInput').value = '';
+    editingReads = []; renderReadEditor(); $('#editTaskRdReq').checked = false;
     $('#editTaskPriorityInput').checked = false;
     $('#editTaskMaintInput').checked = false;
     $('#editTaskSeriesRow').style.display = 'none';
@@ -16716,7 +16834,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const guideAtAge = age=>{ const c = guideCfg(settings.guide), a = Math.max(0, Number(age) || 0);
       const t = window.CWGuide2 && window.CWGuide2.tempAt ? window.CWGuide2.tempAt(c.temp, a) : Number(guideAt(c.temp, a));
       return { temp: Number.isFinite(t) ? t : null, rh: guideAt(c.rh, a), dark: guideAt(c.dark, a) }; };
-    return Object.assign({}, r, { next, doneWeek: { done: past.filter(t=> t.status === 'done').length, total: past.length }, reports: rep, guideAt: guideAtAge });
+    let readings = []; try{ readings = RD.summary(tasks, today, 45); }catch(e){}
+    return Object.assign({}, r, { next, readings, doneWeek: { done: past.filter(t=> t.status === 'done').length, total: past.length }, reports: rep, guideAt: guideAtAge });
   };
   window.__cwOpen = (what)=>{ try{ closeOverlays(); }catch(e){}
     if(what === 'prep') openPrepBoard(null);
@@ -17051,6 +17170,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       if(saveAsFrequent){
         addFrequentTemplate(name, guessIcon(name));
         if(cat){ const f = frequentTemplates.find(x=> x.name.trim().toLowerCase() === name.toLowerCase()); if(f) f.cat = cat; }
+        { const rdNow = readsFromEditor(), f = frequentTemplates.find(x=> x.name.trim().toLowerCase() === name.toLowerCase()); if(f && rdNow.length){ f.rd = rdNow; if($('#editTaskRdReq').checked) f.rdReq = true; } }
         persist(); renderAll();
         closeOverlays();
         showToast(`"${name}" saved as a frequent task.`);
@@ -17062,6 +17182,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       { const typed = $('#editTaskSubInput').value.trim(); if(typed){ editingSubs.push({ id: uid(), t: typed }); $('#editTaskSubInput').value = ''; } }
       const subsNow = editingSubs.map(x=> ({ ...x, t: String(x.t || '').trim() })).filter(x=> x.t);
       if(subsNow.length) meta.subs = subsNow.map(x=> ({ id: x.id || uid(), t: x.t }));
+      { const rdNow = readsFromEditor(); if(rdNow.length){ meta.rd = rdNow; if($('#editTaskRdReq').checked) meta.rdReq = true; } }
       if(priority) meta.priority = priority;
       if(cat) meta.cat = cat;
       const newTask = addTask(name, guessIcon(name), dateVal, Object.keys(meta).length ? meta : null);
@@ -17086,6 +17207,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     { const typed = $('#editTaskSubInput').value.trim(); if(typed){ editingSubs.push({ id: uid(), t: typed }); $('#editTaskSubInput').value = ''; } }
     { const et = tasks.find(x=> x.id === editingTaskId); if(et){ const subsNow = editingSubs.map(x=> ({ ...x, t: String(x.t || '').trim() })).filter(x=> x.t).map(x=> ({ ...x, id: x.id || uid() }));
       if(subsNow.length) et.subs = subsNow; else delete et.subs;
+      { const rdNow = readsFromEditor(et.rd), req = rdNow.length && $('#editTaskRdReq').checked;
+        if(rdNow.length) et.rd = rdNow; else delete et.rd; if(req) et.rdReq = true; else delete et.rdReq;
+        if(applyToSeries && et.seriesId) tasks.forEach(sib=>{ if(sib.id === et.id || sib.seriesId !== et.seriesId || !sib.date || !et.date || sib.date < et.date || sib.status === 'done') return;
+          const had = new Map(RD.list(sib).map(r=> [String(r.n).trim().toLowerCase(), r]));
+          if(!rdNow.length){ delete sib.rd; delete sib.rdReq; return; }
+          sib.rd = RD.fresh(rdNow).map(r=>{ const h = had.get(r.n.toLowerCase()); if(h && h.v != null){ r.v = h.v; if(h.by) r.by = h.by; if(h.at) r.at = h.at; } return r; });
+          if(req) sib.rdReq = true; else delete sib.rdReq; }); }
       if(applyToSeries && et.seriesId) tasks.forEach(sib=>{ if(sib.id !== et.id && sib.seriesId === et.seriesId && sib.date && et.date && sib.date >= et.date && sib.status !== 'done'){ if(subsNow.length) sib.subs = freshSubs(subsNow); else delete sib.subs; } }); } }
     const count = editTask(editingTaskId, name, dateVal, repeatRule, untilDate, assignees, notes, priority, applyToSeries, cat, rep);
     closeOverlays();

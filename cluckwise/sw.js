@@ -17,7 +17,7 @@
    forget, but bumping keeps icons/libraries fresh too.
    ============================================================ */
 
-const CACHE_VERSION = 'cluckwise-2026.12.13-c212';
+const CACHE_VERSION = 'cluckwise-2026.12.14-c213';
 const PAGE_CACHE    = CACHE_VERSION + '-pages';
 const STATIC_CACHE  = CACHE_VERSION + '-static';
 const CDN_CACHE     = CACHE_VERSION + '-cdn';
@@ -36,6 +36,7 @@ const APP_SHELL = [
   '../js/core.js',
   '../js/farmsync.js',
   '../js/taskstore.js',
+  '../js/readings.js',
   '../js/farmkey.js',
   '../js/notify.js',
   '../js/plumo-face.js',

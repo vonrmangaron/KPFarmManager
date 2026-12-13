@@ -996,6 +996,10 @@
   .vs-sheet{ width:100%; max-width:560px; max-height:88vh; display:flex; flex-direction:column; background:var(--surface); border-radius:22px 22px 0 0; padding:10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); box-shadow:0 -10px 30px rgba(0,0,0,.18); animation:vsUp .22s cubic-bezier(.2,.8,.2,1); }
   @keyframes vsUp{ from{ transform:translateY(40px); } to{ transform:none; } }
   @media (prefers-reduced-motion:reduce){ .vs-ov.open, .vs-sheet{ animation:none; } }
+  .vs-rd{ overflow:auto; padding-bottom:8px; }
+  .vs-rd .rd-box{ border-top:0; }
+  .vs-donebtn{ margin-top:8px; min-height:48px; border-radius:8px; border:0; background:#F0A21A; color:#16191B; font:700 15px Inter,system-ui,sans-serif; cursor:pointer; transition:opacity .15s; }
+  .vs-donebtn.wait{ opacity:.5; }
   @media (min-width:700px){ .vs-ov{ align-items:center; } .vs-sheet{ border-radius:20px; max-height:80vh; } }
   .vs-grab{ width:38px; height:4px; border-radius:9px; background:var(--line); margin:0 auto 10px; }
   .vs-head{ display:flex; gap:10px; align-items:flex-start; }
@@ -1092,6 +1096,7 @@
 })();
 </script>
 <script src="../js/core.js"></script>
+<script src="../js/readings.js"></script>
 <script src="../js/farmkey.js"></script>
 <script src="../js/notify.js"></script>
 <script src="../js/plumo-face.js"></script>
@@ -2690,6 +2695,7 @@
   function applyPendingTicksOverlay(){
     pendingTicks.forEach((status, id)=>{
       if(id.startsWith('sub:')){ const [, tid, sid] = id.split(':'); const tk = tasks.find(x=> x.id === tid); const st = tk && (tk.subs || []).find(x=> x.id === sid); if(st) st.done = status === 'done'; return; }
+      if(id.startsWith('rd:')){ const [, tid, rid] = id.split(':'); const tk = tasks.find(x=> x.id === tid); if(tk) RD.set(tk, rid, String(status).slice(2), (loadTickWho()[id] || {}).by || ''); return; }
       const tk = tasks.find(x=> x.id === id);
       if(tk) tk.status = status;
     });
@@ -2840,6 +2846,8 @@
       document.body.appendChild(ov);
       ov.addEventListener('click', (e)=>{
         if(e.target === ov || e.target.closest('[data-vs-close]')){ vsClose(); return; }
+        const dn = e.target.closest('[data-vs-done]');
+        if(dn){ if(!ghPath){ showToast(t('connectToSave'), true); return; } const tk = tasks.find(x=> x.id === vsId); if(tk){ toggleTaskDoneInViewer(tk.id); vsRender(true); } return; }
         const b = e.target.closest('[data-vs-tick]'); if(!b) return;
         const now = Date.now(); if(now - (vsOpen.last || 0) < 350) return; vsOpen.last = now;
         if(!ghPath){ showToast(t('connectToSave'), true); return; }
@@ -2847,13 +2855,20 @@
         if(st) setSubLocal(tk.id, st.id, !st.done);
       });
       document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && $('#vsSheet.open')) vsClose(); });
+      ov.addEventListener('input', (e)=>{ const ri = e.target.dataset && e.target.dataset.rdIn; if(!ri) return; if(!ghPath){ showToast(t('connectToSave'), true); return; } const [tid, rid] = ri.split('|'); setReadingLocal(tid, rid, e.target.value, false); });
+      ov.addEventListener('change', (e)=>{ const ri = e.target.dataset && e.target.dataset.rdIn; if(!ri || !ghPath) return; const [tid, rid] = ri.split('|'); setReadingLocal(tid, rid, e.target.value, true); });
+      ov.addEventListener('keydown', (e)=>{ if(e.key !== 'Enter' || !(e.target.dataset && e.target.dataset.rdIn)) return; e.preventDefault();
+        const all = [...ov.querySelectorAll('.rd-in')], i = all.indexOf(e.target); if(all[i + 1]) all[i + 1].focus(); else e.target.blur(); });
     }
     vsRender(); ov.classList.add('open'); document.body.classList.add('vs-lock');
   }
   function vsClose(){ const ov = $('#vsSheet'); if(ov) ov.classList.remove('open'); document.body.classList.remove('vs-lock'); vsId = null; }
   function vsRender(){
     const ov = $('#vsSheet'); if(!ov || !vsId) return;
-    const tk = tasks.find(x=> x.id === vsId); if(!tk || !(tk.subs || []).length){ vsClose(); return; }
+    const tk = tasks.find(x=> x.id === vsId); if(!tk || (!(tk.subs || []).length && !RD.has(tk))){ vsClose(); return; }
+    // typing a reading: leave the boxes alone (keyboard stays up), just refresh the hints
+    if(!arguments[0] && ov.contains(document.activeElement) && document.activeElement.classList.contains('rd-in')){ RD.refresh(ov, tasks, tk); vsDoneBtn(tk); return; }
+    if(!(tk.subs || []).length){ vsRenderReads(ov, tk); return; }
     const a = subsShown(tk.subs), d = a.filter(x=> x.done).length, all = tk.status === 'done';
     const keep = ov.querySelector('.vs-list') ? ov.querySelector('.vs-list').scrollTop : 0;
     const meta = [tk.prep ? `Shed ${tk.prep.shed} · Preparation` : '', (tk.assignees || []).join(', ')].filter(Boolean).join(' · ');
@@ -2864,10 +2879,38 @@
       ${all ? `<div class="vs-alldone">✓ ${escapeHtml(t('vsDoneNote'))}</div>` : ''}
       <div class="vs-list">${a.map((x, i)=> `${x.sec && x.sec !== (a[i - 1] || {}).sec ? `<div class="vs-sec">${escapeHtml(x.sec)}</div>` : ''}<button type="button" class="vs-step${x.done ? ' done' : ''}" data-vs-tick="${escapeHtml(x.id)}" aria-pressed="${!!x.done}"><span class="vs-n">${i + 1}</span><span class="vs-t"><span class="vs-nm">${escapeHtml(x.t)}</span>${x.note ? `<small>📝 ${escapeHtml(x.note)}</small>` : ''}${x.done && x.doneBy ? `<small>${escapeHtml(x.doneBy)}${x.doneAt ? ' · ' + escapeHtml(new Date(x.doneAt).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit', hour12:true })) : ''}</small>` : ''}</span><span class="vs-box" aria-hidden="true">${x.done ? VS_TICK : ''}</span></button>`).join('')}</div></div>`;
     const l = ov.querySelector('.vs-list'); if(l) l.scrollTop = keep;
+    if(RD.has(tk) && l) l.insertAdjacentHTML('beforebegin', RD.fieldsHtml(tasks, tk));
   }
+  // a task with readings and no steps: the number boxes and a Done button
+  function vsRenderReads(ov, tk){
+    const meta = (tk.assignees || []).join(', ');
+    ov.innerHTML = `<div class="vs-sheet"><div class="vs-grab" aria-hidden="true"></div>
+      <div class="vs-head"><div class="vs-ht"><h3>${escapeHtml(tk.name)}</h3>${meta ? `<p>${escapeHtml(meta)}</p>` : ''}</div><button type="button" class="vs-x" data-vs-close aria-label="Close" title="Close">✕</button></div>
+      ${tk.notes ? `<div class="vs-note">📝 ${escapeHtml(tk.notes)}</div>` : ''}
+      <div class="vs-list vs-rd">${RD.fieldsHtml(tasks, tk)}</div>
+      <button type="button" class="vs-donebtn" data-vs-done>✓ Done</button></div>`;
+    vsDoneBtn(tk);
+  }
+  // A reading typed in the sheet (2026-12-14, js/readings.js): saved on the phone first, sent like a tick
+  const rdTimers = {};
+  function setReadingLocal(tid, rid, raw, now){
+    const tk = tasks.find(x=> x.id === tid); if(!tk) return;
+    const r = RD.set(tk, rid, raw, tickerName()); if(!r) return;
+    const key = 'rd:' + tid + ':' + rid, who = loadTickWho();
+    who[key] = r.v == null ? null : { by: r.by, at: r.at }; saveTickWho(who);
+    pendingTicks.set(key, 'v:' + (r.v == null ? '' : r.v)); savePendingTicks();
+    RD.refresh($('#vsSheet'), tasks, tk); vsDoneBtn(tk);
+    clearTimeout(rdTimers[key]);
+    const go = ()=>{ renderAll(); scheduleTickFlush(900); };
+    if(now) go(); else rdTimers[key] = setTimeout(go, 1500);
+  }
+  function vsDoneBtn(tk){ const b = $('#vsSheet') && $('#vsSheet').querySelector('[data-vs-done]'); if(!b || !tk) return;
+    const miss = tk.rdReq && tk.status !== 'done' ? RD.missing(tk).length : 0; b.classList.toggle('wait', !!miss);
+    b.textContent = tk.status === 'done' ? '↺ ' + t('reopenedTask').replace(/:.*$/, '') : '✓ Done'; b.title = miss ? 'Type every reading first' : tk.status === 'done' ? 'Reopen the task' : 'Mark the task done'; }
   function toggleTaskDoneInViewer(id){
     const tk = tasks.find(x=> x.id === id);
     if(!tk) return;
+    if(tk.status !== 'done' && tk.rdReq && RD.missing(tk).length){ const m = RD.missing(tk); showToast(`Type ${m.length === 1 ? 'the ' + m[0].n + ' reading' : 'the ' + m.length + ' readings'} first.`, true); vsOpen(id); return; }
     const prev = tk.status === 'done' ? 'done' : 'open';
     const next = prev === 'done' ? 'open' : 'done';
     setTaskStatusLocal(id, next);
@@ -2952,6 +2995,12 @@
       const freshTasks = freshContent.tasks || [];
       const who = loadTickWho();
       batch.forEach((newStatus, id)=>{
+        if(id.startsWith('rd:')){   // a reading typed on this phone (2026-12-14): status is 'v:<number>' ('v:' = cleared)
+          const [, tid, rid] = id.split(':'); const i = freshTasks.findIndex(tk=> tk.id === tid); if(i === -1) return;
+          const nt = Object.assign({}, freshTasks[i], { rd: (freshTasks[i].rd || []).map(x=> ({ ...x })) });
+          const r = RD.set(nt, rid, String(newStatus).slice(2), (who[id] || {}).by || ''); if(r && r.v != null && who[id] && who[id].at) r.at = who[id].at;
+          freshTasks[i] = nt; return;
+        }
         if(id.startsWith('sub:')){
           const [, tid, sid] = id.split(':'); const i = freshTasks.findIndex(tk=> tk.id === tid); if(i === -1) return;
           const subs = (freshTasks[i].subs || []).map(x=> ({ ...x })); const st = subs.find(x=> x.id === sid); if(!st) return;
@@ -3392,6 +3441,12 @@
         if(e.target.closest('.task-photo, a')) return;
         e.stopPropagation(); vsOpen(tk.id);
       });
+    }
+    if(RD.has(tk)){   // readings (2026-12-14): the values under the name, tap the card to type them
+      const box = document.createElement('div'); box.innerHTML = RD.cardHtml(tasks, tk); const rc = box.firstElementChild;
+      if(rc){ rc.addEventListener('click', (e)=>{ e.stopPropagation(); vsOpen(tk.id); }); (card.querySelector('.task-body') || card.querySelector('.task-name').parentNode).appendChild(rc); }
+      if(!sb){ card.classList.add('has-subs', 'has-rd'); card.setAttribute('role', 'button'); card.setAttribute('aria-haspopup', 'dialog');
+        card.addEventListener('click', (e)=>{ if(e.target.closest('.task-photo, a, .task-status-btn')) return; e.stopPropagation(); vsOpen(tk.id); }); }
     }
     const mcheck = isMaintCheck(tk);
     if(mcheck){

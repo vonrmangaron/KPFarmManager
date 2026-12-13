@@ -193,6 +193,7 @@ function rsContext(d){
   L.push('KEY NUMBERS:',...d.kpi.map(k=>`- ${k.k}: ${String(k.v).replace(/<[^>]+>/g,'')} (${String(k.s).replace(/<[^>]+>/g,'')})`));
   L.push('SHEDS:',...d.sheds.map(s=>`- Shed ${s.id}: ${s.fact}`));
   if(d.crew.length)L.push('CREW TODAY:',...d.crew.map(c=>`- ${c.who||'Not assigned'}: ${c.list.map(x=>x.name+(x.od?' (overdue)':'')+(x.done?' (done)':'')).join(', ')}`));
+  try{const rd=(typeof arTasks==='function'&&arTasks()||{}).readings||[];if(rd.length&&typeof RD!=='undefined')L.push('TASK READINGS (numbers typed into tasks, latest day each; OUT OF RANGE = outside the normal range set on the task, worth a plan item or a warning):',...rd.map(g=>`- ${g.task}, ${g.date}${g.done?'':' (open, '+g.filled+' of '+g.total+' typed)'}: `+g.list.map(r=>`${r.n} ${r.v==null?'not typed':RD.fmt(r.v)+(r.u?' '+r.u:'')}${r.delta!=null?' (change '+(r.delta>=0?'+':'')+RD.fmt(r.delta)+')':''}${r.out?' OUT OF RANGE ('+(r.out==='lo'?'below ':'above ')+r.range+')':''}`).join('; ')));}catch(e){}
   if(d.since.length)L.push('SINCE YESTERDAY:',...d.since.map(x=>'- '+x.html.replace(/<[^>]+>/g,'')));
   if(d.trends.length)L.push('TRENDS:',...d.trends.map(t=>'- '+t.text));
   L.push('WEEK AHEAD:',...d.week.map(w=>`- ${fmtShortNoYear(w.date)}: ${w.ev.map(e=>e.t).join(', ')||'nothing booked'}`));

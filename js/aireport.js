@@ -250,6 +250,15 @@ function aiReportMd(){
     out.push('**Next 14 days**','',arTable(['Date','Time','Task','Who','Status','Priority'],tk.next.map(row)),'');
     if(tk.doneWeek)out.push(`Jobs done in the last 7 days: ${tk.doneWeek.done} of ${tk.doneWeek.total}.${tk.routineMissed?` Daily routine checks missed: ${tk.routineMissed}.`:''}`,'');
   });
+  // Readings typed into tasks (2026-12-14, js/readings.js): water checks, vehicle pre-checks…
+  safe('Readings',()=>{
+    if(!tk||!(tk.readings||[]).length)return;
+    out.push(H('Task readings (numbers typed into tasks)'),'');
+    out.push('The latest day each task with readings was done (last 45 days). "Change" is how much a meter, hours or odometer went up since the reading before. Out of range = outside the normal range the manager set on the task.','');
+    const f=v=>v==null?'':RD.fmt(v);
+    const rows=[];tk.readings.forEach(g=>g.list.forEach((r,i)=>rows.push([i?'':`${g.task}${g.done?'':' (open)'}`,i?'':arD(new Date(g.date+'T12:00:00')),r.n,r.v==null?'not typed yet':f(r.v)+(r.u?' '+r.u:''),r.prev==null?'':f(r.prev)+(r.prevDate?' ('+arD(new Date(r.prevDate+'T12:00:00'))+')':''),r.delta==null?'':(r.delta>=0?'+':'')+f(r.delta),r.range,r.out?(r.out==='lo'?'BELOW normal':'ABOVE normal'):''])));
+    out.push(arTable(['Task','Day','Reading','Value','Last time','Change','Normal range','Out of range'],rows),'');
+  });
   safe('Reports',()=>{
     if(!tk)return;
     out.push(H('Problem reports and maintenance'),'');
