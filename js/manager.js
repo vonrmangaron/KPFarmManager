@@ -60,7 +60,8 @@ function mgrNeeds(silos){
   // Mortality not entered since before yesterday (sheds that still have birds)
   const late=mgrPlaced().filter(s=>{if(s.closed)return false;const c=s.cleanoutDate?dateOnly(s.cleanoutDate):null;if(c&&c<today)return false;const u=s.mortalityUpdatedAt?dateOnly(s.mortalityUpdatedAt):null;return !u||mgrDays(u,today)>=2;});
   if(late.length)out.push({tone:'warn',title:`Enter mortality for ${late.length===mgrPlaced().length?'all sheds':late.length+' shed'+(late.length===1?'':'s')}`,sub:'Not updated for 2 days or more',act:'data-mgr-mort'});
-  silos.filter(x=>!x.reading||(x.readAge>0&&hour>=9)).forEach(x=>out.push({tone:'warn',title:`Read the silos for ${pairLabel(x.g)}`,sub:x.reading?`Last reading ${mgrWhen(dateOnly(x.reading.date)).toLowerCase()==='today'?'today':fmtShortNoYear(x.reading.date)}`:'No reading yet this batch',act:'data-mgr-silo'}));
+  silos.filter(x=>!x.reading||x.readAge>=2).forEach(   // 2026-12-13, the user: '2 days' (was: every day after 9 AM)
+x=>out.push({tone:'warn',title:`Read the silos for ${pairLabel(x.g)}`,sub:x.reading?`Last reading ${mgrWhen(dateOnly(x.reading.date)).toLowerCase()==='today'?'today':fmtShortNoYear(x.reading.date)}`:'No reading yet this batch',act:'data-mgr-silo'}));
   const unrcv=farmLoads.filter(l=>l.date&&!loadReceived(l)&&dateOnly(l.date)<today).length;
   if(unrcv>0)out.push({tone:'warn',title:`Tick Received for ${unrcv} load${unrcv===1?'':'s'}`,sub:'Past trucks not ticked yet — add the docket weight too',act:'data-mgr-loads'});
   const sum=farmLoadsSummary();if(sum.needsActual>0&&!unrcv)out.push({tone:'warn',title:`Enter docket weights for ${sum.needsActual} load${sum.needsActual===1?'':'s'}`,sub:'Delivered loads still on their planned weight',act:'data-mgr-loads'});
@@ -524,7 +525,7 @@ function pairNeeds(g){
     out.push({tone:silo.days<=3?'bad':'warn',title:`Silos run low ${/^(today|tomorrow)$/i.test(mgrWhen(silo.dep))?mgrWhen(silo.dep).toLowerCase():mgrWhen(silo.dep)}`,
       sub:next?`Next load ${fmtShortNoYear(next.date)}${late?` — ${mgrDays(silo.dep,dateOnly(next.date))} day${mgrDays(silo.dep,dateOnly(next.date))===1?'':'s'} late`:''}`:'No load booked yet',btn:'Book a load',act:'data-mgr-loads'});
   }
-  if(silo&&(!silo.reading||(silo.readAge>0&&hour>=9)))out.push({tone:'warn',title:'Read the silos',sub:silo.reading?`Last reading ${fmtShortNoYear(silo.reading.date)}`:'No reading yet this batch',btn:'Record reading',act:'data-mgr-silo'});
+  if(silo&&(!silo.reading||silo.readAge>=2))out.push({tone:'warn',title:'Read the silos',sub:silo.reading?`Last reading ${fmtShortNoYear(silo.reading.date)}`:'No reading yet this batch',btn:'Record reading',act:'data-mgr-silo'});
   const late=sheds.filter(s=>{const c=s.cleanoutDate?dateOnly(s.cleanoutDate):null;if(c&&c<today)return false;const u=s.mortalityUpdatedAt?dateOnly(s.mortalityUpdatedAt):null;return !u||mgrDays(u,today)>=2;});
   if(late.length)out.push({tone:'warn',title:`Enter mortality for ${late.map(s=>'Shed '+s.id).join(' and ')}`,sub:'Not updated for 2 days or more',btn:'Enter mortality',act:'data-mgr-mort'});
   const est=sheds.reduce((n,s)=>n+(s.pickups||[]).filter(p=>p.date&&dateOnly(p.date)<=today&&p.weightEstimated).length,0);
