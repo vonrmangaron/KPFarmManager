@@ -1,4 +1,7 @@
 // Plumo's look: the core (2026-12-13, approved mockup board PlumoSpark "the core, abstract, Jarvis-style" on
+// later the same day, from the user's reference picture 'make it like this': a warm glowing orb with a small friendly
+// face (eyes that blink, freckles, a mouth per state) inside layered cyan arcs, a dashed ring and a tick ring on
+// deep-navy discs —
 // 9NaUuBvPcPyPZrj74E2yZy). Replaces the action-anime chicken (the user: 'not keep it on chicken … a good assistant
 // look, more professional … like jarvis'). A bright centre inside thin HUD rings on a navy disc: tick marks outside,
 // three arc segments in the middle, a dashed ring and a short arc inside, turning at different speeds and directions.
@@ -12,26 +15,43 @@
   const off = () => typeof window.pwPlumoOn === 'function' && !window.pwPlumoOn();
   // mood → look: calm, happy and rest are the quiet cyan core; thinking spins; stress = amber (needs you); alert = red
   const LOOK = { calm:'idle', happy:'idle', rest:'rest', thinking:'thinking', stress:'amber', alert:'red', writing:'writing', off:'off' };
-  const COL = { idle:['#4FD1FF','#BFF1FF'], rest:['#4FD1FF','#BFF1FF'], thinking:['#4FD1FF','#FFFFFF'], writing:['#4FD1FF','#FFD27A'],
-    amber:['#F0A21A','#FFD27A'], red:['#FF6B5E','#FFB4AA'], off:['#6B7480','#8E95A3'] };
+  const COL = { idle:'#4FD8FF', rest:'#4FD8FF', thinking:'#4FD8FF', writing:'#4FD8FF', amber:'#F5B13D', red:'#FF6B5E', off:'#7A828C' };
   const P = (r, a) => [50 + r * Math.cos(a * Math.PI / 180), 50 + r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(2));
   const arc = (r, a0, a1) => { const [x0, y0] = P(r, a0), [x1, y1] = P(r, a1); return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
-  let TICKS = ''; for(let a = 0; a < 360; a += 10){ const [x0, y0] = P(44, a), [x1, y1] = P(a % 30 ? 42 : 40, a); TICKS += `M${x0} ${y0}L${x1} ${y1}`; }
-  const A1 = arc(34, -80, 20), A2 = arc(34, 60, 140), A3 = arc(34, 170, 250), A4 = arc(24, 200, 320);
+  let TICKS = ''; for(let a = 0; a < 360; a += 6){ const [x0, y0] = P(46, a), [x1, y1] = P(a % 30 ? 43.6 : 42.2, a); TICKS += `M${x0} ${y0}L${x1} ${y1}`; }
+  const ARC_A = [[-70, 20], [45, 125], [160, 235], [262, 278]].map(([a, b]) => arc(33, a, b)).join('');
+  const ARC_B = [[95, 205], [228, 300], [318, 378]].map(([a, b]) => arc(29.6, a, b)).join('');
+  const ARC_C = [[190, 290], [15, 85]].map(([a, b]) => arc(26.2, a, b)).join('');
+  const INK = '#17171F';
+  const EYES = `<circle cx="44.6" cy="48.6" r="2"/><circle cx="55.4" cy="48.6" r="2"/><circle cx="44" cy="48" r=".6" fill="#fff"/><circle cx="54.8" cy="48" r=".6" fill="#fff"/>`;
+  const FRECK = `<g fill="${INK}" opacity=".85"><circle cx="41.6" cy="51" r=".6"/><circle cx="58.5" cy="51.3" r=".6"/><circle cx="58.1" cy="47" r=".45"/></g>`;
+  const MOUTH = {
+    idle: `<path d="M47.6 53.1Q50 53.3 52.4 53.1Q52.2 56.6 50 56.8Q47.8 56.6 47.6 53.1Z" fill="${INK}"/>`,
+    thinking: `<ellipse cx="50.6" cy="54.6" rx="1.3" ry="1.5" fill="${INK}"/>`,
+    writing: `<g class="pc-talk"><path d="M47.6 53.1Q50 53.3 52.4 53.1Q52.2 56.6 50 56.8Q47.8 56.6 47.6 53.1Z" fill="${INK}"/></g>`,
+    amber: `<path d="M47.8 54.6Q50 55.4 52.2 54.6" stroke="${INK}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`,
+    red: `<path d="M47.6 55.8Q50 54 52.4 55.8" stroke="${INK}" stroke-width="1.2" fill="none" stroke-linecap="round"/>`,
+    rest: `<path d="M48.4 54.2Q50 55.2 51.6 54.2" stroke="${INK}" stroke-width="1" fill="none" stroke-linecap="round"/>`,
+    off: `<path d="M48 54.6h4" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` };
   let uid = 0;
   function svg(mood, opts){
-    const look = LOOK[mood] || 'idle', [ring, glow] = COL[look], id = 'pfc' + (++uid);
-    const centre = look === 'writing'
-      ? `<g class="pc-wave" fill="${glow}"><rect x="42" y="44" width="3.2" height="12" rx="1.6"/><rect x="48.4" y="40" width="3.2" height="20" rx="1.6"/><rect x="54.8" y="44" width="3.2" height="12" rx="1.6"/></g>`
-      : `<circle class="pc-glow" cx="50" cy="50" r="18" fill="url(#${id})"/><circle cx="50" cy="50" r="6" fill="#FFFFFF"/>`;
-    return `<svg class="pc pc-${look}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs><radialGradient id="${id}"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="${glow}"/><stop offset="1" stop-color="${ring}" stop-opacity="0"/></radialGradient>`
-      + `<radialGradient id="${id}b" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#1F3563"/><stop offset="1" stop-color="#0E1830"/></radialGradient></defs>`
-      + (opts && opts.bare ? '' : `<circle cx="50" cy="50" r="49" fill="url(#${id}b)"/>`)
-      + `<g class="pc-r1" stroke="${ring}" stroke-width="1.2" opacity=".55"><path d="${TICKS}"/></g>`
-      + `<g class="pc-r2" fill="none" stroke="${ring}" stroke-width="3" stroke-linecap="round"><path d="${A1}"/><path d="${A2}" opacity=".7"/><path d="${A3}" opacity=".45"/></g>`
-      + `<g class="pc-r3" fill="none" stroke="${ring}" stroke-width="1.4" opacity=".8"><circle cx="50" cy="50" r="24" stroke-dasharray="3 5"/></g>`
-      + `<g class="pc-r4" fill="none" stroke="${ring}" stroke-width="2.2" stroke-linecap="round"><path d="${A4}"/></g>`
-      + centre + '</svg>';
+    const look = LOOK[mood] || 'idle', ring = COL[look], id = 'pfc' + (++uid), grey = look === 'off';
+    const eyes = look === 'rest' ? `<g fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"><path d="M43 48.8q1.6 1.2 3.2 0"/><path d="M53.8 48.8q1.6 1.2 3.2 0"/></g>`
+      : `<g class="pc-eyes" fill="${INK}"${look === 'thinking' ? ' transform="translate(.8 -.9)"' : ''}>${EYES}</g>`;
+    return `<svg class="pc pc-${look}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>`
+      + `<radialGradient id="${id}d" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#1E2558"/><stop offset="1" stop-color="#0B0F2C"/></radialGradient>`
+      + `<radialGradient id="${id}h"><stop offset=".55" stop-color="${grey ? '#8E95A3' : '#E3A04A'}" stop-opacity=".55"/><stop offset="1" stop-color="${grey ? '#8E95A3' : '#E3A04A'}" stop-opacity="0"/></radialGradient>`
+      + `<radialGradient id="${id}o" cx="46%" cy="42%" r="60%"><stop offset="0" stop-color="${grey ? '#E6E8EA' : '#FFFDF5'}"/><stop offset=".7" stop-color="${grey ? '#C9CDD0' : '#FBEBC8'}"/><stop offset="1" stop-color="${grey ? '#AEB4BA' : '#EFC98A'}"/></radialGradient>`
+      + `<filter id="${id}g" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`
+      + (opts && opts.bare ? '' : `<circle cx="50" cy="50" r="49.5" fill="url(#${id}d)"/>`)
+      + `<g class="pc-r1" stroke="${ring}" stroke-width=".9" stroke-linecap="round" opacity=".8"><path d="${TICKS}"/></g>`
+      + `<circle cx="50" cy="50" r="40" fill="#131A44" stroke="#FFFFFF" stroke-opacity=".06" stroke-width=".6"/>`
+      + `<g class="pc-r3"><circle cx="50" cy="50" r="37.2" fill="none" stroke="${ring}" stroke-width=".8" stroke-dasharray="2.2 2" opacity=".9"/></g>`
+      + `<g filter="url(#${id}g)" fill="none" stroke="${ring}" stroke-linecap="round">`
+      + `<g class="pc-r2" stroke-width="2.3"><path d="${ARC_A}"/></g><g class="pc-r4" stroke-width="2.3"><path d="${ARC_B}"/></g><g class="pc-r5" stroke-width="2.1"><path d="${ARC_C}"/></g></g>`
+      + `<circle class="pc-glow" cx="50" cy="50" r="25" fill="url(#${id}h)"/>`
+      + `<circle cx="50" cy="50" r="20.5" fill="url(#${id}o)"/>`
+      + `<g class="pc-face">${eyes}${look === 'rest' || grey ? '' : FRECK}${MOUTH[look] || MOUTH.idle}</g></svg>`;
   }
   function html(mood, cls){ if(off()) return ''; const m = LOOK[mood] ? mood : 'calm'; return `<span class="plumoF pf-${m}${cls ? ' ' + cls : ''}">${svg(m)}</span>`; }
   const faceOf = el => el && (el.matches && el.matches('.plumoF,.rossR') ? el : el.querySelector && el.querySelector('.plumoF,.rossR'));
@@ -41,20 +61,22 @@
   if(!document.getElementById('plumoFaceCss')){
     const st = document.createElement('style'); st.id = 'plumoFaceCss';
     st.textContent = '.plumoF{display:inline-block;line-height:0}.plumoF svg,.rossR svg.pc{width:100%;height:100%;display:block;overflow:visible}'
-      + 'svg.pc{filter:drop-shadow(0 0 6px rgba(79,209,255,.3))}svg.pc-amber{filter:drop-shadow(0 0 6px rgba(240,162,26,.45))}svg.pc-red{filter:drop-shadow(0 0 8px rgba(255,107,94,.5))}svg.pc-off{filter:none}'
-      + 'svg.pc g,svg.pc circle,svg.pc rect{transform-box:view-box;transform-origin:50px 50px}'
-      + 'svg.pc .pc-r1{animation:pcCw 40s linear infinite}svg.pc .pc-r2{animation:pcCw 9s linear infinite}svg.pc .pc-r3{animation:pcCcw 14s linear infinite}svg.pc .pc-r4{animation:pcCcw 6s linear infinite}'
-      + 'svg.pc .pc-glow{animation:pcBreathe 3.2s ease-in-out infinite}'
-      + 'svg.pc-rest .pc-r2{animation-duration:18s}svg.pc-rest .pc-r4{animation-duration:12s}svg.pc-rest .pc-glow{animation-duration:6s;opacity:.7}'
-      + 'svg.pc-thinking .pc-r2{animation-duration:2.2s}svg.pc-thinking .pc-r4{animation-duration:1.6s}svg.pc-thinking .pc-r3{animation-duration:4s}svg.pc-thinking .pc-glow{animation:pcFlare 1.2s ease-in-out infinite}'
-      + 'svg.pc-writing .pc-r2{animation-duration:3s}svg.pc-writing .pc-wave rect{transform-box:fill-box;transform-origin:center;animation:pcWave .9s ease-in-out infinite}svg.pc-writing .pc-wave rect:nth-child(2){animation-delay:.15s}svg.pc-writing .pc-wave rect:nth-child(3){animation-delay:.3s}'
-      + 'svg.pc-red .pc-r2,svg.pc-red .pc-r4{animation:pcCw 4s linear infinite,pcPulse 1.2s ease-in-out infinite}'
+      + 'svg.pc{filter:drop-shadow(0 0 6px rgba(79,216,255,.28))}svg.pc-amber{filter:drop-shadow(0 0 6px rgba(245,177,61,.4))}svg.pc-red{filter:drop-shadow(0 0 8px rgba(255,107,94,.45))}svg.pc-off{filter:none}'
+      + 'svg.pc g,svg.pc circle{transform-box:view-box;transform-origin:50px 50px}'
+      + 'svg.pc .pc-r1{animation:pcCw 60s linear infinite}svg.pc .pc-r3{animation:pcCcw 40s linear infinite}svg.pc .pc-r2{animation:pcCw 14s linear infinite}svg.pc .pc-r4{animation:pcCcw 10s linear infinite}svg.pc .pc-r5{animation:pcCw 7s linear infinite}'
+      + 'svg.pc .pc-glow{animation:pcBreathe 3.4s ease-in-out infinite}'
+      + 'svg.pc .pc-eyes{transform-box:fill-box;transform-origin:center;animation:pcBlink 5.5s ease-in-out infinite}'
+      + 'svg.pc-rest .pc-r2,svg.pc-rest .pc-r4,svg.pc-rest .pc-r5{animation-duration:30s}svg.pc-rest .pc-glow{animation-duration:6s}'
+      + 'svg.pc-thinking .pc-r2{animation-duration:2.6s}svg.pc-thinking .pc-r4{animation-duration:2s}svg.pc-thinking .pc-r5{animation-duration:1.5s}svg.pc-thinking .pc-glow{animation:pcFlare 1.2s ease-in-out infinite}'
+      + 'svg.pc-writing .pc-r2{animation-duration:5s}svg.pc-writing .pc-r4{animation-duration:4s}svg.pc-writing .pc-talk{transform-box:fill-box;transform-origin:50% 0;animation:pcTalk .32s ease-in-out infinite alternate}'
+      + 'svg.pc-red .pc-r2,svg.pc-red .pc-r4{animation:pcCw 5s linear infinite,pcPulse 1.2s ease-in-out infinite}'
       + 'svg.pc-off *{animation:none!important}'
       + '.pc-flare svg.pc .pc-glow{animation:pcFlare .45s ease-in-out 2}'
       + '@keyframes pcCw{to{transform:rotate(360deg)}}@keyframes pcCcw{to{transform:rotate(-360deg)}}'
-      + '@keyframes pcBreathe{0%,100%{opacity:.75;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}'
-      + '@keyframes pcFlare{0%,100%{opacity:.8;transform:scale(.9)}50%{opacity:1;transform:scale(1.25)}}'
-      + '@keyframes pcWave{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}@keyframes pcPulse{0%,100%{opacity:1}50%{opacity:.45}}'
+      + '@keyframes pcBreathe{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}'
+      + '@keyframes pcFlare{0%,100%{opacity:.8;transform:scale(.95)}50%{opacity:1;transform:scale(1.18)}}'
+      + '@keyframes pcBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}'
+      + '@keyframes pcTalk{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}@keyframes pcPulse{0%,100%{opacity:1}50%{opacity:.45}}'
       + '@media (prefers-reduced-motion:reduce){svg.pc *{animation:none!important}}';
     document.head.appendChild(st);
   }
