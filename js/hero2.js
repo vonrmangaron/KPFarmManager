@@ -38,7 +38,7 @@ function hbWx(wx){
   if(!wx||!wx.length)return `<div class="hb-glass hb-wx"><p class="hb-mut">Weather shows here once Tasks has a weather location.</p></div>`;
   const w0=wx[0],mx=wx.map(w=>hbNum(w.maxT)).filter(v=>v!=null),hi=Math.max(...mx),lo=Math.min(...mx),hot=wx.filter(w=>(w.alerts||[]).length);
   const days=hot.map(w=>MR_WD[new Date(w.date+'T12:00:00').getDay()]);
-  const bars=wx.slice(0,7).map((w,i)=>{const v=hbNum(w.maxT),h=v==null?8:Math.round(14+(hi>lo?(v-lo)/(hi-lo):.5)*52),al=(w.alerts||[]).length;
+  const bars=wx.slice(0,7).map((w,i)=>{const v=hbNum(w.maxT),h=v==null?8:Math.round(12+(hi>lo?(v-lo)/(hi-lo):.5)*48),al=(w.alerts||[]).length;
     return `<div class="${al?'hot':''}" title="${escapeAttr(`${MR_WD[new Date(w.date+'T12:00:00').getDay()]}: ${w.maxT} / ${w.minT}, ${w.label||''}${al?' · '+w.alerts.join(', '):''}`)}"><b>${v==null?'–':Math.round(v)}</b><i style="height:${h}px;animation-delay:${i*50}ms"></i><span>${MR_WD[new Date(w.date+'T12:00:00').getDay()]}</span></div>`;}).join('');
   return `<div class="hb-glass hb-wx">
     <div class="hb-wxh"><svg class="hb-sun" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g class="hb-rays"><path d="M20 3v5M20 32v5M3 20h5M32 20h5M8 8l3.5 3.5M28.5 28.5L32 32M8 32l3.5-3.5M28.5 11.5L32 8"/></g><circle cx="20" cy="20" r="8"/></svg>
@@ -118,10 +118,10 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 .hb-sun{flex:none}.hb-sun circle{fill:#F0A21A}.hb-rays{stroke:#FFD58A;stroke-width:2.4;stroke-linecap:round;transform-origin:20px 20px;animation:hbSpin 18s linear infinite}
 .hb-wxt{display:flex;flex-direction:column;min-width:0}.hb-wxt b{font:700 26px/1 Sora,Inter,sans-serif}.hb-wxt span{font-size:12px;color:rgba(255,255,255,.6)}
 .hb-wxh .hb-pill{margin-left:auto}
-.hb-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:84px}
+.hb-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:104px}
 .hb-bars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:11px;color:rgba(255,255,255,.7);height:100%}
 .hb-bars i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:rgba(255,255,255,.28);transform-origin:bottom;animation:hbRise .6s ease-out both}
-.hb-bars .hot i{background:linear-gradient(#FF7A6B,#C8443A)}.hb-bars .hot span{color:#FFB4AA}.hb-bars b{font-size:12px;color:#FFFFFF}
+.hb-bars .hot i{background:linear-gradient(#FF7A6B,#C8443A)}.hb-bars .hot span{color:#FFB4AA}.hb-bars b{font-size:12px;line-height:16px;color:#FFFFFF}.hb-bars span{line-height:16px}
 .hb-mut{margin:0;font-size:12px;color:rgba(255,255,255,.6)}
 .hb-strip{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border-top:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.16)}
 .hb-stat{display:flex;flex-direction:column;gap:4px;padding:12px 16px;min-width:0;border:0;border-left:1px solid rgba(255,255,255,.08);background:none;color:#FFFFFF;text-align:left;font:inherit}
