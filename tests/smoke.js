@@ -998,6 +998,22 @@ console.log('46. Morning report, one card per topic (2026-12-13)');
   ok(c&&/Old overview\./.test(c.old)&&/Old note\./.test(c.old)&&/Old wx\./.test(c.old)&&/SUDDEN CHANGES/.test(c.ctxt)&&/LITTER RISK/.test(c.ctxt),'an older answer still fills the cards; Claude gets the changes and litter lists');
 }
 
+console.log('47. Daily shed card button + D key (2026-12-13)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','scbtn.js'),'utf8'),ctx,{filename:'scbtn.js'});passed++;}catch(e){failed++;console.log('  ✗ scbtn.js:',e.message);}
+  const b=run('scbtn',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds,keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate,cl:s.closed}));const keepL=sc.list,keepT=activeTab,keepS=sc.shed,keepD=sc.date;
+    const today=dateOnly(new Date());sh.forEach(s=>{s.placementDate=addDays(today,-30);s.cleanoutDate=addDays(today,15);s.closed=false;});
+    const k=scToday(),on=scShedsOn(k);sc.list=null;const s0=scbState();
+    sc.list={cards:{[scId(k,on[0].shed)]:{date:k,shed:on[0].shed,values:{},at:Date.now()}},marks:{}};const s1=scbState();
+    sc.list.cards={};on.forEach(i=>{sc.list.cards[scId(k,i.shed)]={date:k,shed:i.shed,values:{},at:Date.now()};});const s2=scbState();
+    sc.list={cards:{[scId(k,on[0].shed)]:{date:k,shed:on[0].shed,values:{},at:Date.now()}},marks:{}};
+    let opened=null;try{sc.date=null;scbOpen();opened={tab:activeTab,shed:sc.shed,date:sc.date};}catch(e){opened={err:e.message};}
+    sc.list=keepL;activeTab=keepT;sc.shed=keepS;sc.date=keepD;sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.closed=keep[i].cl;});syncFarmName=keepFarm;
+    return {n:on.length,s0:s0&&{t:s0.total,d:s0.done},s1:s1&&{t:s1.total,d:s1.done,f:s1.first.shed},s2:s2&&{d:s2.done},on1:on[1]&&on[1].shed,opened};})()`);
+  ok(b&&b.n>1&&b.s0.t===b.n&&b.s0.d===null&&b.s1.d===1&&b.s1.f===b.on1&&b.s2.d===b.n,'button count: today\'s sheds, done = applied cards, first not done picked');
+  ok(b&&b.opened&&b.opened.tab==='shedcard'&&b.opened.shed===b.on1&&b.opened.date===new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),'button / D opens today\'s card at the first shed not done');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
