@@ -1014,6 +1014,19 @@ console.log('47. Daily shed card button + D key (2026-12-13)');
   ok(b&&b.opened&&b.opened.tab==='shedcard'&&b.opened.shed===b.on1&&b.opened.date===new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),'button / D opens today\'s card at the first shed not done');
 }
 
+console.log('48. Home hero v2: farm briefing (2026-12-13)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','hero2.js'),'utf8'),ctx,{filename:'hero2.js'});passed++;}catch(e){failed++;console.log('  ✗ hero2.js:',e.message);}
+  const h=run('hero2',`(()=>{const sh=farmData.sheds,keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate}));const today=dateOnly(new Date());
+    sh.forEach((s,i)=>{s.placementDate=addDays(today,-45);s.cleanoutDate=addDays(today,8+i);});
+    const head=hbHeadline({main:{farm:"Morning Von. It's a good ranging day: under 27° and dry until 6 PM, so pop doors can open. The bigger worry this week is heat: 40° Thu 17 Dec, 39° Fri and 41° Sat. The urgent cool pad repair has been open 57 days."}},{say:''});
+    const html=plumoHeroWrap('<div class="mgr-head">old</div>');
+    sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;});
+    return {head,html};})()`);
+  ok(h&&/^It's a good ranging day/.test(h.head)&&/41° Sat\.$/.test(h.head)&&!/57 days/.test(h.head),'headline: greeting dropped, two sentences');
+  ok(h&&/class="hb-hero"/.test(h.html)&&/hb-rn">45</.test(h.html)&&/First out in 8 days/.test(h.html)&&/data-ph-report/.test(h.html)&&/data-bev-open/.test(h.html)&&/data-batch-info/.test(h.html)&&!/mgr-head|phs/.test(h.html)&&!/NaN|undefined/.test(h.html),'hero: batch ring (day 45), first clean-out countdown, report + Birds Eye View buttons; no farm scene; no NaN');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
