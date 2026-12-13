@@ -954,6 +954,18 @@ console.log('44. Daily shed card in Tools + All sheds mortality (2026-12-12)');
   ok(c&&/All sheds mortality/.test(c.page)&&/class="top" data-sc-glshed="3"/.test(c.page)&&/Farm<\/td>/.test(c.page)&&/1 of 8/.test(c.page)&&!/NaN|undefined/.test(c.page)&&!/sc-gl-ov/.test(c.page2),'the window: highest shed in amber, farm total, cards applied; closed = not drawn');
 }
 
+console.log('45. Settings › AI: turn Plumo off (2026-12-13)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','plumooff.js'),'utf8'),ctx,{filename:'plumooff.js'});passed++;}catch(e){failed++;console.log('  ✗ plumooff.js:',e.message);}
+  const c=run('plumooff',`(()=>{const keep=predState.plumoOff;predState.plumoOff=false;const on0=plumoOn();
+    setDraft=null;const page0=setPageBody('ai');setDraft={scale:{},mort:{},notif:{},plumoOff:true};const ch=sdChanges();const page1=setPageBody('ai');const nav=setNavHtml();
+    setDraft=null;predState.plumoOff=true;const on1=plumoOn(),pay=buildCloudPayload().predictions.plumoOff,bev=plumoBevRowHtml(),sync=setPageBody('sync');
+    predState.plumoOff=keep;return {on0,on1,page0,page1,ch,nav,pay,bev,sync};})()`);
+  ok(c&&c.on0===true&&c.on1===false&&c.pay===true,'plumoOn follows the farm setting, and it goes to the cloud with the batch file');
+  ok(c&&/data-set-plumo/.test(c.page0)&&/aria-checked="true"/.test(c.page0)&&/aria-checked="false"/.test(c.page1)&&/Birds Eye View/.test(c.page0)&&c.ch.includes('Plumo and the morning report off'),'AI page: the switch waits for Apply (draft shows Off, the bar lists the change)');
+  ok(c&&/data-set-tab="ai"/.test(c.nav)&&/data-bev-open/.test(c.bev)&&!/pwAiCard/.test(c.sync),'AI is in the Settings menu; Birds Eye View has its own button; the AI link left Sync & cloud');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

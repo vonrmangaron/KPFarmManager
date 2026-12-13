@@ -215,7 +215,7 @@ function renderHomeView(){
     </section>`;
   const offHtml=off.length?`<button type="button" class="mgr-off" data-tab="farmsettings"><span><b>${off.length} farm setting${off.length===1?'':'s'} not at normal</b> and changing these numbers: ${escapeHtml(off.map(o=>o.short).join(', '))}</span><span class="mgr-off-go">Review ›</span></button>`:'';
   return `<div class="mgr-home">
-    ${(typeof plumoHeroWrap==='function'&&window.PlumoFace?plumoHeroWrap:(h=>h))(`<div class="mgr-head">${(()=>{const last=cleans.length?cleans[cleans.length-1]:null,tot=last?daysBetween(first,last):0,pct=tot>0&&first<=today?Math.max(0,Math.min(100,daysBetween(first,today)/tot*100)):0;return tot>0?`<span class="mgr-prog" title="${Math.round(pct)}% of the batch, first placement to last clean-out"><i style="width:${pct.toFixed(1)}%"></i><em>${Math.round(pct)}%</em></span>`:'';})()}<button type="button" class="mgr-batch" data-batch-info title="Batch details"><b>Batch ${escapeHtml(String(predState.batchNumber||farmData.batchNumber||''))} · ${first>today?'starts '+escapeHtml(fmtShortNoYear(first)):'Day '+day}</b><span>${escapeHtml(fmtShortNoYear(today))}${cleans.length?` · first clean-out ${escapeHtml(fmtShortNoYear(cleans[0]))}${cleans.length>1&&iso(cleans[cleans.length-1])!==iso(cleans[0])?`, last ${escapeHtml(fmtShortNoYear(cleans[cleans.length-1]))}`:''}`:''}</span></button></div>`)}
+    ${(typeof plumoHeroWrap==='function'&&window.PlumoFace&&(typeof plumoOn!=='function'||plumoOn())?plumoHeroWrap:(h=>h+(typeof plumoBevRowHtml==='function'?plumoBevRowHtml():'')))(`<div class="mgr-head">${(()=>{const last=cleans.length?cleans[cleans.length-1]:null,tot=last?daysBetween(first,last):0,pct=tot>0&&first<=today?Math.max(0,Math.min(100,daysBetween(first,today)/tot*100)):0;return tot>0?`<span class="mgr-prog" title="${Math.round(pct)}% of the batch, first placement to last clean-out"><i style="width:${pct.toFixed(1)}%"></i><em>${Math.round(pct)}%</em></span>`:'';})()}<button type="button" class="mgr-batch" data-batch-info title="Batch details"><b>Batch ${escapeHtml(String(predState.batchNumber||farmData.batchNumber||''))} · ${first>today?'starts '+escapeHtml(fmtShortNoYear(first)):'Day '+day}</b><span>${escapeHtml(fmtShortNoYear(today))}${cleans.length?` · first clean-out ${escapeHtml(fmtShortNoYear(cleans[0]))}${cleans.length>1&&iso(cleans[cleans.length-1])!==iso(cleans[0])?`, last ${escapeHtml(fmtShortNoYear(cleans[cleans.length-1]))}`:''}`:''}</span></button></div>`)}
     ${typeof changeoverHtml==='function'?changeoverHtml():''}
     ${typeof finBannerHtml==='function'?finBannerHtml():''}
     ${kpis}
@@ -944,15 +944,15 @@ const SET_GROUPS=[   // regrouped 2026-12-07 (approved mockup round 2); page key
   ['Silos & Feed',[['feed','Feed forecast','How the feed forecast plans deliveries. Your recorded readings never change.']]],
   ['Flock & Placement',[['weights','Weights & result','The target weight and how shed weights turn into plant weights.'],['pickups','Pickup planning','When sheds are thinned and how many pickups to plan. Logged pickups never change.'],['batches','Batches & history','Past batches and the farm’s results over time.']]],
   ['Alerts',[['alerts','Alerts','What ProdWise tells you about, in Production and in Tasks.'],['notify','Phone notifications','Phone notifications for you and the crew: quiet hours, schedule and recipients.']]],
-  ['App & Display',[['appearance','Display','Theme, text size and units on this device. Production and Tasks use the same.'],['calendar','Calendar','What opens first.'],['weather','Weather','The forecast on the calendar, board and list.']]],
+  ['App & Display',[['appearance','Display','Theme, text size and units on this device. Production and Tasks use the same.'],['calendar','Calendar','What opens first.'],['weather','Weather','The forecast on the calendar, board and list.'],['ai','AI','Plumo, his morning report, and the read-only link for your own AI (Muse).']]],
   ['Data & Backup',[['sync','Sync & cloud','Where this farm’s files live and how this device syncs.'],['backup','Backup & reports','Copies and reports for both sections in one place.'],['about','About','Version and credits.']]]
 ];
 // Icon and one short line per page, for the menu and the phone's Settings home
 const SET_META={profile:['home','Name, manager, silo numbers'],pairs:['grid','Scale and normal mortality'],security:['lock','Passwords and devices'],skov:['skull','Mortality from the controllers'],shedcard:['card','PMTS and iLeader filler'],workers:['users','Who uses the Crew app'],
   feed:['silo','Accuracy, safety stock, trucks'],weights:['trend','Target weight, shed to plant weight'],pickups:['truck','Thinning density, pickups'],batches:['archive','Past batches and results'],
-  alerts:['bell','What the app tells you about'],notify:['phone','Quiet hours and who gets them'],appearance:['display','Theme, text size, units'],calendar:['cal','What opens first'],weather:['cloud','Forecast location'],
+  alerts:['bell','What the app tells you about'],notify:['phone','Quiet hours and who gets them'],appearance:['display','Theme, text size, units'],calendar:['cal','What opens first'],weather:['cloud','Forecast location'],ai:['spark','Plumo and the AI link'],
   sync:['sync','Farm folder, this device'],backup:['down','Copies, PDF and Excel'],about:['info','Version and credits']};
-const SET_IC={card:'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+const SET_IC={spark:'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',card:'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',silo:'M6 21V8a6 6 0 0 1 12 0v13M4 21h16M6 13h12',
   trend:'M3 17l6-6 4 4 8-8M15 7h6v6',truck:'M1 6h13v10H1zM14 10h4l3 3v3h-7M5.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
   archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',phone:'M7 2h10v20H7zM11 18h2',display:'M3 4h18v12H3zM8 20h8M12 16v4',
@@ -997,7 +997,7 @@ function setPageInfo(k){for(const [g,items] of SET_GROUPS){const it=items.find(x
 function setOffCount(k){if(!farmData||!SET_SEC[k])return 0;const keys=new Set(FS_ITEMS.filter(i=>i.sec===SET_SEC[k]).map(i=>i.key));return farmSettingsNotNormal().filter(o=>keys.has(o.key)).length;}
 // words each page answers to in the search box (its name, its group and the settings on it)
 function setKeywords(k){const p=setPageInfo(k);let w=[p.label,p.group,p.sub];if(SET_SEC[k])w=w.concat(FS_ITEMS.filter(i=>i.sec===SET_SEC[k]).map(i=>i.label+' '+(i.hint||'')));
-  const extra={notify:'notifications push phone quiet hours your day reminder crew alerts test',appearance:'display theme dark light text size font units kg tonnes feed batch labels icons',calendar:'opening view month day agenda board',weather:'weather location units forecast',workers:'crew farm password joined invite',backup:'backup restore export import excel pdf csv checklist report download',profile:'farm name manager silo numbers',security:'password lock unlock devices sign out crew',skov:'skov farmonline controller mortality dead culled morts login climate',shedcard:'pmts ileader shed card filler script tampermonkey farm code key baiada proten daily record',pairs:'scale mortality morts shed',sync:'cloud folder disconnect switch farm sync now download excel',batches:'farm history past batch results',alerts:'notifications reminders overdue reports silos shed performance empty shed close',about:'version credits'}[k]||'';
+  const extra={ai:'ai plumo morning report overview claude muse read link assistant',notify:'notifications push phone quiet hours your day reminder crew alerts test',appearance:'display theme dark light text size font units kg tonnes feed batch labels icons',calendar:'opening view month day agenda board',weather:'weather location units forecast',workers:'crew farm password joined invite',backup:'backup restore export import excel pdf csv checklist report download',profile:'farm name manager silo numbers',security:'password lock unlock devices sign out crew',skov:'skov farmonline controller mortality dead culled morts login climate',shedcard:'pmts ileader shed card filler script tampermonkey farm code key baiada proten daily record',pairs:'scale mortality morts shed',sync:'cloud folder disconnect switch farm sync now download excel',batches:'farm history past batch results',alerts:'notifications reminders overdue reports silos shed performance empty shed close',about:'version credits'}[k]||'';
   return (w.join(' ')+' '+extra).toLowerCase();}
 function setPageBody(k){
   if(!farmData&&SET_NEEDS_BATCH.includes(k))return `<div class="st2-empty">Load or start a batch to see these settings.</div>`;
@@ -1009,7 +1009,8 @@ function setPageBody(k){
   if(k==='shedcard')return `<div class="set-cards">${typeof scSettingsHtml==='function'?scSettingsHtml():''}</div>`;
   if(SET_SEC[k])return renderFarmSettingsView(true,SET_SEC[k])+(k==='weights'?(typeof autoScaleCardHtml==='function'?autoScaleCardHtml():'')+settingsGrowthStdHtml():'')+(k==='pickups'?settingsPickupExtrasHtml():'')+setDangerHtml(k);
   if(k==='pairs')return settingsPairsHtml();
-  if(k==='sync'){if(aiLink.state==='idle')setTimeout(aiLinkLoad,0);return `<div class="set-cards">${settingsCloudFolderHtml()}${settingsAiLinkHtml()}${renderSettingsSyncCard()}</div>`+setDangerHtml(k);}
+  if(k==='sync')return `<div class="set-cards">${settingsCloudFolderHtml()}${renderSettingsSyncCard()}</div>`+setDangerHtml(k);
+  if(k==='ai'){if(aiLink.state==='idle')setTimeout(aiLinkLoad,0);return `<div class="set-cards">${typeof settingsPlumoHtml==='function'?settingsPlumoHtml():''}${settingsAiLinkHtml()}</div>`;}
   if(k==='batches')return `<div class="set-cards">${setBatchListHtml()}${renderSettingsFarmHistoryCard()}</div>`;
   if(k==='alerts')return `<div class="set-cards">${renderSettingsNotificationsCard()}</div>`;
   if(k==='notify')return pnHtml();
@@ -1131,6 +1132,7 @@ function sdChanges(){
   }
   Object.keys(d.notif||{}).forEach(k=>{if(d.notif[k]!==!!notifPrefs[k])out.push(`${k==='feedBalance'?'Feed balance':k==='emptyShed'?'Empty shed':'Shed performance'} alerts ${d.notif[k]?'on':'off'}`);});
   if(d.unit&&d.unit!==feedUnit())out.push(`Feed in ${d.unit==='t'?'tonnes':'kg'}`);
+  if(d.plumoOff!=null&&d.plumoOff!==!!predState.plumoOff)out.push(`Plumo and the morning report ${d.plumoOff?'off':'on'}`);
   Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get()))out.push(`${i.label}: ${fsDraftFmt(i,d.fs[k])}`);});
   if(d.days&&'feed' in d.days&&d.days.feed!==feedWarnDays())out.push(`Feed alerts ${d.days.feed} day${d.days.feed===1?'':'s'} ahead`);
   if(d.days&&'starter' in d.days&&d.days.starter!==starterAlertDays())out.push(`Starter silo alerts ${d.days.starter} day${d.days.starter===1?'':'s'} before clean-out`);
@@ -1157,11 +1159,12 @@ function sdApply(){
   if(d.days&&'feed' in d.days)predState.feedWarnDays=d.days.feed;
   if(d.days&&'starter' in d.days)predState.starterAlertDays=d.days.starter;
   const unitChanged=d.unit&&d.unit!==feedUnit();if(unitChanged)setFeedUnit(d.unit);
+  if(d.plumoOff!=null)predState.plumoOff=!!d.plumoOff;
   let fsN=0;Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get())){i.set(d.fs[k]);fsN++;}});
   if(fsN){autoPlanCache=new Map();farmRangeCache=null;}
   if(n)pwActivity('settings',chList.join(' · '));
   setDraft=null;gompertzCache=new Map();
-  savePredState();saveState();schedulePush();render();if(unitChanged)refreshLoadsViews();
+  savePredState();saveState();schedulePush();render();if(unitChanged)refreshLoadsViews();if(typeof plumoApplyState==='function')plumoApplyState();
   showToast(n?`Saved ✓ ${n} change${n===1?'':'s'} applied — forecast updated.`:'Nothing to apply.');
 }
 function sdDiscard(){setDraft=null;render();showToast('Changes discarded.');}
@@ -1183,6 +1186,7 @@ document.addEventListener('click',e=>{
     if(npd){e.stopPropagation();const x=Number(npd.dataset.npd);const cur=(setDraft&&setDraft.npd)||[...(predState.noPickupDays||[])];sdSet('npd',cur.includes(x)?cur.filter(y=>y!==x):[...cur,x]);return;}
     const u=t.closest('[data-feed-unit]');
     if(u){e.stopPropagation();sdSet('unit',u.dataset.feedUnit);return;}
+    if(t.closest('[data-set-plumo]')){e.stopPropagation();sdSet('plumoOff',!sdPlumoOff());return;}
     return;
   }
   // anything that leaves the Settings page

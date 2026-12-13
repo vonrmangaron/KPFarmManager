@@ -39,17 +39,17 @@ function foBannerHtml(){
   if(!farmData)return '';
   const ev=foToday();
   if(ev&&ev.done){const d=foDoneMap()[ev.date]||{};const at=d.at?fmtClock(d.at):'';
-    return `<div class="fo-ok" id="foBanner"><span class="fo-okface">${typeof rsFace==='function'?rsFace('happy'):''}</span><span>Plumo: thanks — feed off ${escapeHtml(foLabel(ev.sheds))}${d.by?' by '+escapeHtml(d.by):''}${at?' at '+escapeHtml(at):''}.</span><button type="button" class="fo-undo" data-fo-undo="${ev.date}" title="Not done after all">Undo</button></div>`;}
+    return `<div class="fo-ok" id="foBanner"><span class="fo-okface">${typeof rsFace==='function'?rsFace('happy'):''}</span><span>${typeof plumoOn!=='function'||plumoOn()?'Plumo: thanks':'Thanks'} — feed off ${escapeHtml(foLabel(ev.sheds))}${d.by?' by '+escapeHtml(d.by):''}${at?' at '+escapeHtml(at):''}.</span><button type="button" class="fo-undo" data-fo-undo="${ev.date}" title="Not done after all">Undo</button></div>`;}
   if(ev&&!foSnoozed()){
     const nm=typeof aiName==='function'?aiName():'';
     return `<section class="fo-ban" id="foBanner" role="alert" aria-live="assertive">
-      <div class="fo-top"><span class="fo-face">${typeof rsFace==='function'?rsFace('alert'):''}</span><div><div class="fo-k">Plumo · today, before the catch</div><h3>Turn the feed off · ${escapeHtml(foLabel(ev.sheds))}</h3></div></div>
+      <div class="fo-top"><span class="fo-face">${typeof rsFace==='function'?rsFace('alert'):''}</span><div><div class="fo-k">${typeof plumoOn!=='function'||plumoOn()?'Plumo · today':'Today'}, before the catch</div><h3>Turn the feed off · ${escapeHtml(foLabel(ev.sheds))}</h3></div></div>
       <p class="fo-say">${nm?'Morning '+escapeHtml(nm)+'. ':''}${escapeHtml(foLabel(ev.sheds))} ${ev.sheds.length>1?'are':'is'} caught tonight for the ${escapeHtml(foDay(ev.kill))} kill sheet, so the feed needs to come off this morning.</p>
       <div class="fo-sheds">${ev.sheds.map(id=>{const s=farmData.sheds[id-1];const b=s?mgrComingPickups(s).filter(p=>iso(p.date)===ev.kill).reduce((n,p)=>n+p.birds,0):0;return `<span>Shed ${id}${b?' · '+b.toLocaleString('en-US')+' birds':''}</span>`;}).join('')}</div>
       <div class="fo-act"><button type="button" class="fo-done" data-fo-done="${ev.date}">✓ Feed is off</button><button type="button" class="fo-later" data-fo-later>${escapeHtml(foLaterLabel())}</button></div>
     </section>`;}
   const tm=foTomorrow();
-  if(tm&&!tm.done)return `<div class="fo-pre" id="foBanner"><span class="fo-okface">${typeof rsFace==='function'?rsFace('calm'):''}</span><span><b>Feed off tomorrow morning · ${escapeHtml(foLabel(tm.sheds))}</b> — Plumo will remind you at ${escapeHtml(((typeof pnCfg!=='undefined'&&pnCfg&&pnCfg.foTime)||'07:00').replace(/^0/,''))}. Kill sheet ${escapeHtml(foDay(tm.kill))}.</span></div>`;
+  if(tm&&!tm.done)return `<div class="fo-pre" id="foBanner"><span class="fo-okface">${typeof rsFace==='function'?rsFace('calm'):''}</span><span><b>Feed off tomorrow morning · ${escapeHtml(foLabel(tm.sheds))}</b> — ${typeof plumoOn!=='function'||plumoOn()?'Plumo will remind you':'a reminder comes'} at ${escapeHtml(((typeof pnCfg!=='undefined'&&pnCfg&&pnCfg.foTime)||'07:00').replace(/^0/,''))}. Kill sheet ${escapeHtml(foDay(tm.kill))}.</span></div>`;
   return '';
 }
 // On computers the feed-off alert sits in Plumo's hero on Home (2026-11-01) instead of a banner on every page;
@@ -68,7 +68,7 @@ function foHeroHtml(){
 }
 function foInject(){
   const old=document.getElementById('foBanner');if(old)old.remove();
-  if(FO_DESK.matches)return;   // computers: it's in the hero
+  if(FO_DESK.matches&&(typeof plumoOn!=='function'||plumoOn()))return;   // computers: it's in the hero (Plumo off: the banner, as on a phone)
   if(typeof pwSection!=='undefined'&&pwSection!=='production')return;
   if(typeof activeTab!=='undefined'&&(activeTab==='farmsettings'||activeTab==='account'))return;
   const app=document.getElementById('app');if(!app)return;

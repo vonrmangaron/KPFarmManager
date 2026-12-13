@@ -365,7 +365,7 @@ function rsPaint(st,d,type){const inner=document.getElementById('rsInner');if(!i
   const R=rsModel(st,d);rsCur={st,d,R};rsStep=-1;inner.innerHTML=rsHtml(st,d,R);const s2=document.getElementById('rsScroll');if(s2)s2.scrollTop=top;
   if(type&&!st.busy)rsTypeSay(R.say);rsBtnMood(R.mood);}
 async function rsOpen(){
-  if(!farmData)return;
+  if(!farmData||(typeof plumoOn==='function'&&!plumoOn()))return;   // Settings › AI: Plumo off
   rsEnsureDom();rsSnap();
   const m=document.getElementById('rsModal');
   let st=rsLoad();st.seen=true;if(!st.at)st.at=Date.now();rsSave(st);rsDot();
@@ -386,7 +386,7 @@ async function rsOpen(){
   if(m.classList.contains('open')){rsPaint(st,rsData(),true);const f=document.querySelector('#rsFace .rossR');if(f&&st.main){f.classList.add('crow');setTimeout(()=>f.classList.remove('crow'),950);}}
 }
 function rsClose(){const m=document.getElementById('rsModal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');rsStep=-1;if(typeof phRefresh==='function')phRefresh();}
-function rsDot(){const on=!!farmData&&new Date().getHours()>=7&&!rsLoad().seen;const d=document.getElementById('rossDot');if(d)d.hidden=!on;try{cwFrame&&cwFrame.contentWindow&&cwFrame.contentWindow.__cwRossDot&&cwFrame.contentWindow.__cwRossDot(on);}catch(e){}}
+function rsDot(){const on=!!farmData&&(typeof plumoOn!=='function'||plumoOn())&&new Date().getHours()>=7&&!rsLoad().seen;const d=document.getElementById('rossDot');if(d)d.hidden=!on;try{cwFrame&&cwFrame.contentWindow&&cwFrame.contentWindow.__cwRossDot&&cwFrame.contentWindow.__cwRossDot(on);}catch(e){}}
 // The header Plumo wears today's mood: worried with a red item, sleepy with no AI, happy when the plan is cleared
 function rsBtnMood(m){const f=document.querySelector('#rossBtn .rossR');if(f)rsFaceMood(f,m);if(typeof phRefresh==='function')phRefresh();}
 function rsMoodNow(){try{if(!farmData)return 'calm';const st=rsLoad();if(st.main||st.err){const R=rsModel(st,rsData());return R.mood;}const b=mgrBriefData();return b.G.today.concat(b.G.watch,b.G.feed,b.G.co).some(x=>x.tone==='r')?'alert':'calm';}catch(e){return 'calm';}}
@@ -395,7 +395,7 @@ const RS_PHONE=window.matchMedia?matchMedia('(max-width:768px)'):{matches:false}
 // No Plumo button in the header on a computer (2026-11-02): Home's hero has him; phones keep the floating head
 function rsDockBtn(){
   const b=document.getElementById('rossBtn');if(!b)return;
-  b.hidden=!RS_PHONE.matches;
+  b.hidden=!RS_PHONE.matches||(typeof plumoOn==='function'&&!plumoOn());
   if(RS_PHONE.matches){b.classList.add('ross-float');if(b.parentNode!==document.body)document.body.appendChild(b);return;}
   b.classList.remove('ross-float');
   const bell=document.querySelector('#pageHeader .alerts-bell-wrap');
@@ -412,7 +412,7 @@ if(RS_PHONE.addEventListener)RS_PHONE.addEventListener('change',rsDockBtn);
 window.pwOpenRoss=()=>rsOpen();   // Tasks' Plumo button
 let rsTried=false;
 function rsMaybeShow(){
-  if(rsTried||!farmData||!aiFarm()||!rsOn()||new Date().getHours()<7)return;
+  if(rsTried||!farmData||!aiFarm()||!rsOn()||new Date().getHours()<7||(typeof plumoOn==='function'&&!plumoOn()))return;
   if(rsLoad().seen)return;
   rsTried=true;
   const go=()=>{try{rsOpen();}catch(e){}};

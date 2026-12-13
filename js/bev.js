@@ -123,7 +123,7 @@ function bevHtml(D){
     :'<p class="bev-muted">No past batches in Farm history yet — they appear here once a batch is finished and saved.</p>';
   const tr=D.trend,moved=tr.length>=2?tr[tr.length-1].cfcr-tr[0].cfcr:null;
   return `<div class="bev-hd"><div class="bev-top"><span class="bev-logo">${BEV_IC.eye}</span>
-      <div class="bev-tt"><small>Plumo · Birds Eye View</small><h2 id="bevTitle">Batch ${escapeHtml(D.batch||'—')} <span>· day ${D.age}</span> <span class="bev-meta">· ${S.length} sheds · ${bevN(D.placedBirds)} placed</span></h2></div>
+      <div class="bev-tt"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Birds Eye View</small><h2 id="bevTitle">Batch ${escapeHtml(D.batch||'—')} <span>· day ${D.age}</span> <span class="bev-meta">· ${S.length} sheds · ${bevN(D.placedBirds)} placed</span></h2></div>
       <span class="bev-leg"><i class="c">Current · your records</i><i class="e">Est. final · at clean-out</i></span>
       <button type="button" class="bev-x" data-bev-close aria-label="Close" title="Close">✕</button></div>
     <div class="bev-meters">${meter(Math.round(prog.out*100)+'%','of birds picked up','#5B8DEF',prog.out)}${meter(prog.weighed+' / '+prog.pickups,'pickups weighed','#5B8DEF',prog.pickups?prog.weighed/prog.pickups:0)}${meter(Math.round(prog.fed*100)+'%','of feed delivered','#F0A21A',prog.fed)}${prog.conf!=null?meter(Math.round(prog.conf)+'%','forecast confidence','#2BB673',prog.conf/100):''}</div></div>
@@ -143,7 +143,7 @@ function bevOpen(){
   if(!m){m=document.createElement('div');m.id='bevModal';m.className='bev-ov';m.hidden=true;m.innerHTML='<div class="bev-dlg" role="dialog" aria-modal="true" aria-labelledby="bevTitle" tabindex="-1"></div>';document.body.appendChild(m);}
   const dlg=m.querySelector('.bev-dlg');
   try{bevCur=bevData();}catch(e){console.warn('Birds Eye View failed',e);bevCur=null;}
-  dlg.innerHTML=bevCur?bevHtml(bevCur):`<div class="bev-hd"><div class="bev-top"><span class="bev-logo">${BEV_IC.eye}</span><div class="bev-tt"><small>Plumo · Birds Eye View</small><h2 id="bevTitle">No batch running</h2></div><button type="button" class="bev-x" data-bev-close aria-label="Close" title="Close">✕</button></div></div><div class="bev-body"><p class="bev-muted">Place a batch to see its result here.</p></div>`;
+  dlg.innerHTML=bevCur?bevHtml(bevCur):`<div class="bev-hd"><div class="bev-top"><span class="bev-logo">${BEV_IC.eye}</span><div class="bev-tt"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Birds Eye View</small><h2 id="bevTitle">No batch running</h2></div><button type="button" class="bev-x" data-bev-close aria-label="Close" title="Close">✕</button></div></div><div class="bev-body"><p class="bev-muted">Place a batch to see its result here.</p></div>`;
   m.hidden=false;document.body.classList.add('bev-open');dlg.focus({preventScroll:true});
 }
 function bevClose(){const m=document.getElementById('bevModal');if(!m||m.hidden)return;m.hidden=true;document.body.classList.remove('bev-open');}

@@ -66,7 +66,9 @@
     wind: `<g stroke="#9FD3F0" stroke-width="2.6" stroke-linecap="round" fill="none">${[[30, 0], [66, .5], [104, 1]].map(([y, d])=> `<path class="pf-gust" d="M-40 ${y}h30q8 0 8-7" style="animation-delay:-${d}s"/>`).join('')}</g>`
   };
   let seq = 0;
+  const off = ()=>{ try{ return typeof window.pwPlumoOn === 'function' && !window.pwPlumoOn(); }catch(e){ return false; } };   // ProdWise › Settings › AI: Plumo off
   function svg(mood, opts){
+    if(off()) return '';
     opts = opts || {};
     const g = opts.gear === undefined ? curWx : opts.gear, gw = WX.includes(g) ? g : '';
     const eyes = opts.eyes && (EYES[opts.eyes] || WX_EYES[opts.eyes]);
@@ -162,7 +164,7 @@
   (function emoTick(){ setTimeout(()=>{ if(document.visibilityState === 'visible'){ const a = shown(); if(a.length) emote(a[Math.floor(Math.random() * a.length)]); } emoTick(); }, 7000 + Math.random() * 6000); })();
   (function enterTick(first){ setTimeout(()=>{ if(document.visibilityState === 'visible') shown().forEach((f, i)=> setTimeout(()=> enter(f), i * 180)); enterTick(false); },
     first ? 2500 : 55000 + Math.random() * 30000); })(true);
-  function html(mood, cls, opts){ return `<span class="plumoF pf-${EYES[mood] ? mood : 'calm'}${cls ? ' ' + cls : ''}"${opts && opts.gear !== undefined ? ' data-pfgear="' + opts.gear + '"' : ''}>${svg(mood, opts)}</span>`; }
+  function html(mood, cls, opts){ if(off()) return ''; return `<span class="plumoF pf-${EYES[mood] ? mood : 'calm'}${cls ? ' ' + cls : ''}"${opts && opts.gear !== undefined ? ' data-pfgear="' + opts.gear + '"' : ''}>${svg(mood, opts)}</span>`; }
   // today's weather for every Plumo on the page; faces drawn with their own gear (data-pfgear) keep it
   function setWeather(kind){
     const k = WX.includes(kind) ? kind : '';

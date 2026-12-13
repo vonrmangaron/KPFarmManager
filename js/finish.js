@@ -139,7 +139,7 @@ function finRender(){
   const dlg=m.querySelector('.fin-dlg'),keep=dlg.querySelector('.fin-body');const top=keep?keep.scrollTop:0;
   const step=finState.step,S=[finStep1,finStep2,finStep3][step](),names=['Check','Leftover feed','Results & finish'];
   const steps=names.map((n,i)=>`${i?'<span class="fin-sl"></span>':''}<span class="fin-st${i===step?' on':i<step?' dn':''}"><i>${i<step?FIN_IC.ok:i+1}</i><span>${n}</span></span>`).join('');
-  dlg.innerHTML=`<div class="bev-hd fin-hd"><div class="bev-top"><span class="bev-tt"><small>Plumo · Finish batch ${escapeHtml(finKey())}</small><h2 id="finTitle">${names[step]} <span>· step ${step+1} of 3</span></h2></span><button type="button" class="bev-x" data-fin-x aria-label="Close" title="Close">✕</button></div><div class="fin-steps">${steps}</div></div>
+  dlg.innerHTML=`<div class="bev-hd fin-hd"><div class="bev-top"><span class="bev-tt"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Finish batch ${escapeHtml(finKey())}</small><h2 id="finTitle">${names[step]} <span>· step ${step+1} of 3</span></h2></span><button type="button" class="bev-x" data-fin-x aria-label="Close" title="Close">✕</button></div><div class="fin-steps">${steps}</div></div>
     <div class="fin-body">${S.body}</div><div class="fin-foot">${S.foot}</div>`;
   const b=dlg.querySelector('.fin-body');if(b&&finState.keepScroll)b.scrollTop=top;finState.keepScroll=false;
 }
@@ -173,7 +173,7 @@ function finBannerHtml(){
   if(finDone()){const f=finInfo();
     return `<div class="fin-done-line"><span class="fin-d ok">${FIN_IC.ok}</span><span><b>Batch ${escapeHtml(finKey())} finished</b> ${escapeHtml(fmtShortNoYear(dateOnly(new Date(f.at))))} · saved to Farm history · ${escapeHtml(fmtFeed(Number(f.leftoverKg)||0,1))} leftover → ${f.next?'Batch '+escapeHtml(f.next):'next batch'}</span><button type="button" class="fin-b" data-fin-open="2">See results</button></div>`;}
   const r=finReady();if(!r.ready)return '';
-  return `<section class="fin-banner">${finFace('happy')}<span class="fin-bt"><small>Plumo · Batch ${escapeHtml(finKey())}</small><b>All birds are out — Batch ${escapeHtml(finKey())} is ready to finish</b><span>Shed ${escapeHtml(String(r.last.s.id))}'s last pickup is weighed. Check the leftover feed and save the final results.</span></span>
+  return `<section class="fin-banner">${finFace('happy')}<span class="fin-bt"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Batch ${escapeHtml(finKey())}</small><b>All birds are out — Batch ${escapeHtml(finKey())} is ready to finish</b><span>Shed ${escapeHtml(String(r.last.s.id))}'s last pickup is weighed. Check the leftover feed and save the final results.</span></span>
     <span class="fin-bb"><button type="button" class="fin-btn pri" data-fin-open="0">${FIN_IC.flag}Finish batch ${escapeHtml(finKey())}</button></span></section>`;
 }
 // The pop-up opens by itself once a day while the batch is ready and not finished
