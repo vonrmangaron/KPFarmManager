@@ -369,7 +369,7 @@ async function rsOpen(){
   rsEnsureDom();rsSnap();
   const m=document.getElementById('rsModal');
   let st=rsLoad();st.seen=true;if(!st.at)st.at=Date.now();rsSave(st);rsDot();
-  let d=rsData();const need=!st.main&&!st.err;
+  let d=rsData();const need=!st.main&&!(st.err&&st.errV===2);   // v395: an error saved before the v2 fix retries once (the worker hands back the report it already saved, no second charge)
   st.busy=need;rsPaint(st,d,true);m.classList.add('open');m.setAttribute('aria-hidden','false');
   if(!need)return;
   if(!rsTasksReady()){if(typeof pwEnsureTasksFrame==='function')pwEnsureTasksFrame(()=>{});await rsWaitTasks(12000);d=rsData();rsPaint(st,d);}
@@ -381,7 +381,7 @@ async function rsOpen(){
   const a=await aiCall({mode:'ross',part:'main',v:2,name:aiName(),context:ctx+(mrc?'\n'+mrc:''),report:rep}).then(j=>({ok:aiJson(j.text),sheds:j.sheds&&j.sheds.sheds?j.sheds:null,by:j.engine==='claude'?String(j.model||'Claude'):'',cerr:String(j.claudeErr||'')})).catch(e=>({err:aiErrText(e)}));
   const b=a.sheds?{ok:a.sheds}:await aiCall({mode:'ross',part:'sheds',context:d.sheds.map(s=>`Shed ${s.id}: ${s.fact}`).join('\n')}).then(j=>({ok:aiJson(j.text)})).catch(e=>({err:aiErrText(e)}));
   st=rsLoad();st.busy=false;
-  if(a.ok&&(a.ok.overview||a.ok.plan)){st.main=a.ok;st.by=a.by||(a.cerr?'free AI — Claude didn\'t answer: '+(/billing|credit/i.test(a.cerr)?'credit used up':a.cerr.slice(0,80)):'free AI');}else st.err=a.err||'Plumo\'s notes didn\'t come through today';
+  if(a.ok&&(a.ok.farm||a.ok.overview||a.ok.plan)){st.err=null;st.main=a.ok;st.by=a.by||(a.cerr?'free AI — Claude didn\'t answer: '+(/billing|credit/i.test(a.cerr)?'credit used up':a.cerr.slice(0,80)):'free AI');}else{st.err=a.err||'Plumo\'s notes didn\'t come through today';st.errV=2;}
   if(b.ok&&b.ok.sheds)st.sheds=b.ok;
   rsSave(st);
   if(m.classList.contains('open')){rsPaint(st,rsData(),true);const f=document.querySelector('#rsFace .rossR');if(f&&st.main){f.classList.add('crow');setTimeout(()=>f.classList.remove('crow'),950);}}
