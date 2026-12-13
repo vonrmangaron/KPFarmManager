@@ -5,7 +5,7 @@
    - On new install, wipes all older caches so no stale assets linger.
 */
 
-const CACHE_NAME = 'prodwise-v386';
+const CACHE_NAME = 'prodwise-v387';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,6 +41,7 @@ const CORE_ASSETS = [
   './js/manager.js',
   './js/batches.js',
   './js/plumo-face.js',
+  './icons/plumo-192.png',
   './js/plumooff.js',
   './js/ask.js',
   './js/morning.js',
