@@ -14,7 +14,7 @@ const CW_INLINE_KEY='pw-tasks-inline',CW_INLINE_DEFAULT=true;
 // Scripts both apps load: ProdWise has them already
 const CW_SHARED_JS=/\/js\/(core|farmsync|taskstore|readings|farmkey|notify|plumo-face)\.js(\?|$)/;
 // Style sheets made by shared scripts: they belong to both apps
-const CW_SHARED_CSS=['plumoFaceCss','plumoMovesCss','fkCss'];
+const CW_SHARED_CSS=['plumoFaceCss','plumoMovesCss','fkCss','rdCss'];   // rdCss: task readings (js/readings.js), 2026-12-14
 let cwInline=null,cwInlineFailed=false;
 function cwInlineSupported(){
   try{return !!(window.CSS&&CSS.supports('selector(:where(a))')&&CSS.supports('selector(:not(a b))')&&CSS.supports('container-type:size')&&window.DOMParser&&window.ResizeObserver&&window.CWScope);}catch(e){return false;}
