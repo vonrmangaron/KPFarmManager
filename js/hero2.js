@@ -82,7 +82,7 @@ function hbRefresh(){const h=document.getElementById('plumoHero');if(!h||!h.clas
 if(typeof phRefresh==='function'){const _ph=phRefresh;phRefresh=function(){try{_ph();}catch(e){}hbRefresh();};}
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-hb-cards]');if(c&&typeof scbOpen==='function')scbOpen();});
 (function(){const st=document.createElement('style');st.id='hbCss';st.textContent=`
-.hb-hero{position:relative;overflow:hidden;border-radius:16px;color:#FFFFFF;background:radial-gradient(120% 140% at 85% -10%,#2B4C86 0%,#18284A 42%,#0E1830 100%);box-shadow:0 12px 32px rgba(14,24,48,.28);margin-bottom:16px}
+.hb-hero{container:hb/inline-size;position:relative;overflow:hidden;border-radius:16px;color:#FFFFFF;background:radial-gradient(120% 140% at 85% -10%,#2B4C86 0%,#18284A 42%,#0E1830 100%);box-shadow:0 12px 32px rgba(14,24,48,.28);margin-bottom:16px}
 .hb-hero::before{content:'';position:absolute;right:-120px;top:-160px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(240,162,26,.26),rgba(240,162,26,0) 65%);animation:hbGlow 6s ease-in-out infinite;pointer-events:none}
 .hb-grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:16px 16px;pointer-events:none}
 @keyframes hbGlow{0%,100%{opacity:.6}50%{opacity:1}}@keyframes hbSpin{to{transform:rotate(360deg)}}@keyframes hbRise{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
@@ -130,9 +130,11 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 .hb-stat span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .hb-stat b{font-size:20px;font-variant-numeric:tabular-nums}.hb-stat b.am{color:#FFD58A}.hb-stat b.ok{color:#3DD6A0}
 .hb-stat em{font-style:normal;font-size:12px;color:rgba(255,255,255,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (min-width:1400px){.hb-main{grid-template-columns:minmax(0,1fr) minmax(0,620px);padding:24px 28px}.hb-r{flex-direction:row;align-items:stretch}.hb-r>*{flex:1 1 0;min-width:0}
+/* the panel's own width decides (not the screen's): a side panel or a half-width window keeps the stacked layout */
+@container hb (min-width:1280px){.hb-main{grid-template-columns:minmax(0,1fr) minmax(0,600px)}.hb-r{flex-direction:row;align-items:stretch}.hb-r>*{flex:1 1 0;min-width:0}
   .hb-batch{flex-direction:column;align-items:flex-start;justify-content:center;gap:12px}}
-@media (max-width:1100px){.hb-main{grid-template-columns:minmax(0,1fr) 260px}.hb-h{font-size:21px}}
+@container hb (max-width:1000px){.hb-main{grid-template-columns:minmax(0,1fr) 260px}.hb-h{font-size:21px}}
+@container hb (max-width:760px){.hb-main{grid-template-columns:1fr}}
 @media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:36px;height:36px}
   .hb-acts .hb-btn{flex:1;justify-content:center}.hb-acts .hb-btn:not(.pri){display:none}
   .hb-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-stat:nth-child(odd){border-left:0}.hb-stat:nth-child(n+3){border-top:1px solid rgba(255,255,255,.08)}.hb-stat b{font-size:17px}}
