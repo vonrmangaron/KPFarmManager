@@ -396,7 +396,7 @@ const RS_PHONE=window.matchMedia?matchMedia('(max-width:768px)'):{matches:false}
 // No Plumo button in the header on a computer (2026-11-02): Home's hero has him; phones keep the floating head
 function rsDockBtn(){
   const b=document.getElementById('rossBtn');if(!b)return;
-  b.hidden=!RS_PHONE.matches||(typeof plumoOn==='function'&&!plumoOn());
+  b.hidden=true;   // 2026-12-13: the floating Plumo tile is removed (the user: 'remove plumo totally in the bottom right corner'); Home's briefing opens the report
   if(RS_PHONE.matches){b.classList.add('ross-float');if(b.parentNode!==document.body)document.body.appendChild(b);return;}
   b.classList.remove('ross-float');
   const bell=document.querySelector('#pageHeader .alerts-bell-wrap');

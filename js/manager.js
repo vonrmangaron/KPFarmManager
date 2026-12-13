@@ -214,18 +214,19 @@ function renderHomeView(){
       <div class="mgr-table-wrap"><table class="mgr-table"><thead><tr><th>Shed</th><th>Age</th><th class="num">Birds</th><th>Next pickup</th><th>Clean-out</th></tr></thead><tbody>${shedRows}</tbody></table></div>
     </section>`;
   const offHtml=off.length?`<button type="button" class="mgr-off" data-tab="farmsettings"><span><b>${off.length} farm setting${off.length===1?'':'s'} not at normal</b> and changing these numbers: ${escapeHtml(off.map(o=>o.short).join(', '))}</span><span class="mgr-off-go">Review ›</span></button>`:'';
-  return `<div class="mgr-home">
+  return `<div class="mgr-home"><div class="mgr-main">
     ${(typeof plumoHeroWrap==='function'&&window.PlumoFace&&(typeof plumoOn!=='function'||plumoOn())?plumoHeroWrap:(h=>h+(typeof plumoBevRowHtml==='function'?plumoBevRowHtml():'')))(`<div class="mgr-head">${(()=>{const last=cleans.length?cleans[cleans.length-1]:null,tot=last?daysBetween(first,last):0,pct=tot>0&&first<=today?Math.max(0,Math.min(100,daysBetween(first,today)/tot*100)):0;return tot>0?`<span class="mgr-prog" title="${Math.round(pct)}% of the batch, first placement to last clean-out"><i style="width:${pct.toFixed(1)}%"></i><em>${Math.round(pct)}%</em></span>`:'';})()}<button type="button" class="mgr-batch" data-batch-info title="Batch details"><b>Batch ${escapeHtml(String(predState.batchNumber||farmData.batchNumber||''))} · ${first>today?'starts '+escapeHtml(fmtShortNoYear(first)):'Day '+day}</b><span>${escapeHtml(fmtShortNoYear(today))}${cleans.length?` · first clean-out ${escapeHtml(fmtShortNoYear(cleans[0]))}${cleans.length>1&&iso(cleans[cleans.length-1])!==iso(cleans[0])?`, last ${escapeHtml(fmtShortNoYear(cleans[cleans.length-1]))}`:''}`:''}</span></button></div>`)}
     ${typeof changeoverHtml==='function'?changeoverHtml():''}
     ${typeof finBannerHtml==='function'?finBannerHtml():''}
     ${kpis}
-    <div class="mk-row">${needsHtml}${mgrWeekHtml()}</div>
+    <div class="mgr-after">
     ${feed}
     ${mgrFeedUseHtml()}
     ${typeof leftoverCardHtml==='function'?leftoverCardHtml():''}
     <div class="mgr-row2">${shedsHtml}${flock}</div>
-    ${mgrPlacementHtml()}
     ${offHtml}
+    </div></div>
+    <aside class="mgr-side" aria-label="Needs you, next 7 days and placement"><div class="mk-row">${needsHtml}${mgrWeekHtml()}</div>${mgrPlacementHtml()}</aside>
   </div>`;
 }
 

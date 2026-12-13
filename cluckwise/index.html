@@ -16677,7 +16677,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   };
   // Plumo (2026-10-25): the morning report lives in ProdWise; this button opens it, and __cwRoss hands over Tasks' part
   (function(){ let ok = false; try{ ok = (CW_INLINE || window.parent !== window) && typeof window.parent.pwOpenRoss === 'function'; }catch(e){}
-    const b = $('#cwRossBtn'); if(!b || !ok) return; b.hidden = false;
+    const b = $('#cwRossBtn'); if(!b || !ok) return;   // 2026-12-13: the floating Plumo is removed (the user isn't using it); the button stays hidden
     b.classList.add('cw-ross-float'); BODY.appendChild(b);   // out of the top bar: a floating head, bottom right (2026-11-01)
     b.addEventListener('click', ()=>{ try{ if(window.PlumoFace) PlumoFace.fly(b.querySelector('.plumoF')); }catch(e){} setTimeout(()=>{ try{ window.parent.pwOpenRoss(); }catch(e){} }, 450); });
     window.__cwRossDot = on=>{ const d = $('#cwRossDot'); if(d) d.hidden = !on; };

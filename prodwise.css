@@ -8528,3 +8528,18 @@ body .group-view-head.gvh2::before{left:20px;top:50%;bottom:auto;width:12px;heig
 /* Day by day: bird age per shed (2026-12-13) */
 .skv-ht2 td.skv-age{color:var(--muted);font-weight:500}
 .skv-ht2 th.skv-age{color:var(--muted)}
+/* Home on big monitors (2026-12-13, the user: 'this space here in bigger screen … push some card above so page gets
+   shorter only on bigger screen monitors'): from 1800 px wide Home is two columns — the batch column on the left and
+   Needs you, Next 7 days and Placement in a side column that stays in view. Smaller screens keep the one column in
+   the same order as before (the wrappers are display:contents and the side cards slot back in after the KPIs). */
+.mgr-main,.mgr-after,.mgr-side{display:contents}
+.mgr-side>*{order:1}.mgr-after>*{order:2}.mgr-side>.mpl{order:3}.mgr-after>.mgr-off{order:4}
+@media (min-width:1800px){
+  .mgr-home{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:16px;max-width:1720px;align-items:start}
+  .mgr-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .mgr-main .mgr-after{display:contents}
+  .mgr-side{display:flex;flex-direction:column;gap:14px;min-width:0;position:sticky;top:calc(var(--ph-h,72px) + 16px);max-height:calc(100vh - var(--ph-h,72px) - 32px);overflow-y:auto;scrollbar-width:thin}
+  .mgr-side>*{order:0}
+  .mgr-side .mk-row{grid-template-columns:1fr}
+  .mgr-side .mpl-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
