@@ -12,6 +12,8 @@
 // Same API, shared by ProdWise, Tasks and the Crew app:
 //   PlumoFace.svg(mood, {size}) → the rigged svg · PlumoFace.html(mood, cls) → it in <span class="plumoF pf-<mood> cls">
 //   PlumoFace.enter(el) / fly(el) → he waves · PlumoFace.wave(el) → the same
+// Booster (the user: 'can we add buster effect for plumo?'): a small flickering jet flame under his belly — bigger
+// while thinking, writing, urgent or waving, small at rest, none when off. No outer glow.
 // No glow or halo (the user's brief). Stays still when the device asks for reduced motion.
 (function(){
   const off = () => typeof window.pwPlumoOn === 'function' && !window.pwPlumoOn();
@@ -39,10 +41,11 @@
     const badge = look === 'amber' ? `<circle class="pr-badge" cx="446" cy="66" r="30" fill="#F0A21A" stroke="#FFFFFF" stroke-width="8"/>`
       : look === 'red' ? `<circle class="pr-badge pr-pulse" cx="446" cy="66" r="30" fill="#E5483B" stroke="#FFFFFF" stroke-width="8" style="transform-origin:446px 66px"/>`
       : look === 'thinking' || look === 'writing' ? `<g class="pr-badge"><rect x="384" y="40" width="112" height="52" rx="26" fill="#16233A" stroke="#FFFFFF" stroke-width="6"/><g fill="${look === 'writing' ? '#7CC143' : '#FFFFFF'}" class="pr-dots"><circle cx="416" cy="66" r="8"/><circle cx="440" cy="66" r="8"/><circle cx="464" cy="66" r="8"/></g></g>` : '';
-    return `<svg class="pc pr pc-${look}" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><defs>`
+    const flame = look === 'off' ? '' : `<g class="pr-jet" style="transform-origin:256px 494px"><path class="pr-fo" d="M230 492Q256 484 282 492Q279 522 256 566Q233 522 230 492Z" fill="url(#${id}-jo)"/><path class="pr-fi" d="M242 493Q256 489 270 493Q268 514 256 540Q244 514 242 493Z" fill="url(#${id}-ji)"/></g>`;
+    return `<svg class="pc pr pc-${look}" viewBox="-28 0 568 568" aria-hidden="true" focusable="false"><defs>`
       + Object.keys(CLIP).map(k => `<clipPath id="${id}-${k}"><polygon points="${CLIP[k]}"/></clipPath>`).join('')
-      + `<radialGradient id="${id}-f" gradientUnits="userSpaceOnUse" cx="256" cy="195" r="135"><stop offset="0" stop-color="#F39D47"/><stop offset=".45" stop-color="#F09441"/><stop offset="1" stop-color="#E8863A"/></radialGradient><filter id="${id}-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>`
-      + `<g class="pr-all">${part('armL')}${part('armR')}${part('body')}`
+      + `<radialGradient id="${id}-f" gradientUnits="userSpaceOnUse" cx="256" cy="195" r="135"><stop offset="0" stop-color="#F39D47"/><stop offset=".45" stop-color="#F09441"/><stop offset="1" stop-color="#E8863A"/></radialGradient><linearGradient id="${id}-jo" x1="0" y1="484" x2="0" y2="566" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD27A"/><stop offset=".45" stop-color="#F59A2A"/><stop offset="1" stop-color="#E5483B" stop-opacity="0"/></linearGradient><linearGradient id="${id}-ji" x1="0" y1="489" x2="0" y2="540" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#FFE7A8"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></linearGradient><filter id="${id}-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>`
+      + `<g class="pr-all">${flame}${part('armL')}${part('armR')}${part('body')}`
       + `<g class="pr-head" style="transform-origin:${ORIGIN.head}">${part('finL')}${part('finR')}<image href="${href}" width="512" height="512" clip-path="url(#${id}-head)"/>${part('comb')}${lids}${talk}</g>`
       + `</g>${badge}</svg>`;
   }
@@ -64,10 +67,13 @@
       + 'svg.pr .pr-lids{opacity:0;animation:prBlink 5.2s infinite}svg.pr .pr-lids.shut{opacity:1;animation:none}'
       + 'svg.pr .pr-mouth{transform-box:fill-box;transform-origin:50% 0;animation:prTalk .3s ease-in-out infinite alternate}'
       + 'svg.pr .pr-dots circle{animation:prDot 1.2s infinite}svg.pr .pr-dots circle:nth-child(2){animation-delay:.15s}svg.pr .pr-dots circle:nth-child(3){animation-delay:.3s}'
-      + 'svg.pr .pr-pulse{animation:prPulse 1.1s ease-in-out infinite}'
+      + 'svg.pr .pr-jet{transition:transform .4s ease,opacity .4s ease}svg.pr .pr-pulse{animation:prPulse 1.1s ease-in-out infinite}'
       + 'svg.pc-rest .pr-all{animation-duration:6s}svg.pc-rest .pr-head{animation-duration:12s}svg.pc-rest .pr-armL,svg.pc-rest .pr-armR{animation-duration:6s}'
       + 'svg.pc-thinking .pr-head{animation:prThink 2.4s ease-in-out infinite}svg.pc-thinking .pr-comb{animation:prComb .6s ease-in-out infinite alternate}svg.pc-thinking .pr-all{animation-duration:1.8s}'
       + 'svg.pc-red .pr-head{animation:prShake 2.6s ease-in-out infinite}'
+      + 'svg.pr .pr-fo{transform-box:fill-box;transform-origin:50% 0;animation:prJet .14s ease-in-out infinite alternate}svg.pr .pr-fi{transform-box:fill-box;transform-origin:50% 0;animation:prJet .09s ease-in-out infinite alternate-reverse}'
+      + 'svg.pc-thinking .pr-jet,svg.pc-writing .pr-jet{transform:scale(1.15,1.3)}svg.pc-rest .pr-jet{transform:scale(.8,.65);opacity:.85}svg.pc-red .pr-jet{transform:scale(1.1,1.2)}'
+      + '.pr-waving svg.pr .pr-jet{transform:scale(1.1,1.25)}'
       + 'svg.pc-off{filter:grayscale(1);opacity:.55}svg.pc-off *{animation:none!important}'
       + '.pr-waving svg.pr .pr-armR{animation:prWave 1.6s ease-in-out}'
       + '@keyframes prFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}'
@@ -76,6 +82,7 @@
       + '@keyframes prFinL{0%,80%,100%{transform:rotate(0)}88%{transform:rotate(-6deg)}94%{transform:rotate(2deg)}}@keyframes prFinR{0%,80%,100%{transform:rotate(0)}88%{transform:rotate(6deg)}94%{transform:rotate(-2deg)}}'
       + '@keyframes prBlink{0%,93%,100%{opacity:0}95%,97%{opacity:1}}'
       + '@keyframes prTalk{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}'
+      + '@keyframes prJet{from{transform:scale(.92,.82);opacity:.9}to{transform:scale(1.06,1.08);opacity:1}}'
       + '@keyframes prDot{0%,80%,100%{opacity:.3}40%{opacity:1}}@keyframes prPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}'
       + '@keyframes prThink{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-3deg) translateY(-4px)}}'
       + '@keyframes prComb{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}'
