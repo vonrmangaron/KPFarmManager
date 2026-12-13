@@ -221,22 +221,23 @@ function skovPairHistHtml(g,extraHead){
   const cls=(i,sh,first)=>`sg sg${i}${first?' sgf':''}${phone&&String(sh.id)!==phone?' sg-off':''}`;
   const pctCell=(c)=>c.glitch?`<span class="skv-pill bad" title="One day well above the days either side and the Guide — likely a meter glitch; left out of the totals">glitch?</span>`:c.pct!=null?`<span class="skv-pill ${skovWaterTone(c.pct)}" title="Guide ${skovN(c.g)} L (birds that day × Ross 308 water)">${c.pct}%</span>`:'<span class="skv-dash">–</span>';
   const rows=days.map(r=>`<tr${r.today?' class="today"':''}><th scope="row" class="d">${r.date?escapeHtml(r.date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})):r.k}${r.today?'<small>today so far</small>':''}</th>${r.cells.map((c,i)=>{const sh=sheds[i];
-    return `<td class="num ${cls(i,sh,true)}"><b>${skovN(c.d)}</b></td><td class="num ${cls(i,sh)}">${skovN(c.c)}</td><td class="num ${cls(i,sh)}${c.glitch?' gl':''}">${c.w!=null?skovN(Math.round(c.w))+' L':'–'}</td><td class="num ${cls(i,sh)}">${pctCell(c)}</td>`;}).join('')}</tr>`).join('');
+    const ag=r.date?ageInDays(sh,r.date):null;
+    return `<td class="num skv-age ${cls(i,sh,true)}" title="Shed ${sh.id} birds ${ag!=null&&ag>=0?ag+' days old':'not placed yet'} on this day">${ag!=null&&ag>=0?ag:'–'}</td><td class="num ${cls(i,sh)}"><b>${skovN(c.d)}</b></td><td class="num ${cls(i,sh)}">${skovN(c.c)}</td><td class="num ${cls(i,sh)}${c.glitch?' gl':''}">${c.w!=null?skovN(Math.round(c.w))+' L':'–'}</td><td class="num ${cls(i,sh)}">${pctCell(c)}</td>`;}).join('')}</tr>`).join('');
   // totals for the days shown (glitch days left out of the water)
   const tot=sheds.map((sh,i)=>{let d=0,c=0,w=0,gs=0,nd=0;days.forEach(r=>{const x=r.cells[i];if(x.d!=null){d+=x.d;nd++;}if(x.c!=null)c+=x.c;if(x.w!=null&&!x.glitch&&x.g>0&&!r.today){w+=x.w;gs+=x.g;}});
     const p=gs>0?Math.round(w/gs*100):null;
-    return `<td class="num ${cls(i,sh,true)}"><b>${nd?skovN(d):'–'}</b></td><td class="num ${cls(i,sh)}">${nd?skovN(c):'–'}</td><td class="num ${cls(i,sh)}">${w?skovN(Math.round(w))+' L':'–'}</td><td class="num ${cls(i,sh)}">${p!=null?`<span class="skv-pill ${skovWaterTone(p)}" title="Water against the Guide over the full days shown">${p}%</span>`:'–'}</td>`;}).join('');
+    return `<td class="num ${cls(i,sh,true)}"></td><td class="num ${cls(i,sh)}"><b>${nd?skovN(d):'–'}</b></td><td class="num ${cls(i,sh)}">${nd?skovN(c):'–'}</td><td class="num ${cls(i,sh)}">${w?skovN(Math.round(w))+' L':'–'}</td><td class="num ${cls(i,sh)}">${p!=null?`<span class="skv-pill ${skovWaterTone(p)}" title="Water against the Guide over the full days shown">${p}%</span>`:'–'}</td>`;}).join('');
   const label=R.r==='batch'?'This batch':R.r==='custom'?`${days.length} day${days.length===1?'':'s'}`:`Last ${R.r} days`;
   return `<section class="skv-hist">${head}<div class="skv-tw"><table class="skv-ht skv-ht2"><thead>
-    <tr class="skv-gh"><th rowspan="2" class="d" scope="col">Day</th>${sheds.map((sh,i)=>`<th colspan="4" scope="colgroup" class="${cls(i,sh,true)}" style="--pc:var(--pair${g})"><span class="skv-sgh"><i class="skv-pd" style="background:var(--pair${g})"></i>Shed ${sh.id}<small>day ${ageInDays(sh,today)}</small></span></th>`).join('')}</tr>
-    <tr>${sheds.map((sh,i)=>`<th scope="col" class="num ${cls(i,sh,true)}">Dead</th><th scope="col" class="num ${cls(i,sh)}">Culled</th><th scope="col" class="num ${cls(i,sh)}">Water</th><th scope="col" class="num ${cls(i,sh)}">vs Guide</th>`).join('')}</tr></thead>
+    <tr class="skv-gh"><th rowspan="2" class="d" scope="col">Day</th>${sheds.map((sh,i)=>`<th colspan="5" scope="colgroup" class="${cls(i,sh,true)}" style="--pc:var(--pair${g})"><span class="skv-sgh"><i class="skv-pd" style="background:var(--pair${g})"></i>Shed ${sh.id}<small>day ${ageInDays(sh,today)}</small></span></th>`).join('')}</tr>
+    <tr>${sheds.map((sh,i)=>`<th scope="col" class="num skv-age ${cls(i,sh,true)}" title="Bird age in days on each day">Age</th><th scope="col" class="num ${cls(i,sh)}">Dead</th><th scope="col" class="num ${cls(i,sh)}">Culled</th><th scope="col" class="num ${cls(i,sh)}">Water</th><th scope="col" class="num ${cls(i,sh)}">vs Guide</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><th scope="row" class="d">${escapeHtml(label)}<small>total</small></th>${tot}</tr></tfoot></table></div>${foot}</section>`;
 }
 function skovCsv(g){
   const {sheds,days}=skovPairRows(g);
   const q=v=>v==null?'':String(v);
-  const lines=[['Date'].concat(sheds.flatMap(s=>[`Shed ${s.id} dead`,`Shed ${s.id} culled`,`Shed ${s.id} water L`,`Shed ${s.id} Guide L`,`Shed ${s.id} % of Guide`,`Shed ${s.id} meter glitch`])).join(',')]
-    .concat(days.map(r=>[r.k].concat(r.cells.flatMap(c=>[q(c.d),q(c.c),c.w!=null?Math.round(c.w):'',q(c.g),q(c.pct),c.glitch?'yes':''])).join(',')));
+  const lines=[['Date'].concat(sheds.flatMap(s=>[`Shed ${s.id} age`,`Shed ${s.id} dead`,`Shed ${s.id} culled`,`Shed ${s.id} water L`,`Shed ${s.id} Guide L`,`Shed ${s.id} % of Guide`,`Shed ${s.id} meter glitch`])).join(',')]
+    .concat(days.map(r=>[r.k].concat(r.cells.flatMap((c,i)=>[(()=>{const a=r.date?ageInDays(sheds[i],r.date):null;return a!=null&&a>=0?a:'';})(),q(c.d),q(c.c),c.w!=null?Math.round(c.w):'',q(c.g),q(c.pct),c.glitch?'yes':''])).join(',')));
   const blob=new Blob([lines.join('\n')+'\n'],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`skov-${skovFarm()||'farm'}-sheds-${sheds.map(s=>s.id).join('-')}-${iso(new Date())}.csv`;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
@@ -320,6 +321,12 @@ function skovWaterChartSvg(shed){
 function skovRerender(){if(/^g[1-4]$/.test(activeTab||''))scheduleRender(60);}
 
 // ── Settings › SKOV FarmOnline ──
+function skovAvgLine(st){
+  const a=st&&st.avgNow||{},ids=Object.keys(a).sort((x,y)=>x-y);
+  if(ids.length)return escapeHtml(ids.slice(0,4).map(i=>'Shed '+i+' '+a[i]+'°').join(' · ')+(ids.length>4?' …':'')+(st.avgName?' ('+st.avgName+')':''));
+  if(st&&Array.isArray(st.avgFound)&&!st.avgFound.length)return 'not found in SKOV yet';
+  return 'not read yet';
+}
 function skovSettingsHtml(){
   const st=skov.st,f=skov.form;
   if(!skovFarm())return `<div class="settings-section"><p class="settings-section-desc">Connect ProdWise to your farm first (Settings › Sync &amp; cloud).</p></div>`;
@@ -332,7 +339,8 @@ function skovSettingsHtml(){
   else if(st&&st.connected&&!skov.editing){
     const read=st.readAt?fmtShortNoYear(new Date(st.readAt))+' '+fmtClock(st.readAt):'not yet';
     body=`<div class="skv-st"><div><span>Site</span><b>${escapeHtml(String(st.site||'').replace(/^https:\/\//,''))}</b></div><div><span>Username</span><b>${escapeHtml(st.user||'')}</b></div>
-      <div><span>Last read</span><b>${escapeHtml(read)}</b></div><div><span>Sheds found</span><b>${st.sheds&&st.sheds.length?st.sheds.map(s=>'Shed '+s).join(', '):'none'}</b></div></div>
+      <div><span>Last read</span><b>${escapeHtml(read)}</b></div><div><span>Sheds found</span><b>${st.sheds&&st.sheds.length?st.sheds.map(s=>'Shed '+s).join(', '):'none'}</b></div>
+      <div title="SKOV's average house temperature today, used as Max temp on today's daily shed card. Check it against FarmOnline."><span>Avg temp today</span><b>${skovAvgLine(st)}</b></div></div>
       ${st.lastErr?`<p class="settings-section-desc skv-err" title="The last time the worker tried to read SKOV">Last try${st.errAt?' '+fmtClock(st.errAt):''}: ${escapeHtml(st.lastErr)}</p>`:''}
       <div class="ai-link-btns"><button type="button" class="set-btn primary" data-skov="test" ${skov.busy?'disabled':''} title="Read SKOV now and update the shed totals">${skov.busy==='refresh'?'Reading…':'Read now'}</button>
       <button type="button" class="set-btn" data-skov="edit" title="Type a new FarmOnline username or password">Change login</button>

@@ -57,6 +57,31 @@ function mrLitter(){
     return {id,rhMax,rhMin,tMin,dn,wp,hd,hasHoed:mrHoed(id).length>0,why,look:why.length>0};
   }).sort((a,b)=>(b.look?1:0)-(a.look?1:0)||b.why.length-a.why.length||a.id-b.id);
 }
+// Water card (approved mockup board MorningWater): the last 7 full days of SKOV water per bird (mL) per shed, against
+// the guide, with the shed's usual band (±15 % of the median of the 6 days before yesterday). Yesterday's dot turns
+// amber / red with the same rule as Sudden changes (red = a drop below 75 %).
+function mrWater(){
+  const t=mgrToday(),ks=[];for(let i=7;i>=1;i--)ks.push(iso(addDays(t,-i)));
+  return mrActive().map(s=>{
+    const id=s.id,pts=ks.map(k=>{const w=mrN(mrSk(id,k).water),live=mrLive(s,k),d=parseExcelDate(k),age=ageInDays(s,d);
+      return {k,ml:w!=null&&w>0&&live>0?Math.round(w/live*1000):null,L:w,g:age>0&&typeof skovGuideMl==='function'?skovGuideMl(age):null};});
+    const md=mrMedian(pts.slice(0,6).map(p=>p.ml)),y=pts[6];
+    let tone='',pct=null;if(md>0&&y.ml!=null&&pts.slice(0,6).filter(p=>p.ml!=null).length>=3){const r=y.ml/md;pct=Math.round((r-1)*100);if(Math.abs(r-1)>=0.15)tone=r<0.75?'r':'a';}
+    return {id,age:ageInDays(s,t),pts,md,tone,pct,has:pts.some(p=>p.ml!=null)};
+  }).filter(x=>x.has).sort((a,b)=>(a.tone==='r'?0:a.tone?1:2)-(b.tone==='r'?0:b.tone?1:2)||a.id-b.id);
+}
+function mrWaterSvg(x){
+  const W=300,H=130,pl=4,pr=10,pt=12,pb=22,P=x.pts,n=P.length;
+  const vals=P.flatMap(p=>[p.ml,p.g]).filter(v=>v!=null);if(x.md)vals.push(x.md*1.15,x.md*0.85);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max(8,(hi-lo)*0.12);lo-=pad;hi+=pad;
+  const X=i=>pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb),f=v=>v.toFixed(1);
+  const path=key=>{let d='',on=false;P.forEach((p,i)=>{if(p[key]==null){on=false;return;}d+=(on?'L':'M')+f(X(i))+' '+f(Y(p[key]))+' ';on=true;});return d.trim();};
+  const band=x.md?`<rect class="mr-wb" x="${f(X(0))}" y="${f(Y(x.md*1.15))}" width="${f(X(n-2)-X(0))}" height="${f(Y(x.md*0.85)-Y(x.md*1.15))}" rx="4"/>`:'';
+  const dots=P.map((p,i)=>p.ml==null?'':i<n-1?`<circle class="mr-wd" cx="${f(X(i))}" cy="${f(Y(p.ml))}" r="3"/>`:`<circle class="mr-wl ${x.tone||'n'}" cx="${f(X(i))}" cy="${f(Y(p.ml))}" r="${x.tone?6:4}"/>`).join('');
+  const lab=[0,n-1].map(i=>`<text class="mr-wx2" x="${f(X(i))}" y="${H-5}" text-anchor="${i?'end':'start'}">${mrWd(P[i].k)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="mr-wsvg" role="img" aria-label="Shed ${x.id}: water per bird, last 7 days, against the guide">${band}<path class="mr-wg2" d="${path('g')}"/><path class="mr-wln" d="${path('ml')}"/>${dots}${lab}</svg>`;
+}
+
 // Each shed: age, weight, the one chip that matters, and what's next
 function mrSheds(){
   const t=mgrToday(),trig=Number(((typeof predState!=='undefined'&&predState.densityGlobal)||{}).triggerDensity||27);
@@ -135,12 +160,19 @@ function mrHtml(st,d,R){
   const c6=card({id:'wx',ic:mrIc(MR_I.cloud,'#E8F0FB','#1F5FAD'),title:'Weather',ct:hot.length?hot.map(w=>MR_WD[new Date(w.date+'T12:00:00').getDay()]).join(', ')+': '+[...new Set(hot.flatMap(w=>w.alerts))].join(', '):'next 7 days',
     body:(wx.length?`<div class="mr-wx">${wx.map(w=>{const al=(w.alerts||[]).length;return `<div class="${al?'hot':''}" title="${escapeAttr((w.label||'')+(al?' · '+w.alerts.join(', '):''))}"><span>${MR_WD[new Date(w.date+'T12:00:00').getDay()]}</span><b>${esc(String(w.maxT))}</b><span>${al?esc(w.alerts[0].replace(/^\W+\s*/,'')):esc(String(w.minT))}</span></div>`;}).join('')}</div>`:'<p class="mr-mut">No weather location set in Tasks.</p>')
       +(rg?`<p class="mr-say sm"><b>Pop doors:</b> ${esc(rg.text)}</p>`:'')+ai(M.weather,'sm')});
+  // 3b water
+  let wa=[];try{wa=mrWater();}catch(e){}
+  const wCh=wa.filter(x=>x.tone),wWhy=wCh.map(x=>{const c=ch.list.find(z=>z.id===x.id&&z.items.some(i=>i.kind==='water'));return c&&cAi[x.id]&&cAi[x.id].why?`<p class="mr-say sm"><b>Shed ${x.id}:</b> ${inl(cAi[x.id].why)}</p>`:'';}).join('');
+  const wTile=x=>{const y=x.pts[x.pts.length-1];return `<button type="button" class="mr-wt${x.tone?' chg '+x.tone:''}" data-mr-shed="${x.id}" title="Open Shed ${x.id}"><span class="mr-wth"><b>Shed ${x.id}</b><em>day ${x.age}</em>${x.tone?`<span class="mr-p ${x.tone}">${x.pct>0?'+':'−'}${Math.abs(x.pct)}% vs usual</span>`:'<span class="mr-p n">steady</span>'}</span>${mrWaterSvg(x)}<span class="mr-wtf"><span><b>${y.ml!=null?y.ml+' mL':'—'}</b> a bird ${mrWd(y.k)}</span><span>${y.L!=null?Math.round(y.L).toLocaleString('en-US')+' L':''}</span></span></button>`;};
+  const wKey=`<div class="mr-wkey"><span><i class="ln"></i>mL a bird a day (SKOV)</span><span><i class="gd"></i>Guide</span><span><i class="bd"></i>Usual range (±15% of the 6 days before)</span><span><i class="dt"></i>Yesterday outside it</span></div>`;
+  const c3w=card({id:'water',edge:wCh.some(x=>x.tone==='r')?'red':'',ic:mrIc('<path d="M12 2.7s-6 6.6-6 11.3a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3z"/>','#E3F0F7','#1F6E99'),title:'Water',ct:`7 days${wa.length?` · ${wCh.length?wCh.length+' shed'+(wCh.length===1?'':'s')+' changed':'all steady'}`:''}`,
+    body:wa.length?wKey+`<div class="mr-wgrid">${wa.map(wTile).join('')}</div>`+wWhy:'<p class="mr-mut">No SKOV water for the last 7 days yet.</p>'});
   const face=(typeof plumoOn!=='function'||plumoOn())&&typeof rsFace==='function'?`<div class="mr-face" aria-hidden="true">${rsFace(R&&R.mood||'calm')}</div>`:'';
-  const chips=[['farm','Farm'],['tasks','Tasks'],['changes','Changes'],['litter','Litter'],['sheds','Sheds'],['wx','Weather']];
+  const chips=[['farm','Farm'],['tasks','Tasks'],['changes','Changes'],['water','Water'],['litter','Litter'],['sheds','Sheds'],['wx','Weather']];
   return `<div class="mr-h">${face}<div class="mr-ht"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Morning report</small><h2 id="rsTitle">${esc(now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}</h2><span class="mr-meta">${meta}</span></div>
       <button type="button" class="mr-hb" data-rs-redo title="Refresh with the latest farm data (the AI lines stay today's)"${busy?' disabled':''} aria-label="Refresh">↻</button><button type="button" class="mr-hb" data-rs-close title="Close" aria-label="Close">✕</button></div>
-    <nav class="mr-nav" aria-label="Cards">${chips.map(([k,l])=>`<button type="button" data-mr-jump="${k}" title="Go to ${l}">${l}${k==='changes'&&ch.list.length?'<i></i>':''}</button>`).join('')}</nav>
-    <div class="rs-scroll mr-scroll" id="rsScroll"><div class="mr-grid"><div class="mr-col">${c1}${c2}${c4}</div><div class="mr-col">${c3}${c5}${c6}</div></div>
+    <nav class="mr-nav" aria-label="Cards">${chips.map(([k,l])=>`<button type="button" data-mr-jump="${k}" title="Go to ${l}">${l}${(k==='changes'&&ch.list.length)||(k==='water'&&wCh.length)?'<i></i>':''}</button>`).join('')}</nav>
+    <div class="rs-scroll mr-scroll" id="rsScroll"><div class="mr-grid"><div class="mr-col">${c1}</div><div class="mr-col">${c3}</div><div class="mr-full">${c3w}</div><div class="mr-col">${c2}${c4}</div><div class="mr-col">${c5}${c6}</div></div>
       <p class="mr-foot">Numbers from ProdWise${d.cw?' and Tasks':''}${st.by?` · lines by ${esc(st.by)}`:''} · AI can be wrong — check before acting</p></div>`;
 }
 // The new cards replace the old report body; the rest of the report (open, refresh, AI request) stays in ask.js
@@ -200,6 +232,19 @@ document.addEventListener('change',e=>{
 .mr-stt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mr-stt b{font-size:13px}.mr-stt em{font-style:normal;font-size:12px;color:var(--muted)}.mr-stt .mr-p{margin-left:auto}.mr-stn{font-size:13px;line-height:1.4}
 .mr-wx{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.mr-wx div{border-radius:12px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;background:var(--surface-soft);color:var(--ink);min-width:0;overflow:hidden}
 .mr-wx b{font-size:14px}.mr-wx .hot{background:#FDE8E6;color:#A02A1E}
+.mr-full{grid-column:1/-1;min-width:0}
+.mr-wkey{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--muted)}.mr-wkey span{display:inline-flex;align-items:center;gap:6px}
+.mr-wkey i{display:inline-block;width:20px;height:0;border-top:2px solid var(--ink)}.mr-wkey i.gd{border-top:2px dashed #13806D}.mr-wkey i.bd{width:16px;height:10px;border:0;border-radius:3px;background:color-mix(in srgb,var(--ink) 9%,transparent)}.mr-wkey i.dt{width:10px;height:10px;border:0;border-radius:5px;background:#C77700}
+.mr-wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mr-wt{display:flex;flex-direction:column;gap:8px;text-align:left;padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:inherit;font-size:14px;min-width:0;transition:border-color .15s}.mr-wt:hover{border-color:#F0A21A}
+.mr-wt.chg.a{border-color:#F3D9A6}.mr-wt.chg.r{border-color:#F2B8B0}
+.mr-wth{display:flex;align-items:center;gap:8px}.mr-wth b{font-size:15px}.mr-wth em{font-style:normal;font-size:12px;color:var(--muted)}.mr-wth .mr-p{margin-left:auto}
+.mr-p.n{background:var(--surface-soft);color:var(--muted)}
+.mr-wsvg{display:block;width:100%;height:auto;overflow:visible}
+.mr-wb{fill:var(--ink);fill-opacity:.06}.mr-wg2{fill:none;stroke:#13806D;stroke-width:1.5;stroke-dasharray:4 3}.mr-wln{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.mr-wd{fill:var(--ink)}.mr-wl{stroke:var(--surface);stroke-width:2;fill:var(--ink)}.mr-wl.a{fill:#C77700}.mr-wl.r{fill:#C8443A}
+.mr-wx2{font:500 11px Inter,sans-serif;fill:var(--muted)}
+.mr-wtf{display:flex;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.mr-wtf b{color:var(--ink)}.mr-wtf span:last-child{margin-left:auto}
 .mr-foot{margin:0;padding:0 20px 20px;font-size:12px;color:var(--muted)}
-@media (max-width:760px){.mr-grid{grid-template-columns:1fr;padding:12px}.mr-h{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}.mr-nav{padding:8px 12px}.mr-kp{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-sg{grid-template-columns:1fr}.mr-face{display:none}}
+@media (max-width:760px){.mr-grid{grid-template-columns:1fr;padding:12px}.mr-wgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mr-wt{padding:8px 12px}.mr-wt.chg{grid-column:1/-1}.mr-wt:not(.chg) .mr-wth em{display:none}.mr-h{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}.mr-nav{padding:8px 12px}.mr-kp{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-sg{grid-template-columns:1fr}.mr-face{display:none}}
 `;document.head.appendChild(st);})();

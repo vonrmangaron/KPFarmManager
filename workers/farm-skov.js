@@ -54,6 +54,10 @@ const NAMES = ['DayNumber', 'BatchName', 'BroilerGroupDeadAsHatched', 'BroilerGr
 // Temperature and humidity live in SKOV's climate group (FarmOnline asks for them with category=ClimateCategory)
 const CLIMATE_NAMES = ['MaxSensedTemp24h', 'MinSensedTemp24h', 'MaxTemperatureSinceMidnight', 'MaxHumidity24h', 'MaxHumiditySinceMidnight'];
 const CLIMATE_CATS = ['ClimateCategory', 'BroilerProdCategory', ''];
+// Average temperature today (2026-12-13, the user: the shed card's Max temp takes the average temp of today). SKOV's
+// exact name isn't confirmed, so these are asked separately (an unknown name can't break the main read); the first one
+// SKOV answers is used and listed in now.climate.
+const AVG_NAMES = ['AvgTemperatureSinceMidnight', 'AverageTemperatureSinceMidnight', 'AvgTemperatureToday', 'AverageTemperatureToday', 'AvgTemperature24h', 'AverageTemperature24h'];
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
@@ -153,15 +157,19 @@ async function readFarm(env, farm) {
     const [locs, vals, cvA, cvB] = await Promise.all([skovGet(rec.site, login, 'locations'), skovGet(rec.site, login, 'keyvalues?Name=' + NAMES.join('+')),
       skovGet(rec.site, login, 'keyvalues?Name=' + CLIMATE_NAMES.join('+') + '&category=ClimateCategory').catch(() => []),
       skovGet(rec.site, login, 'keyvalues?Name=' + CLIMATE_NAMES.join('+')).catch(() => [])]);
+    const avgNames = rec.avgName ? [rec.avgName] : AVG_NAMES;   // once the name is known, only that one is asked
+    const avgA = await Promise.all(avgNames.map(n => skovGet(rec.site, login, 'keyvalues?Name=' + n + '&category=ClimateCategory').catch(() => []))),
+      avgB = await Promise.all(avgNames.map(n => skovGet(rec.site, login, 'keyvalues?Name=' + n).catch(() => [])));
+    const avgVals = [...avgA, ...avgB].flatMap(x => Array.isArray(x) ? x : []);
     const got = new Set();
     const ids = shedsFrom(locs), sheds = {};
     let stamp = '';
-    for (const v of [...(vals || []), ...(Array.isArray(cvB) ? cvB : []), ...(Array.isArray(cvA) ? cvA : [])]) {
+    for (const v of [...(vals || []), ...(Array.isArray(cvB) ? cvB : []), ...(Array.isArray(cvA) ? cvA : []), ...avgVals]) {
       const id = ids[v && v.Location]; if (!id) continue;
       const k = v.Keyinfo && v.Keyinfo.Name; if (!k) continue;
       const s = sheds[id] = sheds[id] || {};
       const raw = v.RawValue != null ? v.RawValue : v.Value;
-      if (CLIMATE_NAMES.includes(k)) { if (num(raw) == null) continue; got.add(k); }
+      if (CLIMATE_NAMES.includes(k) || avgNames.includes(k)) { if (num(raw) == null) continue; got.add(k); }
       if (v.TimeStamp && v.TimeStamp > stamp) stamp = v.TimeStamp;
       if (k === 'BatchName') s.batch = clip(v.Value, 40);
       else if (k === 'DayNumber') s.day = num(raw);
@@ -182,11 +190,32 @@ async function readFarm(env, farm) {
       else if (k === 'MaxTemperatureSinceMidnight') s.tAir = r1(raw);
       else if (k === 'MaxHumidity24h') s.hMax = r1(raw);
       else if (k === 'MaxHumiditySinceMidnight') s.hMaxT = r1(raw);
+      else if (avgNames.includes(k)) { const r = avgNames.indexOf(k); if (s.tAvgR == null || r < s.tAvgR) { s.tAvg = r1(raw); s.tAvgR = r; s.tAvgN = k; } }
+    }
+    let probe = null;
+    const hit = Object.values(sheds).find(x => x.tAvgN);
+    if (hit && rec.avgName !== hit.tAvgN) { rec.avgName = clip(hit.tAvgN, 60); probe = rec.avgProbe || { at: Date.now(), found: [] }; }
+    for (const s of Object.values(sheds)) { delete s.tAvgR; delete s.tAvgN; }
+    // None of the names answered: look through one shed's climate values for an average temperature, at most every
+    // 6 hours, and remember the name SKOV uses (shown in ProdWise › Settings › SKOV so the manager can check it)
+    if (!Object.values(sheds).some(x => x.tAvg != null) && (!rec.avgProbe || Date.now() - rec.avgProbe.at > 6 * 3600e3)) {
+      const loc = Object.keys(ids)[0], found = [];
+      if (loc) for (const c of ['ClimateCategory', '']) {
+        const list = await skovGet(rec.site, login, 'keyvalues?Location=' + loc + (c ? '&category=' + c : '')).catch(() => []);
+        for (const v of Array.isArray(list) ? list : []) {
+          const k = v && v.Keyinfo && v.Keyinfo.Name, raw = v && (v.RawValue != null ? v.RawValue : v.Value);
+          if (k && /temp/i.test(k) && /(avg|average|mean)/i.test(k) && num(raw) != null && !found.some(f => f.name === k)) found.push({ name: clip(k, 60), v: r1(raw) });
+        }
+      }
+      const best = found.find(f => /midnight|today/i.test(f.name)) || found.find(f => !/24h|yesterday|perday|week/i.test(f.name)) || found[0] || null;
+      probe = { at: Date.now(), shed: loc ? ids[loc] : null, found: found.slice(0, 12) };
+      if (best && loc && sheds[ids[loc]]) sheds[ids[loc]].tAvg = best.v;
+      rec.avgProbe = probe; if (best) rec.avgName = best.name;
     }
     for (const s of Object.values(sheds)) if (s.hMax == null && s.hMaxT != null) s.hMax = s.hMaxT;   // no 24 h max: today's max
     const now = { at: Date.now(), stamp, day: stampDay(stamp), sheds, climate: [...got].sort() };
     await Promise.all([putJson(env.SKOV, nowKey(farm), now), saveDay(env, farm, now)]);
-    if (!rec.lastOk || rec.lastErr || Date.now() - rec.lastOk > 3 * 3600e3) await putJson(env.SKOV, loginKey(farm), { ...rec, lastOk: now.at, lastErr: '' });
+    if (probe || !rec.lastOk || rec.lastErr || Date.now() - rec.lastOk > 3 * 3600e3) await putJson(env.SKOV, loginKey(farm), { ...rec, lastOk: now.at, lastErr: '' });
     return now;
   } catch (e) {
     await putJson(env.SKOV, loginKey(farm), { ...rec, lastErr: clip(e.message, 200), errAt: Date.now() });
@@ -305,7 +334,9 @@ async function status(env, farm) {
   if (!rec) return { connected: false };
   const now = await getJson(env.SKOV, nowKey(farm));
   return { connected: true, site: rec.site, user: rec.userHint, at: rec.at, by: rec.by || '', lastOk: rec.lastOk || null, lastErr: rec.lastErr || '', errAt: rec.errAt || null,
-    sheds: now ? Object.keys(now.sheds).sort((a, b) => a - b) : [], readAt: now ? now.at : null, climate: now && now.climate || [] };
+    sheds: now ? Object.keys(now.sheds).sort((a, b) => a - b) : [], readAt: now ? now.at : null, climate: now && now.climate || [],
+    avgName: rec.avgName || ([...(now && now.climate || [])].find(n => AVG_NAMES.includes(n)) || ''), avgFound: rec.avgProbe ? rec.avgProbe.found : null,
+    avgNow: now ? Object.fromEntries(Object.entries(now.sheds).filter(([, x]) => x && x.tAvg != null).map(([id, x]) => [id, x.tAvg])) : {} };
 }
 
 async function handle(request, env, ctx) {

@@ -8525,3 +8525,6 @@ body .group-view-head.gvh2::before{left:20px;top:50%;bottom:auto;width:12px;heig
   .sc-gl-t th:first-child,.sc-gl-t td:first-child{padding-left:16px}
 }
 @media (prefers-reduced-motion:reduce){.sc-gl{animation:none}.sc-gl-t tbody tr[data-sc-glshed]{transition:none}}
+/* Day by day: bird age per shed (2026-12-13) */
+.skv-ht2 td.skv-age{color:var(--muted);font-weight:500}
+.skv-ht2 th.skv-age{color:var(--muted)}

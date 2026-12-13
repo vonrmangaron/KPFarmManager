@@ -6,6 +6,7 @@
 // Rules (agreed 2026-12-12):
 //   • today's card: dead and culls = today so far; water = last 24 h (meter 1); max/min temp = experienced (sensed)
 //     last 24 h, max falls back to the house max since midnight; humidity = max, last 24 h
+//     (2026-12-13: today's Max temp = SKOV's average temperature today when SKOV sends one; humidity a whole number)
 //   • a missed day uses that day's own figures: its dead and culls, water midnight to midnight, its max/min
 //     experienced temp (or max house temp) and its max humidity
 //   • a shed has a card from placement (day 0) to the day BEFORE its clean-out; empty sheds have none
@@ -69,14 +70,14 @@ function scSkovFor(shedId,dateKey){
   const now=skov.now&&skov.now.sheds&&skov.now.day===dateKey?skov.now.sheds[id]:null;
   if(dateKey===scToday()&&now){
     put('mortality',now.deadToday);put('culled',now.culledToday);put('water',now.water24);
-    put('tempHigh',now.tMax!=null?now.tMax:now.tAir);put('tempLow',now.tMin);put('humidity',now.hMax,1);
+    put('tempHigh',now.tAvg!=null?now.tAvg:now.tMax!=null?now.tMax:now.tAir);put('tempLow',now.tMin);put('humidity',now.hMax);
     src.when='today so far / last 24 h';
   }else{
     const W=skov.whist||{},C=sc.climate||{},h=skov.hist&&skov.hist.days&&skov.hist.days[dateKey]&&skov.hist.days[dateKey][id];
     const g=(m,f)=>m&&m[id]&&m[id][dateKey]!=null?m[id][dateKey]:f;
     put('mortality',g(W.dead,h&&h.fin?h.d:null));put('culled',g(W.culled,h&&h.fin?h.c:null));
     put('water',g(W.sheds,null));
-    put('tempHigh',g(C.tmax,g(C.tair,null)));put('tempLow',g(C.tmin,null));put('humidity',g(C.hmax,null),1);
+    put('tempHigh',g(C.tmax,g(C.tair,null)));put('tempLow',g(C.tmin,null));put('humidity',g(C.hmax,null));
     src.when='that day';
   }
   return {v,src};
@@ -131,7 +132,7 @@ function scCheck(info,v){
 function scClean(info,v){
   const o={};
   for(const [k,x] of Object.entries(v)){if(x==null||String(x).trim()==='')continue;o[k]=String(x).trim();}
-  ['tempHigh','tempLow'].forEach(k=>{if(o[k]!=null&&isFinite(+o[k]))o[k]=String(Math.round(+o[k]));});   // whole degrees (21.5 → 22)
+  ['tempHigh','tempLow','humidity'].forEach(k=>{if(o[k]!=null&&isFinite(+o[k]))o[k]=String(Math.round(+o[k]));});   // whole numbers (21.5 → 22, 78.8 % → 79)
   if(!(parseInt(o.culled,10)>0))delete o.cullReason;
   if(!scIsFR(info.age)){['frOpen1','frClose1','frOpen2','frClose2','frNotes','noRange'].forEach(k=>delete o[k]);}
   if(o.noRange){['frOpen1','frClose1','frOpen2','frClose2'].forEach(k=>delete o[k]);if(!o.frNotes)o.frNotes='No ranging - max above 32°C';}
@@ -281,12 +282,13 @@ function scIn(key,v,o){
 }
 function scSel(key,v,opts,label){return `<select class="sc-box" data-sc-f="${key}" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">${opts.map(x=>`<option${x===v?' selected':''}>${escapeHtml(x)}</option>`).join('')}</select>`;}
 function scSeg(key,v,label){return `<div class="sc-seg" role="group" aria-label="${escapeAttr(label)}">${['Yes','No'].map(x=>`<button type="button" class="${v===x?'on':''}" data-sc-seg="${key}|${x}" aria-pressed="${v===x}" title="${escapeAttr(label+': '+x)}">${x}</button>`).join('')}</div>`;}
+function scAvgNow(id){const n=skov.now&&skov.now.sheds&&skov.now.sheds[String(id)];return !!(n&&n.tAvg!=null&&skov.now.day===scToday());}
 function scCardHtml(info){
   const k=sc.date,v=scValues(info,k),a=info.age,id=scId(k,info.shed),applied=sc.list.cards&&sc.list.cards[id],st=scStatus(k,info);
-  const isToday=k===scToday(),when=isToday?{mortality:'today so far',culled:'today so far',water:'L · last 24 h',tempHigh:'°C · exp. 24 h',tempLow:'°C · exp. 24 h',humidity:'% · max 24 h'}:{mortality:'that day',culled:'that day',water:'L · full day',tempHigh:'°C · exp. that day',tempLow:'°C · exp. that day',humidity:'% · max that day'};
+  const isToday=k===scToday(),when=isToday?{mortality:'today so far',culled:'today so far',water:'L · last 24 h',tempHigh:scAvgNow(info.shed)?'°C · avg today':'°C · exp. 24 h',tempLow:'°C · exp. 24 h',humidity:'% · max 24 h'}:{mortality:'that day',culled:'that day',water:'L · full day',tempHigh:'°C · exp. that day',tempLow:'°C · exp. that day',humidity:'% · max that day'};
   const sk=scSkovFor(info.shed,k).v;
   const tiles=SC_SKOV_F.map(([f,l,u])=>{const changed=v[f]!==sk[f]&&!(v[f]==null&&sk[f]==null);
-    return `<label class="sc-tile${changed?' chg':''}${(sc.bad||[]).includes(f)?' bad':''}" title="${escapeAttr(l+' — '+({mortality:'dead',culled:'culled',water:'water meter 1',tempHigh:'max temperature as the birds feel it (experienced); the house max if SKOV has none',tempLow:'min temperature as the birds feel it (experienced)',humidity:'max humidity'}[f])+', '+(isToday?(f==='mortality'||f==='culled'?'today so far':'last 24 hours'):'that day')+(changed&&sk[f]!=null?` (SKOV said ${sk[f]})`:'')+'. Tap to change.')}"><span>${l}</span><input type="text" inputmode="decimal" value="${escapeAttr(v[f]==null?'':v[f])}" placeholder="–" data-sc-f="${f}" aria-label="${escapeAttr(l)}"><small>${changed&&sk[f]!=null?'SKOV '+escapeHtml(sk[f]):when[f]}</small></label>`;}).join('');
+    return `<label class="sc-tile${changed?' chg':''}${(sc.bad||[]).includes(f)?' bad':''}" title="${escapeAttr(l+' — '+({mortality:'dead',culled:'culled',water:'water meter 1',tempHigh:isToday&&scAvgNow(info.shed)?'SKOV\'s average house temperature today':'max temperature as the birds feel it (experienced); the house max if SKOV has none',tempLow:'min temperature as the birds feel it (experienced)',humidity:'max humidity'}[f])+', '+(isToday?(f==='mortality'||f==='culled'?'today so far':'last 24 hours'):'that day')+(changed&&sk[f]!=null?` (SKOV said ${sk[f]})`:'')+'. Tap to change.')}"><span>${l}</span><input type="text" inputmode="decimal" value="${escapeAttr(v[f]==null?'':v[f])}" placeholder="–" data-sc-f="${f}" aria-label="${escapeAttr(l)}"><small>${changed&&sk[f]!=null?'SKOV '+escapeHtml(sk[f]):when[f]}</small></label>`;}).join('');
   const due=[];if(scIsWeigh(a+1)||scIsAssess(a+1))due.push(`Tomorrow (day ${a+1}): ${[scIsWeigh(a+1)?'weigh day':'',scIsAssess(a+1)?'Assess':''].filter(Boolean).join(' and ')}.`);
   const sec=(title,chip,body,cls)=>`<div class="sc-sec${cls?' '+cls:''}"><div class="sc-sech"><span class="sc-k">${title}</span>${chip?`<span class="sc-chip ${cls&&cls.includes('due')?'am':'gr'}">${chip}</span>`:''}</div>${body}</div>`;
   let extra='';
