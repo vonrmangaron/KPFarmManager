@@ -112,8 +112,28 @@ const MR_I={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0
   up:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',litter:'<path d="M3 20h18"/><path d="M5 20c1-4 3-6 7-6s6 2 7 6"/><path d="M9 10l1-6M15 10l-1-6"/>',
   shed:'<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/>',cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/>'};
 function mrAiMap(list,key){const m={};(Array.isArray(list)?list:[]).forEach(x=>{if(x&&x[key]!=null){const k=key==='shed'?String(x.shed).replace(/\D/g,''):String(x[key]).trim().toLowerCase();if(k)m[k]=x;}});return m;}
+// Key facts in the AI lines stand out (2026-12-13, the user: 'important character like temps must be highlighted or
+// bolded … easy to see and check'): temperatures (35° and up in red), %, kg / L, days, times, days of the week and
+// dates, shed numbers and FCR. Done here on the text, so no AI change and no credit.
+const MR_HI=(()=>{const n='\\d[\\d,]*(?:\\.\\d+)?',r=`${n}(?:\\s?[–-]\\s?${n})?`,D='Mon(?:day)?|Tue(?:s|sday)?|Wed(?:nesday)?|Thu(?:rs|rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?',M='Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec';
+  return new RegExp([`(${r}\\s?°C?)`,`(${r}\\s?%)`,`${r}\\s?(?:kg\\/m²|kg|mL|L|g)(?![\\w])`,`${r}\\s(?:days?|d|weeks?|hours?|h|birds|dead|culls?)\\b`,
+    `\\b\\d{1,2}(?::\\d{2})?\\s?(?:AM|PM|am|pm)\\b`,`\\b(?:${D})(?:\\s\\d{1,2}(?:\\s(?:${M}))?)?\\b`,`\\b\\d{1,2}\\s(?:${M})\\b`,
+    `\\bSheds?\\s\\d+(?:(?:,\\s|\\sand\\s|\\s?[–-]\\s?)\\d+)*`,`\\b(?:C?FCR(?:2\\.45)?)\\s\\d\\.\\d+`].join('|'),'g');})();
+function mrHi(html){
+  let inB=0;
+  return String(html||'').split(/(<[^>]+>|&[#\w]+;)/).map(p=>{
+    if(!p)return p;
+    if(p[0]==='<'){if(/^<b\b/i.test(p))inB++;else if(/^<\/b>/i.test(p))inB=Math.max(0,inB-1);return p;}
+    if(p[0]==='&'||inB)return p;
+    return p.replace(MR_HI,(m,t)=>{const hot=t&&Math.max(...(t.match(/\d+(?:\.\d+)?/g)||[0]).map(Number))>=35;return `<b class="mr-hi${hot?' hot':''}">${m}</b>`;});
+  }).join('');
+}
+// Water has its own tab (2026-12-13, the user: 'separate Water Graph Card in a new tab'); the Report tab keeps the six cards
+let mrTab='report';
+function mrIcSm(p){return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;}
 function mrHtml(st,d,R){
-  const M=st.main||{},esc=escapeHtml,inl=typeof rsInl==='function'?rsInl:esc,busy=!!st.busy;
+  const wTab=mrTab==='water';
+  const M=st.main||{},esc=escapeHtml,inl=x=>mrHi(typeof rsInl==='function'?rsInl(x):esc(x)),busy=!!st.busy;
   const now=new Date(),by=st.by?` · written by ${esc(st.by)}`:'';
   let bd='';try{const pl=mgrPlaced();if(pl.length){const ages=pl.map(s=>ageInDays(s,mgrToday())).filter(a=>a>=0);bd=`Batch ${esc(String(predState.batchNumber||farmData.batchNumber||''))}${ages.length?` · day ${Math.min(...ages)}–${Math.max(...ages)}`:''}`;}}catch(e){}
   const meta=[bd,`numbers at ${fmtClock(st.at||Date.now())}`].filter(Boolean).join(' · ')+by;
@@ -168,17 +188,19 @@ function mrHtml(st,d,R){
   const c3w=card({id:'water',edge:wCh.some(x=>x.tone==='r')?'red':'',ic:mrIc('<path d="M12 2.7s-6 6.6-6 11.3a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3z"/>','#E3F0F7','#1F6E99'),title:'Water',ct:`7 days${wa.length?` · ${wCh.length?wCh.length+' shed'+(wCh.length===1?'':'s')+' changed':'all steady'}`:''}`,
     body:wa.length?wKey+`<div class="mr-wgrid">${wa.map(wTile).join('')}</div>`+wWhy:'<p class="mr-mut">No SKOV water for the last 7 days yet.</p>'});
   const face=(typeof plumoOn!=='function'||plumoOn())&&typeof rsFace==='function'?`<div class="mr-face" aria-hidden="true">${rsFace(R&&R.mood||'calm')}</div>`:'';
-  const chips=[['farm','Farm'],['tasks','Tasks'],['changes','Changes'],['water','Water'],['litter','Litter'],['sheds','Sheds'],['wx','Weather']];
+  const chips=[['farm','Farm'],['tasks','Tasks'],['changes','Changes'],['litter','Litter'],['sheds','Sheds'],['wx','Weather']];
   return `<div class="mr-h">${face}<div class="mr-ht"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Morning report</small><h2 id="rsTitle">${esc(now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}</h2><span class="mr-meta">${meta}</span></div>
       <button type="button" class="mr-hb" data-rs-redo title="Refresh with the latest farm data (the AI lines stay today's)"${busy?' disabled':''} aria-label="Refresh">↻</button><button type="button" class="mr-hb" data-rs-close title="Close" aria-label="Close">✕</button></div>
-    <nav class="mr-nav" aria-label="Cards">${chips.map(([k,l])=>`<button type="button" data-mr-jump="${k}" title="Go to ${l}">${l}${(k==='changes'&&ch.list.length)||(k==='water'&&wCh.length)?'<i></i>':''}</button>`).join('')}</nav>
-    <div class="rs-scroll mr-scroll" id="rsScroll"><div class="mr-grid"><div class="mr-col">${c1}</div><div class="mr-col">${c3}</div><div class="mr-full">${c3w}</div><div class="mr-col">${c2}${c4}</div><div class="mr-col">${c5}${c6}</div></div>
+    <div class="mr-tabs" role="tablist" aria-label="Morning report views"><button type="button" role="tab" aria-selected="${!wTab}" class="${wTab?'':'on'}" data-mr-tab="report" title="The morning report cards">Report</button><button type="button" role="tab" aria-selected="${wTab}" class="${wTab?'on':''}" data-mr-tab="water" title="Water per bird for each shed, last 7 days, against the guide">${mrIcSm('<path d="M12 2.7s-6 6.6-6 11.3a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3z"/>')}Water${wCh.length?`<i class="${wCh.some(x=>x.tone==='r')?'r':'a'}" aria-label="${wCh.length} changed"></i>`:''}</button></div>
+    ${wTab?'':`<nav class="mr-nav" aria-label="Cards">${chips.map(([k,l])=>`<button type="button" data-mr-jump="${k}" title="Go to ${l}">${l}${k==='changes'&&ch.list.length?'<i></i>':''}</button>`).join('')}</nav>`}
+    <div class="rs-scroll mr-scroll" id="rsScroll">${wTab?`<div class="mr-grid mr-wtab"><div class="mr-full">${c3w}</div></div>`:`<div class="mr-grid"><div class="mr-col">${c1}${c2}${c4}</div><div class="mr-col">${c3}${c5}${c6}</div></div>`}
       <p class="mr-foot">Numbers from ProdWise${d.cw?' and Tasks':''}${st.by?` · lines by ${esc(st.by)}`:''} · AI can be wrong — check before acting</p></div>`;
 }
 // The new cards replace the old report body; the rest of the report (open, refresh, AI request) stays in ask.js
 if(typeof rsHtml==='function'){rsHtml=function(st,d,R){return mrHtml(st,d,R);};}
 document.addEventListener('click',e=>{
   const m=e.target.closest&&e.target.closest('#rsModal');if(!m)return;
+  const tb=e.target.closest('[data-mr-tab]');if(tb){mrTab=tb.dataset.mrTab==='water'?'water':'report';const inner=document.getElementById('rsInner');if(inner&&typeof rsCur!=='undefined'&&rsCur)inner.innerHTML=mrHtml(rsCur.st,rsCur.d,rsCur.R);const sc=document.getElementById('rsScroll');if(sc)sc.scrollTop=0;const nb=document.querySelector('#rsModal [data-mr-tab="'+mrTab+'"]');if(nb)nb.focus();return;}
   const j=e.target.closest('[data-mr-jump]');if(j){const el=document.getElementById('mr-'+j.dataset.mrJump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return;}
   const s=e.target.closest('[data-mr-shed]');if(s){const id=Number(s.dataset.mrShed);if(typeof rsClose==='function')rsClose();if(typeof gotoPair==='function')gotoPair(Math.ceil(id/2),'overview',id);return;}
   const g=e.target.closest('[data-mr-go="tasks"]');if(g){if(typeof rsClose==='function')rsClose();try{openTasksSection();const go=()=>{try{cwFrame.contentWindow.__cwOpen('today');}catch(er){}};setTimeout(go,300);}catch(er){}}
@@ -233,6 +255,11 @@ document.addEventListener('change',e=>{
 .mr-wx{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.mr-wx div{border-radius:12px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;background:var(--surface-soft);color:var(--ink);min-width:0;overflow:hidden}
 .mr-wx b{font-size:14px}.mr-wx .hot{background:#FDE8E6;color:#A02A1E}
 .mr-full{grid-column:1/-1;min-width:0}
+.mr-hi{font-weight:700;color:var(--ink)}.mr-hi.hot{color:#A02A1E;background:#FDE8E6;border-radius:4px;padding:0 3px}
+.mr-tabs{flex:none;display:flex;gap:4px;padding:8px 20px 0;background:var(--surface);border-bottom:1px solid var(--line)}
+.mr-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:700 14px Inter,sans-serif;cursor:pointer;transition:color .15s,border-color .15s}
+.mr-tabs button:hover{color:var(--ink)}.mr-tabs button.on{color:var(--ink);border-bottom-color:#F0A21A}
+.mr-tabs button i{width:8px;height:8px;border-radius:4px;background:#C77700}.mr-tabs button i.r{background:#C8443A}
 .mr-wkey{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--muted)}.mr-wkey span{display:inline-flex;align-items:center;gap:6px}
 .mr-wkey i{display:inline-block;width:20px;height:0;border-top:2px solid var(--ink)}.mr-wkey i.gd{border-top:2px dashed #13806D}.mr-wkey i.bd{width:16px;height:10px;border:0;border-radius:3px;background:color-mix(in srgb,var(--ink) 9%,transparent)}.mr-wkey i.dt{width:10px;height:10px;border:0;border-radius:5px;background:#C77700}
 .mr-wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -246,5 +273,5 @@ document.addEventListener('change',e=>{
 .mr-wx2{font:500 11px Inter,sans-serif;fill:var(--muted)}
 .mr-wtf{display:flex;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.mr-wtf b{color:var(--ink)}.mr-wtf span:last-child{margin-left:auto}
 .mr-foot{margin:0;padding:0 20px 20px;font-size:12px;color:var(--muted)}
-@media (max-width:760px){.mr-grid{grid-template-columns:1fr;padding:12px}.mr-wgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mr-wt{padding:8px 12px}.mr-wt.chg{grid-column:1/-1}.mr-wt:not(.chg) .mr-wth em{display:none}.mr-h{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}.mr-nav{padding:8px 12px}.mr-kp{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-sg{grid-template-columns:1fr}.mr-face{display:none}}
+@media (max-width:760px){.mr-grid{grid-template-columns:1fr;padding:12px}.mr-tabs{padding:4px 12px 0}.mr-wgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mr-wt{padding:8px 12px}.mr-wt.chg{grid-column:1/-1}.mr-wt:not(.chg) .mr-wth em{display:none}.mr-h{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}.mr-nav{padding:8px 12px}.mr-kp{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-sg{grid-template-columns:1fr}.mr-face{display:none}}
 `;document.head.appendChild(st);})();

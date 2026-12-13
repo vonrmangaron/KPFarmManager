@@ -983,16 +983,18 @@ console.log('46. Morning report, one card per topic (2026-12-13)');
     const ch=mrChanges(),lt=mrLitter(),wa=mrWater();
     const d={kpi:[{k:'Birds on hand',v:'1',s:'x'},{k:'Mortality',v:'2%',s:'y'},{k:'Cfcr2.45 finish',v:'1.5',s:''},{k:'Feed cover',v:'7 days',s:'S1'}],cw:{today:[{name:'Wash Cool Pads',who:['Von'],done:false}],overdue:[]},wx:[{date:K(0),maxT:'40°',minT:'20°',label:'Sun',alerts:['🔥 Heat']}]};
     const st={main:{farm:'Heat coming.',tasks:[{task:'Wash Cool Pads',tag:'before Thu heat'}],changes:[{shed:String(sh[0].id),why:'Check drinkers.'}],litter:[{shed:String(sh[2].id),why:'Humid and not hoed.'}],weather:'Hot Thu.'},by:'Claude Opus 5.5',at:Date.now()};
-    const html=mrHtml(st,d,{mood:'calm'}),old=mrHtml({main:{overview:'Old overview.',weather:'Old wx.'},sheds:{sheds:{[String(sh[3].id)]:'Old note.'}},at:Date.now()},d,{mood:'calm'});
+    const html=mrHtml(st,d,{mood:'calm'});mrTab='water';const wHtml=mrHtml(st,d,{mood:'calm'});mrTab='report';const old=mrHtml({main:{overview:'Old overview.',weather:'Old wx.'},sheds:{sheds:{[String(sh[3].id)]:'Old note.'}},at:Date.now()},d,{mood:'calm'});
     const ctxt=mrContext();
     farmData.hoed=keepH;skov.whist=null;sc.climate=null;sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.initialPopulation=keep[i].n;s.pickups=keep[i].k;s.predictedPickups=keep[i].pp;});syncFarmName=keepFarm;
-    return {ch,lt,wa,html,old,ctxt,s0:sh[0].id,s1:sh[1].id,s2:sh[2].id,s3:sh[3].id};})()`);
+    return {ch,lt,wa,html,wHtml,old,ctxt,s0:sh[0].id,s1:sh[1].id,s2:sh[2].id,s3:sh[3].id};})()`);
   const S=c||{};
   ok(c&&c.ch.list.length===2&&c.ch.list.some(x=>x.id===S.s0&&x.items.some(i=>i.kind==='deaths'&&i.tone==='r'))&&c.ch.list.some(x=>x.id===S.s1&&x.items.some(i=>i.kind==='water'))&&c.ch.steady.length===6,'sudden changes: deaths ×2 and a water drop found, the rest steady');
   const l2=c&&c.lt.find(x=>x.id===S.s2);
   ok(l2&&l2.look&&l2.why.includes('humid')&&l2.why.some(w=>/not hoed for 9 days/.test(w))&&c.lt[0].id===S.s2&&l2.rhMax===91,'litter: humid + not hoed flagged first; you judge the litter');
   ok(c&&['The farm now',"Today's tasks",'Sudden changes · go and look','Litter · what could be wetting it','Each shed','Weather'].every(t=>c.html.includes(t))&&/before Thu heat/.test(c.html)&&/Check drinkers/.test(c.html)&&/Humid and not hoed/.test(c.html)&&/written by Claude Opus 5\.5/.test(c.html)&&!/NaN|undefined/.test(c.html),'six cards with the AI lines in place; no NaN');
-  ok(c&&c.wa.length===8&&c.wa[0].id===S.s1&&c.wa[0].tone&&Math.abs(c.wa[0].pct+25)<=1&&c.wa[0].pts.length===7&&c.wa.slice(1).every(x=>!x.tone)&&/id="mr-water"/.test(c.html)&&(c.html.match(/class="mr-wt[ "]/g)||[]).length===8&&/−2[45]% vs usual/.test(c.html)&&/data-mr-jump="water"/.test(c.html)&&/mr-wg2/.test(c.html),'water card: a chart per shed, the changed shed first with −25%, guide line, Water chip');
+  ok(c&&c.wa.length===8&&c.wa[0].id===S.s1&&c.wa[0].tone&&Math.abs(c.wa[0].pct+25)<=1&&c.wa[0].pts.length===7&&c.wa.slice(1).every(x=>!x.tone)&&!/id="mr-water"/.test(c.html)&&/data-mr-tab="water"/.test(c.html)&&/id="mr-water"/.test(c.wHtml)&&!/id="mr-farm"/.test(c.wHtml)&&(c.wHtml.match(/class="mr-wt[ "]/g)||[]).length===8&&/−2[45]% vs usual/.test(c.wHtml)&&/mr-wg2/.test(c.wHtml),'water card on its own tab: a chart per shed, the changed shed first with −25%, guide line; the Report tab keeps the six cards');
+  const hi=run('mr hi',`mrHi('Heat: 40° Thu 17 Dec, under 27° until 6 PM. Sheds 2, 3 and 4 are 3.4–5.1 days behind; mortality 3.85%, 2.90 kg, FCR 1.676. It&#39;s <b>ok</b> 12 birds.')`)||'';
+  ok(/<b class="mr-hi hot">40°<\/b>/.test(hi)&&/<b class="mr-hi">27°<\/b>/.test(hi)&&/<b class="mr-hi">Thu 17 Dec<\/b>/.test(hi)&&/<b class="mr-hi">6 PM<\/b>/.test(hi)&&/<b class="mr-hi">Sheds 2, 3 and 4<\/b>/.test(hi)&&/<b class="mr-hi">3\.4–5\.1 days<\/b>/.test(hi)&&/<b class="mr-hi">3\.85%<\/b>/.test(hi)&&/<b class="mr-hi">FCR 1\.676<\/b>/.test(hi)&&/&#39;s <b>ok<\/b>/.test(hi),'AI lines: temps (40°+ in red), dates, times, sheds, days, %, kg and FCR in bold; HTML left alone');
   ok(c&&/Old overview\./.test(c.old)&&/Old note\./.test(c.old)&&/Old wx\./.test(c.old)&&/SUDDEN CHANGES/.test(c.ctxt)&&/LITTER RISK/.test(c.ctxt),'an older answer still fills the cards; Claude gets the changes and litter lists');
 }
 
