@@ -23,20 +23,20 @@
   const ARC_B = [[95, 205], [228, 300], [318, 378]].map(([a, b]) => arc(29.6, a, b)).join('');
   const ARC_C = [[190, 290], [15, 85]].map(([a, b]) => arc(26.2, a, b)).join('');
   const INK = '#17171F';
-  const EYES = `<circle cx="44.6" cy="48.6" r="2"/><circle cx="55.4" cy="48.6" r="2"/><circle cx="44" cy="48" r=".6" fill="#fff"/><circle cx="54.8" cy="48" r=".6" fill="#fff"/>`;
-  const FRECK = `<g fill="${INK}" opacity=".85"><circle cx="41.6" cy="51" r=".6"/><circle cx="58.5" cy="51.3" r=".6"/><circle cx="58.1" cy="47" r=".45"/></g>`;
+  const EYES = `<circle cx="43.8" cy="48" r="2.9"/><circle cx="56.2" cy="48" r="2.9"/><circle cx="42.9" cy="47.1" r=".9" fill="#fff"/><circle cx="55.3" cy="47.1" r=".9" fill="#fff"/>`;   // bigger (the user: 'make plumo eyes and mouth bigger')
+  const FRECK = `<g fill="${INK}" opacity=".85"><circle cx="40.2" cy="51.4" r=".65"/><circle cx="59.9" cy="51.6" r=".65"/><circle cx="59.6" cy="45.8" r=".5"/></g>`;
   const MOUTH = {
-    idle: `<path d="M47.6 53.1Q50 53.3 52.4 53.1Q52.2 56.6 50 56.8Q47.8 56.6 47.6 53.1Z" fill="${INK}"/>`,
-    thinking: `<ellipse cx="50.6" cy="54.6" rx="1.3" ry="1.5" fill="${INK}"/>`,
-    writing: `<g class="pc-talk"><path d="M47.6 53.1Q50 53.3 52.4 53.1Q52.2 56.6 50 56.8Q47.8 56.6 47.6 53.1Z" fill="${INK}"/></g>`,
-    amber: `<path d="M47.8 54.6Q50 55.4 52.2 54.6" stroke="${INK}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`,
-    red: `<path d="M47.6 55.8Q50 54 52.4 55.8" stroke="${INK}" stroke-width="1.2" fill="none" stroke-linecap="round"/>`,
-    rest: `<path d="M48.4 54.2Q50 55.2 51.6 54.2" stroke="${INK}" stroke-width="1" fill="none" stroke-linecap="round"/>`,
-    off: `<path d="M48 54.6h4" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` };
+    idle: `<path d="M46.2 53.2Q50 53.5 53.8 53.2Q53.5 58.6 50 58.9Q46.5 58.6 46.2 53.2Z" fill="${INK}"/><path d="M47.9 57.4Q50 56.2 52.1 57.4Q51 58.5 50 58.5Q49 58.5 47.9 57.4Z" fill="#E9837A"/>`,
+    thinking: `<ellipse cx="50.8" cy="55.2" rx="1.9" ry="2.2" fill="${INK}"/>`,
+    writing: `<g class="pc-talk"><path d="M46.2 53.2Q50 53.5 53.8 53.2Q53.5 58.6 50 58.9Q46.5 58.6 46.2 53.2Z" fill="${INK}"/></g>`,
+    amber: `<path d="M46.6 55Q50 56.2 53.4 55" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    red: `<path d="M46.4 56.6Q50 53.8 53.6 56.6" stroke="${INK}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`,
+    rest: `<path d="M47.6 54.6Q50 56 52.4 54.6" stroke="${INK}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`,
+    off: `<path d="M47 55h6" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>` };
   let uid = 0;
   function svg(mood, opts){
     const look = LOOK[mood] || 'idle', ring = COL[look], id = 'pfc' + (++uid), grey = look === 'off';
-    const eyes = look === 'rest' ? `<g fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"><path d="M43 48.8q1.6 1.2 3.2 0"/><path d="M53.8 48.8q1.6 1.2 3.2 0"/></g>`
+    const eyes = look === 'rest' ? `<g fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"><path d="M41.6 48.4q2.2 1.7 4.4 0"/><path d="M54 48.4q2.2 1.7 4.4 0"/></g>`
       : `<g class="pc-eyes" fill="${INK}"${look === 'thinking' ? ' transform="translate(.8 -.9)"' : ''}>${EYES}</g>`;
     return `<svg class="pc pc-${look}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>`
       + `<radialGradient id="${id}d" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#1E2558"/><stop offset="1" stop-color="#0B0F2C"/></radialGradient>`
