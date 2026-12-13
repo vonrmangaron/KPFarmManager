@@ -966,6 +966,33 @@ console.log('45. Settings › AI: turn Plumo off (2026-12-13)');
   ok(c&&/data-set-tab="ai"/.test(c.nav)&&/data-bev-open/.test(c.bev)&&!/pwAiCard/.test(c.sync),'AI is in the Settings menu; Birds Eye View has its own button; the AI link left Sync & cloud');
 }
 
+console.log('46. Morning report, one card per topic (2026-12-13)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','morning.js'),'utf8'),ctx,{filename:'morning.js'});passed++;}catch(e){failed++;console.log('  ✗ morning.js:',e.message);}
+  const c=run('morning',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;const keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate,n:s.initialPopulation,k:s.pickups,pp:s.predictedPickups}));const keepH=farmData.hoed;
+    const today=dateOnly(new Date()),K=i=>iso(addDays(today,-i));
+    sh.forEach(s=>{s.placementDate=addDays(today,-30);s.cleanoutDate=addDays(today,15);s.initialPopulation=50000;s.pickups=[];s.predictedPickups=[];});
+    const dead={},cul={},wat={},hmax={},tmax={},tmin={};
+    sh.forEach((s,i)=>{const id=String(s.id);dead[id]={};cul[id]={};wat[id]={};hmax[id]={};tmax[id]={};tmin[id]={};
+      for(let d=1;d<=7;d++){const k=K(d);dead[id][k]=i===0&&d===1?60:20;cul[id][k]=5;wat[id][k]=i===1&&d===1?9000:12000;hmax[id][k]=i===2?90:78;tmax[id][k]=25;tmin[id][k]=19;}
+      hmax[id][K(0)]=i===2?91:79;});
+    skov.now=null;skov.whist={v:2,sheds:wat,dead,culled:cul};sc.climate={v:1,tmax,tmin,tair:{},hmax};
+    farmData.hoed={[String(sh[2].id)]:[K(9)]};
+    const ch=mrChanges(),lt=mrLitter();
+    const d={kpi:[{k:'Birds on hand',v:'1',s:'x'},{k:'Mortality',v:'2%',s:'y'},{k:'Cfcr2.45 finish',v:'1.5',s:''},{k:'Feed cover',v:'7 days',s:'S1'}],cw:{today:[{name:'Wash Cool Pads',who:['Von'],done:false}],overdue:[]},wx:[{date:K(0),maxT:'40°',minT:'20°',label:'Sun',alerts:['🔥 Heat']}]};
+    const st={main:{farm:'Heat coming.',tasks:[{task:'Wash Cool Pads',tag:'before Thu heat'}],changes:[{shed:String(sh[0].id),why:'Check drinkers.'}],litter:[{shed:String(sh[2].id),why:'Humid and not hoed.'}],weather:'Hot Thu.'},by:'Claude Opus 5.5',at:Date.now()};
+    const html=mrHtml(st,d,{mood:'calm'}),old=mrHtml({main:{overview:'Old overview.',weather:'Old wx.'},sheds:{sheds:{[String(sh[3].id)]:'Old note.'}},at:Date.now()},d,{mood:'calm'});
+    const ctxt=mrContext();
+    farmData.hoed=keepH;skov.whist=null;sc.climate=null;sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.initialPopulation=keep[i].n;s.pickups=keep[i].k;s.predictedPickups=keep[i].pp;});syncFarmName=keepFarm;
+    return {ch,lt,html,old,ctxt,s0:sh[0].id,s1:sh[1].id,s2:sh[2].id,s3:sh[3].id};})()`);
+  const S=c||{};
+  ok(c&&c.ch.list.length===2&&c.ch.list.some(x=>x.id===S.s0&&x.items.some(i=>i.kind==='deaths'&&i.tone==='r'))&&c.ch.list.some(x=>x.id===S.s1&&x.items.some(i=>i.kind==='water'))&&c.ch.steady.length===6,'sudden changes: deaths ×2 and a water drop found, the rest steady');
+  const l2=c&&c.lt.find(x=>x.id===S.s2);
+  ok(l2&&l2.look&&l2.why.includes('humid')&&l2.why.some(w=>/not hoed for 9 days/.test(w))&&c.lt[0].id===S.s2&&l2.rhMax===91,'litter: humid + not hoed flagged first; you judge the litter');
+  ok(c&&['The farm now',"Today's tasks",'Sudden changes · go and look','Litter · what could be wetting it','Each shed','Weather'].every(t=>c.html.includes(t))&&/before Thu heat/.test(c.html)&&/Check drinkers/.test(c.html)&&/Humid and not hoed/.test(c.html)&&/written by Claude Opus 5\.5/.test(c.html)&&!/NaN|undefined/.test(c.html),'six cards with the AI lines in place; no NaN');
+  ok(c&&/Old overview\./.test(c.old)&&/Old note\./.test(c.old)&&/Old wx\./.test(c.old)&&/SUDDEN CHANGES/.test(c.ctxt)&&/LITTER RISK/.test(c.ctxt),'an older answer still fills the cards; Claude gets the changes and litter lists');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

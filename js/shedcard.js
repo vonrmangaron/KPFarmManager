@@ -313,6 +313,7 @@ function scCardHtml(info){
       <div class="sc-fld"><label>Environment PM</label>${scSel('envPM',v.envPM,SC_ENV,'Environment PM')}</div>
       <div class="sc-fld sc-two"><div><label>Feed available</label>${scSeg('feed',v.feed,'Feed available')}</div><div><label>Water available</label>${scSeg('waterAv',v.waterAv,'Water available')}</div></div></div>`)}
     ${extra}
+    ${sec('Litter','',`<label class="sc-chk" title="Tick on the days you hoe this shed. Saved straight away for the morning report's litter check; not sent to PMTS or iLeader."><input type="checkbox" data-sc-hoed="${info.shed}|${k}" ${(farmData&&farmData.hoed&&Array.isArray(farmData.hoed[String(info.shed)])&&farmData.hoed[String(info.shed)].includes(k))?'checked':''}> Hoed ${isToday?'today':'this day'}</label>`)}
     ${due.length?`<p class="sc-tom">${scIcon(SC_I.clock)}${escapeHtml(due.join(' '))}</p>`:''}
     ${sc.err?`<p class="sc-err" role="alert">${escapeHtml(sc.err)}</p>`:''}
     <div class="sc-foot"><span class="sc-sent">${applied?`Applied ${escapeHtml(fmtClock(applied.at))} · PMTS <b class="${marks.pmts?'ok':''}">${marks.pmts?'filled':'not filled'}</b> · iLeader <b class="${marks.ileader?'ok':''}">${marks.ileader?'filled':'not filled'}</b>`:'Not applied yet'}</span>

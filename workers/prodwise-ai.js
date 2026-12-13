@@ -167,6 +167,35 @@ const REPORT_SCHEMA = {
       properties: { shed: { type: 'string' }, note: { type: 'string' } } } },
   },
 };
+// v2 (2026-12-13): the morning report is six cards; the app works out every number and list, Claude writes short lines
+const SHED_LINE = { type: 'object', additionalProperties: false, required: ['shed', 'why'], properties: { shed: { type: 'string' }, why: { type: 'string' } } };
+const REPORT_SCHEMA_V2 = {
+  type: 'object', additionalProperties: false,
+  required: ['farm', 'tasks', 'changes', 'litter', 'sheds', 'weather'],
+  properties: {
+    farm: { type: 'string' },
+    tasks: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['task', 'tag'], properties: { task: { type: 'string' }, tag: { type: 'string' } } } },
+    changes: { type: 'array', items: SHED_LINE },
+    litter: { type: 'array', items: SHED_LINE },
+    sheds: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['shed', 'note'], properties: { shed: { type: 'string' }, note: { type: 'string' } } } },
+    weather: { type: 'string' },
+  },
+};
+function claudePromptV2(b) {
+  const name = clip(b.name, 40).trim();
+  const system = `You are Plumo, the farm assistant inside ProdWise. ${RULES}
+The morning report is six small cards. The app already shows every number, list and table; you write ONLY short lines that say what matters and why. Keep every line short: a farm manager reads this on a phone in the shed.
+You get the app's FACTS AND APP NOTES (including the SUDDEN CHANGES and LITTER RISK the app found) and the full FARM REPORT. Connect things across them: weather on pickup days, open repairs, humidity and density against litter, chick source against growth, feed running short.
+- farm: 2 sentences, max 45 words: how the whole farm stands and the one thing to get on with today. No greeting.
+- tasks: for today's tasks that need a reason or a warning, {task: the task name exactly as in CREW TODAY, tag: 2–4 words, e.g. "before Thu heat"}. Leave out tasks with nothing to add. Max 4.
+- changes: one per shed in SUDDEN CHANGES only (never add others): {shed: "5", why: one sentence, max 20 words, on what could cause it or what to check}. Empty if none.
+- litter: one per shed flagged in LITTER RISK only: {shed, why: one sentence, max 25 words, what could be wetting the litter, from the numbers}. The manager judges the litter; never say it is wet or dry.
+- sheds: one per shed with birds: {shed, note: max 12 words, the one thing that matters next for that shed}.
+- weather: 1 sentence, max 30 words, farm advice for the coming days (heat, rain, wind on pickup or clean-out days), or "".
+Only use numbers that are in the FACTS or the FARM REPORT. Check the report's "How fresh the data is" before calling anything today's. Calm and practical. No emoji, no exclamation marks.`;
+  const user = `TODAY: ${clip(b.today, 40)}\n\nFACTS AND APP NOTES:\n${clip(b.context, 24000)}\n\nFARM REPORT (Markdown):\n${clip(b.report, 150000)}`;
+  return { system, user };
+}
 function claudePrompt(b) {
   const name = clip(b.name, 40).trim();
   const system = `You are Plumo, the farm assistant inside ProdWise. ${RULES}
@@ -186,10 +215,11 @@ Only use numbers that are in the FACTS or the FARM REPORT. Check the report's "H
 async function claudeSpend(env, month) { return Number(await env.USAGE.get(`spend:${month}`)) || 0; }
 function claudePick(spent, budget) { return CLAUDE_MODELS.find(m => spent < budget * m.upTo) || null; }
 async function claudeCall(env, model, b, withFormat, noFallback) {
-  const { system, user } = claudePrompt(b);
+  const v2 = Number(b.v) === 2;
+  const { system, user } = v2 ? claudePromptV2(b) : claudePrompt(b);
   const body = { model: model.id, max_tokens: 12000, system, messages: [{ role: 'user', content: user }],
     output_config: { effort: env.CLAUDE_EFFORT === 'medium' ? 'medium' : 'low' } };
-  if (withFormat) body.output_config.format = { type: 'json_schema', schema: REPORT_SCHEMA };
+  if (withFormat) body.output_config.format = { type: 'json_schema', schema: v2 ? REPORT_SCHEMA_V2 : REPORT_SCHEMA };
   const headers = { 'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21' };
   if (model.fallback && !noFallback) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) });
@@ -226,10 +256,14 @@ async function claudeReport(env, farm, b) {
     const text = (r.j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
     const a = text.indexOf('{'), z = text.lastIndexOf('}');
     let out = null; try { out = JSON.parse(text.slice(a, z + 1)); } catch (e) { return null; }
-    if (!out || !(out.overview || (out.plan && out.plan.length))) return null;
+    if (!out || !(out.farm || out.overview || (out.plan && out.plan.length))) return null;
     const sheds = {}; (Array.isArray(out.sheds) ? out.sheds : []).forEach(x => { if (x && x.shed != null && x.note) sheds[String(x.shed).replace(/\D/g, '')] = String(x.note).slice(0, 240); });
-    const main = { overview: String(out.overview || ''), plan: Array.isArray(out.plan) ? out.plan.slice(0, 6) : [], crew: String(out.crew || ''),
-      warnings: Array.isArray(out.warnings) ? out.warnings.slice(0, 4).map(String) : [], weather: String(out.weather || '') };
+    const lines = (a, k) => (Array.isArray(a) ? a : []).filter(x => x && x[k]).slice(0, 12).map(x => ({ shed: String(x.shed || '').replace(/\D/g, ''), [k]: String(x[k]).slice(0, 300) }));
+    const main = out.farm != null
+      ? { farm: String(out.farm || ''), tasks: (Array.isArray(out.tasks) ? out.tasks : []).filter(x => x && x.task && x.tag).slice(0, 6).map(x => ({ task: String(x.task).slice(0, 120), tag: String(x.tag).slice(0, 40) })),
+          changes: lines(out.changes, 'why'), litter: lines(out.litter, 'why'), weather: String(out.weather || '') }
+      : { overview: String(out.overview || ''), plan: Array.isArray(out.plan) ? out.plan.slice(0, 6) : [], crew: String(out.crew || ''),
+          warnings: Array.isArray(out.warnings) ? out.warnings.slice(0, 4).map(String) : [], weather: String(out.weather || '') };
     const res = { main, sheds, label: (r.j.model && CLAUDE_MODELS.find(m => m.id === r.j.model) || model).label, cost: +cost.toFixed(4) };
     await env.USAGE.put(ck, JSON.stringify(res), { expirationTtl: 172800 });
     return res;

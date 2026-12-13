@@ -377,7 +377,8 @@ async function rsOpen(){
   // v370: the whole farm report goes with the main request. When the worker has Claude set up it writes the whole
   // morning report (shed notes included) in one request; otherwise the free AI writes it in two parts as before.
   let rep='';try{if(typeof aiReportMd==='function')rep=aiReportMd();}catch(e){}
-  const a=await aiCall({mode:'ross',part:'main',name:aiName(),context:ctx,report:rep}).then(j=>({ok:aiJson(j.text),sheds:j.sheds&&j.sheds.sheds?j.sheds:null,by:j.engine==='claude'?String(j.model||'Claude'):'',cerr:String(j.claudeErr||'')})).catch(e=>({err:aiErrText(e)}));
+  let mrc='';try{if(typeof mrContext==='function')mrc=mrContext();}catch(e){}
+  const a=await aiCall({mode:'ross',part:'main',v:2,name:aiName(),context:ctx+(mrc?'\n'+mrc:''),report:rep}).then(j=>({ok:aiJson(j.text),sheds:j.sheds&&j.sheds.sheds?j.sheds:null,by:j.engine==='claude'?String(j.model||'Claude'):'',cerr:String(j.claudeErr||'')})).catch(e=>({err:aiErrText(e)}));
   const b=a.sheds?{ok:a.sheds}:await aiCall({mode:'ross',part:'sheds',context:d.sheds.map(s=>`Shed ${s.id}: ${s.fact}`).join('\n')}).then(j=>({ok:aiJson(j.text)})).catch(e=>({err:aiErrText(e)}));
   st=rsLoad();st.busy=false;
   if(a.ok&&(a.ok.overview||a.ok.plan)){st.main=a.ok;st.by=a.by||(a.cerr?'free AI — Claude didn\'t answer: '+(/billing|credit/i.test(a.cerr)?'credit used up':a.cerr.slice(0,80)):'free AI');}else st.err=a.err||'Plumo\'s notes didn\'t come through today';

@@ -1,0 +1,205 @@
+// ── Morning report, one card per topic (2026-12-13, approved mockup boards Morning + MorningPhone on 9NaUuBvPcPyPZrj74E2yZy) ──
+// Six cards instead of one long page: The farm now · Today's tasks · Sudden changes · Litter · Each shed · Weather.
+// ProdWise works out every number and list here (no AI); Claude (or the free AI) only adds short lines:
+//   v2 answer {farm, tasks:[{task,tag}], changes:[{shed,why}], litter:[{shed,why}], sheds:[{shed,note}], weather}
+//   an older answer (overview, sheds, weather) still shows: overview → The farm now, its shed notes and weather advice.
+// Sudden changes: yesterday against the six days before it, per shed: deaths + culls per 1,000 birds ≥ 1.5× the usual
+// (and 10+ birds), water per bird ±15 %, max temperature ±3°. Litter: you judge it; the card lists what could be
+// wetting it — max humidity (3 days), lowest temp, density, water vs the guide, and days since hoed ("Hoed today"
+// on the daily shed card, saved in farmData.hoed, never sent to PMTS or iLeader).
+const MR_WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function mrN(x){return x==null||x===''||!Number.isFinite(Number(x))?null:Number(x);}
+function mrMedian(a){a=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;}
+function mrSk(id,k){try{return typeof scSkovFor==='function'?scSkovFor(id,k).v||{}:{};}catch(e){return {};}}
+function mrLive(s,k){try{return Math.max(0,liveAtStartOfDay(s,parseExcelDate(k)));}catch(e){return 0;}}
+function mrActive(){const t=mgrToday();return (farmData&&farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&dateOnly(s.placementDate)<=t&&!(s.cleanoutDate&&dateOnly(s.cleanoutDate)<t));}
+function mrWd(k){const d=parseExcelDate(k);return d?MR_WD[d.getDay()]:'';}
+function mrHoed(id){const h=farmData&&farmData.hoed&&farmData.hoed[String(id)];return Array.isArray(h)?h:[];}
+function mrHoedDays(id){const t=iso(mgrToday()),l=mrHoed(id).filter(k=>k<=t).sort().pop();return l?mgrDays(parseExcelDate(l),mgrToday()):null;}
+
+// Sudden changes: yesterday vs the six days before
+function mrChanges(){
+  const t=mgrToday(),y=iso(addDays(t,-1)),prev=[];for(let i=7;i>=2;i--)prev.push(iso(addDays(t,-i)));
+  const out=[],steady=[];
+  mrActive().forEach(s=>{
+    const id=s.id,items=[],ly=mrLive(s,y);if(ly<=0){steady.push(id);return;}
+    const v=mrSk(id,y),P=prev.map(k=>({k,v:mrSk(id,k),live:mrLive(s,k)})).filter(x=>x.live>0);
+    const dy=mrN(v.mortality),cy=mrN(v.culled);
+    if(dy!=null){const tot=dy+(cy||0),rate=tot/ly*1000,pr=P.map(x=>{const d=mrN(x.v.mortality);return d==null?null:(d+(mrN(x.v.culled)||0))/x.live*1000;}).filter(x=>x!=null);
+      const pt=P.map(x=>{const d=mrN(x.v.mortality);return d==null?null:d+(mrN(x.v.culled)||0);}).filter(x=>x!=null);
+      const md=mrMedian(pr);
+      if(pr.length>=3&&md>0&&tot>=10&&rate>=1.5*md){const r=rate/md;
+        items.push({kind:'deaths',tone:r>=2?'r':'a',label:r>=2?`Deaths ×${r.toFixed(1)}`:'Deaths up',text:`${dy} dead${cy?' + '+cy+' culls':''} ${mrWd(y)} (usual ${Math.min(...pt)}–${Math.max(...pt)})`});}}
+    const wy=mrN(v.water);
+    if(wy!=null&&wy>0){const pb=P.map(x=>{const w=mrN(x.v.water);return w!=null&&w>0?w/x.live:null;}).filter(x=>x!=null),md=mrMedian(pb);
+      if(pb.length>=3&&md>0){const r=(wy/ly)/md;if(Math.abs(r-1)>=0.15)items.push({kind:'water',tone:r<0.75?'r':'a',label:`Water ${r>1?'+':'−'}${Math.round(Math.abs(r-1)*100)}%`,text:`${Math.round(wy).toLocaleString('en-US')} L ${mrWd(y)}, ${r>1?'more':'less'} a bird than the days before`});}}
+    const ty=mrN(v.tempHigh);
+    if(ty!=null){const md=mrMedian(P.map(x=>mrN(x.v.tempHigh)));if(md!=null&&Math.abs(ty-md)>=3)items.push({kind:'temp',tone:'a',label:`Max ${Math.round(ty)}°`,text:`max ${Math.round(ty)}° ${mrWd(y)} (usual ${Math.round(md)}°)`});}
+    if(items.length)out.push({id,items,tone:items.some(x=>x.tone==='r')?'r':'a'});else steady.push(id);
+  });
+  out.sort((a,b)=>(a.tone==='r'?0:1)-(b.tone==='r'?0:1)||a.id-b.id);
+  return {list:out,steady,day:y};
+}
+// Litter: what could be wetting it, per shed
+function mrLitter(){
+  const t=mgrToday(),T=iso(t),y=iso(addDays(t,-1)),ks=[iso(addDays(t,-2)),y,T];
+  const dens=(typeof predState!=='undefined'&&predState.densityGlobal)||(typeof DEFAULT_DENSITY_GLOBAL!=='undefined'?DEFAULT_DENSITY_GLOBAL:{triggerDensity:27});
+  return mrActive().map(s=>{
+    const id=s.id,rh=ks.map(k=>mrN(mrSk(id,k).humidity)).filter(x=>x!=null),tl=ks.map(k=>mrN(mrSk(id,k).tempLow)).filter(x=>x!=null);
+    let dn=null;try{dn=typeof arDensity==='function'?arDensity(s,t):null;}catch(e){}
+    let wp=null;try{const w=mrN(mrSk(id,y).water),age=ageInDays(s,parseExcelDate(y)),g=mrLive(s,y)*(typeof skovGuideMl==='function'?skovGuideMl(age):0)/1000;if(w!=null&&g>0)wp=Math.round(w/g*100);}catch(e){}
+    const hd=mrHoedDays(id),rhMax=rh.length?Math.max(...rh):null,rhMin=rh.length?Math.min(...rh):null,tMin=tl.length?Math.min(...tl):null;
+    const why=[];
+    if(rhMax!=null&&rhMax>=85)why.push('humid');
+    if(dn!=null&&dn>=Number(dens.triggerDensity||27)+1)why.push('crowded');
+    if(wp!=null&&wp>=115)why.push('drinking a lot');
+    if(hd!=null&&hd>=7)why.push(`not hoed for ${hd} days`);
+    return {id,rhMax,rhMin,tMin,dn,wp,hd,hasHoed:mrHoed(id).length>0,why,look:why.length>0};
+  }).sort((a,b)=>(b.look?1:0)-(a.look?1:0)||b.why.length-a.why.length||a.id-b.id);
+}
+// Each shed: age, weight, the one chip that matters, and what's next
+function mrSheds(){
+  const t=mgrToday(),trig=Number(((typeof predState!=='undefined'&&predState.densityGlobal)||{}).triggerDensity||27);
+  return mrActive().map(s=>{
+    const age=ageInDays(s,t);let kg=null,dv=null;try{const f=currentShedWeightEstimate(s,t);if(f&&f.kg!=null){kg=f.kg;dv=daysVsTarget(age,f.kg);}}catch(e){}
+    let dn=null;try{dn=typeof arDensity==='function'?arDensity(s,t):null;}catch(e){}
+    let chip=null;
+    if(dn!=null&&dn>=trig+2)chip={tone:'r',text:dn.toFixed(1)+' kg/m²'};
+    else if(dv!=null){const sev=typeof daysBehindSeverity==='function'?daysBehindSeverity(dv):'ok';chip={tone:sev==='bad'?'a':'g',text:Math.abs(dv)<0.5?'on target':dv>0?dv.toFixed(1)+' d ahead':(-dv).toFixed(1)+' d behind'};}
+    let next='';try{const nx=mgrComingPickups(s)[0],out=typeof shedOutDate==='function'?shedOutDate(s):null;
+      if(nx)next=`Next pickup ${fmtShortNoYear(nx.date)} · ${Number(nx.birds).toLocaleString('en-US')} birds`;else if(out)next=`Out ${fmtShortNoYear(out)}`;}catch(e){}
+    return {id:s.id,g:Math.ceil(s.id/2),age,kg,chip,next};
+  });
+}
+// The text Claude reads about these cards, so it explains them instead of guessing
+function mrContext(){
+  const L=[];
+  try{const c=mrChanges();L.push('SUDDEN CHANGES (yesterday vs the 6 days before, found by the app — explain why each matters, never add others):');
+    c.list.forEach(x=>L.push(`- Shed ${x.id}: `+x.items.map(i=>`${i.label}: ${i.text}`).join('; ')));if(!c.list.length)L.push('- none');L.push(`- steady: ${c.steady.map(i=>'Shed '+i).join(', ')||'none'}`);}catch(e){}
+  try{L.push('LITTER RISK (the manager judges the litter; say what could be wetting it, from these numbers):');
+    mrLitter().forEach(x=>L.push(`- Shed ${x.id}: max RH 3 days ${x.rhMax!=null?x.rhMin+'–'+x.rhMax+'%':'n/a'}, lowest temp ${x.tMin!=null?x.tMin+'°':'n/a'}, density ${x.dn!=null?x.dn.toFixed(1)+' kg/m²':'n/a'}, water ${x.wp!=null?x.wp+'% of guide':'n/a'}, last hoed ${x.hd!=null?x.hd+' days ago':x.hasHoed?'n/a':'no record'}${x.look?' — flagged: '+x.why.join(', '):''}`));}catch(e){}
+  return L.join('\n');
+}
+
+// ---------- the cards ----------
+function mrIc(p,bg,fg){return `<span class="mr-ic" style="background:${bg};color:${fg}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg></span>`;}
+const MR_I={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',task:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
+  up:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',litter:'<path d="M3 20h18"/><path d="M5 20c1-4 3-6 7-6s6 2 7 6"/><path d="M9 10l1-6M15 10l-1-6"/>',
+  shed:'<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/>',cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/>'};
+function mrAiMap(list,key){const m={};(Array.isArray(list)?list:[]).forEach(x=>{if(x&&x[key]!=null){const k=key==='shed'?String(x.shed).replace(/\D/g,''):String(x[key]).trim().toLowerCase();if(k)m[k]=x;}});return m;}
+function mrHtml(st,d,R){
+  const M=st.main||{},esc=escapeHtml,inl=typeof rsInl==='function'?rsInl:esc,busy=!!st.busy;
+  const now=new Date(),by=st.by?` · written by ${esc(st.by)}`:'';
+  let bd='';try{const pl=mgrPlaced();if(pl.length){const ages=pl.map(s=>ageInDays(s,mgrToday())).filter(a=>a>=0);bd=`Batch ${esc(String(predState.batchNumber||farmData.batchNumber||''))}${ages.length?` · day ${Math.min(...ages)}–${Math.max(...ages)}`:''}`;}}catch(e){}
+  const meta=[bd,`numbers at ${fmtClock(st.at||Date.now())}`].filter(Boolean).join(' · ')+by;
+  const ai=(txt,cls)=>txt?`<p class="mr-say${cls?' '+cls:''}">${inl(String(txt))}</p>`:busy?'<p class="mr-say mr-wait">Writing…</p>':'';
+  const card=(o)=>`<section class="mr-cd${o.edge?' mr-'+o.edge:''}" id="mr-${o.id}"><div class="mr-hd">${o.ic}<b>${o.title}</b>${o.ct?`<span class="mr-ct">${o.ct}</span>`:''}</div>${o.body}</section>`;
+  // 1 the farm now
+  const kp=(d.kpi||[]).filter(k=>!/^Tasks/.test(k.k)).slice(0,4);
+  const farmTxt=M.farm||M.overview||'';
+  const c1=card({id:'farm',edge:'amber',ic:mrIc(MR_I.home,'#FFF3DC','#8A5300'),title:'The farm now',
+    body:ai(farmTxt)+(!farmTxt&&!busy&&st.err?`<p class="mr-mut">${esc(st.err)}</p>`:'')+`<div class="mr-kp">${kp.map(k=>`<div><span>${esc(k.k.replace(' finish',''))}</span><b>${k.v}</b><em>${k.s}</em></div>`).join('')}</div>`});
+  // 2 tasks
+  const cw=d.cw,tAi=mrAiMap(M.tasks,'task');
+  const tl=cw?[...(cw.overdue||[]).map(t=>({...t,od:true})),...(cw.today||[])]:[];
+  const nDone=cw?(cw.today||[]).filter(t=>t.done).length:0;
+  const c2=card({id:'tasks',ic:mrIc(MR_I.task,'#E8F0FB','#1F5FAD'),title:"Today's tasks",ct:cw?`${nDone} of ${(cw.today||[]).length} done${cw.overdue&&cw.overdue.length?` · ${cw.overdue.length} overdue`:' · none overdue'}`:'',
+    body:cw?(tl.length?`<div class="mr-list">${tl.map(t=>{const tag=tAi[String(t.name).trim().toLowerCase()];
+      return `<div class="mr-tk${t.done?' done':''}"><span class="mr-bx${t.done?' on':''}" aria-hidden="true">${t.done?'✓':''}</span><span class="mr-tn">${esc(t.name)}${t.od?' <span class="mr-p r">overdue</span>':''}${tag&&tag.tag?` <span class="mr-p a">${esc(tag.tag)}</span>`:''}</span><span class="mr-who">${esc((t.who||[]).join(', ')||'anyone')}</span></div>`;}).join('')}</div>`:'<p class="mr-mut">No tasks today.</p>')
+      +`<button type="button" class="mr-link" data-mr-go="tasks" title="Open today in Tasks">Open in Tasks</button>`:'<p class="mr-mut">Tasks hasn\'t loaded yet.</p>'});
+  // 3 sudden changes
+  let ch={list:[],steady:[]};try{ch=mrChanges();}catch(e){}
+  const cAi=mrAiMap(M.changes,'shed');
+  const c3=card({id:'changes',edge:ch.list.length?'red':'',ic:mrIc(MR_I.up,'#FDE8E6','#A02A1E'),title:ch.list.length?'Sudden changes · go and look':'Sudden changes',ct:ch.list.length?`${ch.list.length} of ${ch.list.length+ch.steady.length} sheds`:'',
+    body:(ch.list.length?`<div class="mr-list">${ch.list.map(x=>`<div class="mr-ch"><button type="button" class="mr-sh" data-mr-shed="${x.id}" title="Open Shed ${x.id}">Shed ${x.id}</button><span class="mr-cht">${x.items.map(i=>esc(i.text)).join(' · ')}${cAi[x.id]&&cAi[x.id].why?`<em>${inl(cAi[x.id].why)}</em>`:''}</span><span class="mr-chips">${x.items.map(i=>`<span class="mr-p ${i.tone}">${esc(i.label)}</span>`).join('')}</span></div>`).join('')}</div>`:`<p class="mr-mut">No sudden changes yesterday: water, deaths and temps within each shed's usual range.</p>`)
+      +(ch.list.length&&ch.steady.length?`<p class="mr-mut">Steady: Sheds ${ch.steady.join(', ')}.</p>`:'')});
+  // 4 litter
+  let lt=[];try{lt=mrLitter();}catch(e){}
+  const lAi=mrAiMap(M.litter,'shed'),look=lt.filter(x=>x.look),ok=lt.filter(x=>!x.look),anyHoed=lt.some(x=>x.hasHoed);
+  const cell=(v,bad)=>`<td class="${bad?'mr-bad':''}">${v}</td>`;
+  const lRow=x=>`<tr class="${x.look?'look':''}"><th scope="row"><button type="button" class="mr-sh sm" data-mr-shed="${x.id}" title="Open Shed ${x.id}">${x.id}</button>${x.look?' <span class="mr-p a">look</span>':''}</th>`
+    +cell(x.rhMax!=null?(x.rhMin!==x.rhMax?x.rhMin+'–':'')+x.rhMax+'%':'—',x.why.includes('humid'))+cell(x.tMin!=null?x.tMin+'°':'—')+cell(x.dn!=null?x.dn.toFixed(1):'—',x.why.includes('crowded'))
+    +cell(x.wp!=null?x.wp+'%':'—',x.why.includes('drinking a lot'))+cell(x.hd!=null?(x.hd===0?'today':x.hd+(x.hd===1?' day':' days')):'—',x.hd!=null&&x.hd>=7)+'</tr>';
+  const lWhy=look.map(x=>lAi[x.id]&&lAi[x.id].why?`<p class="mr-say sm"><b>Shed ${x.id}:</b> ${inl(lAi[x.id].why)}</p>`:'').join('');
+  const c4=card({id:'litter',ic:mrIc(MR_I.litter,'#F3EDE4','#7A5A2E'),title:'Litter · what could be wetting it',ct:'you judge the litter',
+    body:lt.length?`<div class="mr-tw"><table class="mr-t"><thead><tr><th scope="col">Shed</th><th scope="col">Max RH 3 days</th><th scope="col">Min temp</th><th scope="col">kg/m²</th><th scope="col">Water vs guide</th><th scope="col">Last hoed</th></tr></thead><tbody>${look.map(lRow).join('')}${ok.map(lRow).join('')}</tbody></table></div>`
+      +lWhy+(look.length?'':`<p class="mr-mut">Nothing pushing the litter wet in any shed.</p>`)+(anyHoed?'':`<p class="mr-note">Tick <b>Hoed today</b> on the daily shed card when you hoe, and this shows the days since.</p>`):'<p class="mr-mut">No sheds with birds.</p>'});
+  // 5 each shed
+  const sAi=st.sheds&&st.sheds.sheds?st.sheds.sheds:{},mS=mrAiMap(M.sheds,'shed');
+  const c5=card({id:'sheds',ic:mrIc(MR_I.shed,'var(--surface-soft)','var(--ink)'),title:'Each shed',ct:'tap a shed to open it',
+    body:`<div class="mr-sg">${mrSheds().map(s=>{const note=(mS[s.id]&&mS[s.id].note)||sAi[String(s.id)]||s.next;
+      return `<button type="button" class="mr-st" data-mr-shed="${s.id}" title="Open Shed ${s.id}"><span class="mr-stt"><b>Shed ${s.id}</b><em>day ${s.age}${s.kg!=null?' · '+s.kg.toFixed(2)+' kg':''}</em>${s.chip?`<span class="mr-p ${s.chip.tone}">${esc(s.chip.text)}</span>`:''}</span><span class="mr-stn">${inl(note||'')}</span></button>`;}).join('')}</div>`});
+  // 6 weather
+  const wx=d.wx||[];let rg=null;try{rg=typeof mgrRangeCall==='function'?mgrRangeCall():null;}catch(e){}
+  const hot=wx.filter(w=>(w.alerts||[]).length);
+  const c6=card({id:'wx',ic:mrIc(MR_I.cloud,'#E8F0FB','#1F5FAD'),title:'Weather',ct:hot.length?hot.map(w=>MR_WD[new Date(w.date+'T12:00:00').getDay()]).join(', ')+': '+[...new Set(hot.flatMap(w=>w.alerts))].join(', '):'next 7 days',
+    body:(wx.length?`<div class="mr-wx">${wx.map(w=>{const al=(w.alerts||[]).length;return `<div class="${al?'hot':''}" title="${escapeAttr((w.label||'')+(al?' · '+w.alerts.join(', '):''))}"><span>${MR_WD[new Date(w.date+'T12:00:00').getDay()]}</span><b>${esc(String(w.maxT))}</b><span>${al?esc(w.alerts[0].replace(/^\W+\s*/,'')):esc(String(w.minT))}</span></div>`;}).join('')}</div>`:'<p class="mr-mut">No weather location set in Tasks.</p>')
+      +(rg?`<p class="mr-say sm"><b>Pop doors:</b> ${esc(rg.text)}</p>`:'')+ai(M.weather,'sm')});
+  const face=(typeof plumoOn!=='function'||plumoOn())&&typeof rsFace==='function'?`<div class="mr-face" aria-hidden="true">${rsFace(R&&R.mood||'calm')}</div>`:'';
+  const chips=[['farm','Farm'],['tasks','Tasks'],['changes','Changes'],['litter','Litter'],['sheds','Sheds'],['wx','Weather']];
+  return `<div class="mr-h">${face}<div class="mr-ht"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Morning report</small><h2 id="rsTitle">${esc(now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}</h2><span class="mr-meta">${meta}</span></div>
+      <button type="button" class="mr-hb" data-rs-redo title="Refresh with the latest farm data (the AI lines stay today's)"${busy?' disabled':''} aria-label="Refresh">↻</button><button type="button" class="mr-hb" data-rs-close title="Close" aria-label="Close">✕</button></div>
+    <nav class="mr-nav" aria-label="Cards">${chips.map(([k,l])=>`<button type="button" data-mr-jump="${k}" title="Go to ${l}">${l}${k==='changes'&&ch.list.length?'<i></i>':''}</button>`).join('')}</nav>
+    <div class="rs-scroll mr-scroll" id="rsScroll"><div class="mr-grid"><div class="mr-col">${c1}${c2}${c4}</div><div class="mr-col">${c3}${c5}${c6}</div></div>
+      <p class="mr-foot">Numbers from ProdWise${d.cw?' and Tasks':''}${st.by?` · lines by ${esc(st.by)}`:''} · AI can be wrong — check before acting</p></div>`;
+}
+// The new cards replace the old report body; the rest of the report (open, refresh, AI request) stays in ask.js
+if(typeof rsHtml==='function'){rsHtml=function(st,d,R){return mrHtml(st,d,R);};}
+document.addEventListener('click',e=>{
+  const m=e.target.closest&&e.target.closest('#rsModal');if(!m)return;
+  const j=e.target.closest('[data-mr-jump]');if(j){const el=document.getElementById('mr-'+j.dataset.mrJump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return;}
+  const s=e.target.closest('[data-mr-shed]');if(s){const id=Number(s.dataset.mrShed);if(typeof rsClose==='function')rsClose();if(typeof gotoPair==='function')gotoPair(Math.ceil(id/2),'overview',id);return;}
+  const g=e.target.closest('[data-mr-go="tasks"]');if(g){if(typeof rsClose==='function')rsClose();try{openTasksSection();const go=()=>{try{cwFrame.contentWindow.__cwOpen('today');}catch(er){}};setTimeout(go,300);}catch(er){}}
+});
+// "Hoed today" on the daily shed card: saved straight away in the farm file (not part of the card, so PMTS/iLeader marks stay)
+document.addEventListener('change',e=>{
+  const c=e.target.closest&&e.target.closest('[data-sc-hoed]');if(!c||!farmData)return;
+  const [shed,day]=c.dataset.scHoed.split('|');farmData.hoed=farmData.hoed&&typeof farmData.hoed==='object'?farmData.hoed:{};
+  const l=new Set(farmData.hoed[shed]||[]);c.checked?l.add(day):l.delete(day);farmData.hoed[shed]=[...l].sort().slice(-60);
+  try{saveState();schedulePush();}catch(er){}
+  if(typeof pwActivity==='function')pwActivity('shedcard',`Shed ${shed} ${c.checked?'hoed':'not hoed'} ${day}`);
+  if(typeof showToast==='function')showToast(c.checked?`Shed ${shed}: hoed ${day===iso(mgrToday())?'today':day} ✓`:`Shed ${shed}: hoeing removed`);
+});
+(function(){const st=document.createElement('style');st.id='mrCss';st.textContent=`
+.rs:has(.mr-h){width:min(1120px,100%)}
+.mr-h{flex:none;display:flex;align-items:center;gap:12px;padding:16px 20px;background:linear-gradient(120deg,#16233A,#22365A);color:#fff}
+.mr-face{width:44px;height:44px;flex:none}.mr-face .rossR,.mr-face svg{width:100%;height:100%;display:block}
+.mr-ht{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.mr-ht small{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.mr-ht h2{margin:0;font:700 20px Sora,Inter,sans-serif;color:#fff}.mr-meta{font-size:12px;opacity:.8}
+.mr-hb{flex:none;width:44px;height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer;transition:background .15s}.mr-hb:hover{background:rgba(255,255,255,.18)}.mr-hb:disabled{opacity:.4}
+.mr-nav{flex:none;display:flex;gap:8px;padding:8px 20px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--surface)}
+.mr-nav button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
+.mr-nav button i{width:8px;height:8px;border-radius:4px;background:#C8443A}
+.mr-scroll{background:var(--bg)}
+.mr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:16px 20px}.mr-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.mr-cd{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;scroll-margin-top:8px;min-width:0}
+.mr-cd.mr-amber{box-shadow:inset 4px 0 0 #F0A21A}.mr-cd.mr-red{box-shadow:inset 4px 0 0 #C8443A}
+.mr-hd{display:flex;align-items:center;gap:8px}.mr-hd b{font:700 16px Sora,Inter,sans-serif;color:var(--ink)}.mr-ct{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
+.mr-ic{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+.mr-say{margin:0;font-size:14px;line-height:1.55;color:var(--ink)}.mr-say.sm{font-size:13px}.mr-wait{color:var(--muted)}
+.mr-mut{margin:0;font-size:13px;color:var(--muted)}
+.mr-note{margin:0;font-size:12px;line-height:1.5;color:#5E3A00;background:#FFF3DC;border-radius:8px;padding:8px 12px}
+.mr-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.mr-kp div{background:var(--surface-soft);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.mr-kp span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.mr-kp b{font-size:18px;font-variant-numeric:tabular-nums;color:var(--ink)}.mr-kp em{font-style:normal;font-size:12px;color:var(--muted)}
+.mr-list{display:flex;flex-direction:column}
+.mr-tk{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;border-top:1px solid var(--line);font-size:14px;color:var(--ink)}.mr-tk:first-child{border-top:0}
+.mr-tk.done .mr-tn{color:var(--muted);text-decoration:line-through}
+.mr-bx{width:20px;height:20px;border-radius:6px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px}.mr-bx.on{background:#13806D;border-color:#13806D;color:#fff}
+.mr-who{font-size:12px;color:var(--muted);text-align:right}
+.mr-link{align-self:flex-start;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
+.mr-p{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;font-weight:700;font-size:12px;white-space:nowrap;vertical-align:middle}
+.mr-p.r{background:#FDE8E6;color:#A02A1E}.mr-p.a{background:#FFF0D1;color:#7A4B00}.mr-p.g{background:#DFF4EF;color:#0B6E5D}
+.mr-ch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--ink)}.mr-ch:first-child{border-top:0}
+.mr-cht em{display:block;font-style:normal;font-size:13px;color:var(--muted);margin-top:2px}.mr-chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.mr-sh{min-height:32px;padding:0 10px;border-radius:8px;border:0;background:var(--surface-soft);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}.mr-sh.sm{min-height:28px;padding:0 8px}
+.mr-tw{overflow-x:auto}.mr-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.mr-t th,.mr-t td{padding:6px 4px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}.mr-t thead th{border-top:0;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.mr-t th:first-child{text-align:left}.mr-t tr.look{background:rgba(240,162,26,.08)}.mr-t .mr-bad{font-weight:700;color:#A0560B}
+.mr-sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mr-st{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-soft);color:var(--ink);cursor:pointer;min-height:44px;font:inherit;transition:border-color .15s}.mr-st:hover{border-color:#F0A21A}
+.mr-stt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mr-stt b{font-size:13px}.mr-stt em{font-style:normal;font-size:12px;color:var(--muted)}.mr-stt .mr-p{margin-left:auto}.mr-stn{font-size:13px;line-height:1.4}
+.mr-wx{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.mr-wx div{border-radius:12px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;background:var(--surface-soft);color:var(--ink);min-width:0;overflow:hidden}
+.mr-wx b{font-size:14px}.mr-wx .hot{background:#FDE8E6;color:#A02A1E}
+.mr-foot{margin:0;padding:0 20px 20px;font-size:12px;color:var(--muted)}
+@media (max-width:760px){.mr-grid{grid-template-columns:1fr;padding:12px}.mr-h{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}.mr-nav{padding:8px 12px}.mr-kp{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-sg{grid-template-columns:1fr}.mr-face{display:none}}
+`;document.head.appendChild(st);})();
