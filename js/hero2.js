@@ -88,8 +88,8 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 @keyframes hbGlow{0%,100%{opacity:.6}50%{opacity:1}}@keyframes hbSpin{to{transform:rotate(360deg)}}@keyframes hbRise{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
 .hb-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:24px 28px}
 .hb-l{display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}.hb-r{display:flex;flex-direction:column;gap:12px;min-width:0}
-.hb-top{display:flex;align-items:center;gap:12px}
-.hb-face{width:48px;height:48px;flex:none;display:flex}
+.hb-top{display:flex;align-items:center;gap:16px}
+.hb-face{width:88px;height:88px;flex:none;display:flex;margin:-8px 0}
 .hb-face .plumoF{width:100%;height:100%}
 .hb-greet{display:flex;flex-direction:column;gap:2px;min-width:0}
 .hb-k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}.hb-k.am{color:#FFD58A}
@@ -134,7 +134,7 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
   .hb-batch{flex-direction:column;align-items:flex-start;justify-content:center;gap:12px}}
 @container hb (max-width:1000px){.hb-main{grid-template-columns:minmax(0,1fr) 260px}.hb-h{font-size:21px}}
 @container hb (max-width:760px){.hb-main{grid-template-columns:1fr}}
-@media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:40px;height:40px}
+@media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:64px;height:64px;margin:-4px 0}
   .hb-acts .hb-btn{flex:1;justify-content:center}.hb-acts .hb-btn:not(.pri){display:none}
   .hb-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-stat:nth-child(odd){border-left:0}.hb-stat:nth-child(n+3){border-top:1px solid rgba(255,255,255,.08)}.hb-stat b{font-size:17px}}
 @media (prefers-reduced-motion:reduce){.hb-hero::before,.hb-rays,.hb-bars i{animation:none}}
