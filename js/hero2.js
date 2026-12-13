@@ -54,7 +54,7 @@ function hbInner(){
   const by=st&&st.main?`Plumo's briefing · ${st.by?'written by '+esc(st.by)+' at ':'written at '}${esc(fmtClock(st.at||Date.now()))}`:"Plumo's briefing · today's report isn't written yet";
   const head=hbHeadline(st,D);
   const items=(D.items||[]).slice(0,2).map(i=>`<div class="hb-it"><i class="${i.tone==='r'?'r':i.tone?'a':'n'}"></i><span>${hbTxt(i.t)}</span></div>`).join('');
-  const face=window.PlumoFace?`<span class="hb-face" aria-hidden="true">${PlumoFace.html('calm')}</span>`:'';
+  const face=window.PlumoFace?`<span class="hb-face" aria-hidden="true" title="Plumo">${PlumoFace.html(D.red?'alert':(D.items||[]).some(i=>i.tone&&i.tone!=='r')?'stress':'calm')}</span>`:'';
   const b=batch;
   const bp=b?`<button type="button" class="hb-glass hb-batch" data-batch-info title="Batch details">${hbRing(b)}<span class="hb-bt"><span class="hb-k">Batch ${esc(b.no)}${b.pct!=null?' · '+Math.round(b.pct)+'%':''}</span>
       <b>${b.starts?'Starts '+esc(fmtShortNoYear(b.first)):b.next?(()=>{const w=b.first0&&iso(b.next)===iso(b.first0)?'First':'Next';return b.inDays<=0?w+' out today':`${w} out in ${b.inDays} day${b.inDays===1?'':'s'}`;})():'Day '+b.day}</b>
@@ -89,9 +89,8 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 .hb-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:24px 28px}
 .hb-l{display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}.hb-r{display:flex;flex-direction:column;gap:12px;min-width:0}
 .hb-top{display:flex;align-items:center;gap:12px}
-.hb-face{width:44px;height:44px;flex:none;border-radius:22px;padding:2px;background:linear-gradient(135deg,#F0A21A,#E5383B);box-sizing:border-box;display:flex}
-.hb-face>*{flex:1;border-radius:20px;background:#16233A;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.hb-face .plumoF,.hb-face svg{width:100%;height:100%}
+.hb-face{width:48px;height:48px;flex:none;display:flex}
+.hb-face .plumoF{width:100%;height:100%}
 .hb-greet{display:flex;flex-direction:column;gap:2px;min-width:0}
 .hb-k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}.hb-k.am{color:#FFD58A}
 .hb-by{font-size:12px;color:rgba(255,255,255,.6)}
@@ -135,7 +134,7 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
   .hb-batch{flex-direction:column;align-items:flex-start;justify-content:center;gap:12px}}
 @container hb (max-width:1000px){.hb-main{grid-template-columns:minmax(0,1fr) 260px}.hb-h{font-size:21px}}
 @container hb (max-width:760px){.hb-main{grid-template-columns:1fr}}
-@media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:36px;height:36px}
+@media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:40px;height:40px}
   .hb-acts .hb-btn{flex:1;justify-content:center}.hb-acts .hb-btn:not(.pri){display:none}
   .hb-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-stat:nth-child(odd){border-left:0}.hb-stat:nth-child(n+3){border-top:1px solid rgba(255,255,255,.08)}.hb-stat b{font-size:17px}}
 @media (prefers-reduced-motion:reduce){.hb-hero::before,.hb-rays,.hb-bars i{animation:none}}

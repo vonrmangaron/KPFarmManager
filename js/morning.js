@@ -187,7 +187,7 @@ function mrHtml(st,d,R){
   const wKey=`<div class="mr-wkey"><span><i class="ln"></i>mL a bird a day (SKOV)</span><span><i class="gd"></i>Guide</span><span><i class="bd"></i>Usual range (±15% of the 6 days before)</span><span><i class="dt"></i>Yesterday outside it</span></div>`;
   const c3w=card({id:'water',edge:wCh.some(x=>x.tone==='r')?'red':'',ic:mrIc('<path d="M12 2.7s-6 6.6-6 11.3a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3z"/>','#E3F0F7','#1F6E99'),title:'Water',ct:`7 days${wa.length?` · ${wCh.length?wCh.length+' shed'+(wCh.length===1?'':'s')+' changed':'all steady'}`:''}`,
     body:wa.length?wKey+`<div class="mr-wgrid">${wa.map(wTile).join('')}</div>`+wWhy:'<p class="mr-mut">No SKOV water for the last 7 days yet.</p>'});
-  const face=(typeof plumoOn!=='function'||plumoOn())&&typeof rsFace==='function'?`<div class="mr-face" aria-hidden="true">${rsFace(R&&R.mood||'calm')}</div>`:'';
+  const face=(typeof plumoOn!=='function'||plumoOn())&&typeof rsFace==='function'?`<div class="mr-face" aria-hidden="true">${rsFace(busy?'writing':R&&R.mood||'calm')}</div>`:'';
   const chips=[['farm','Farm'],['tasks','Tasks'],['changes','Changes'],['litter','Litter'],['sheds','Sheds'],['wx','Weather']];
   return `<div class="mr-h">${face}<div class="mr-ht"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Morning report</small><h2 id="rsTitle">${esc(now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}</h2><span class="mr-meta">${meta}</span></div>
       <button type="button" class="mr-hb" data-rs-redo title="Refresh with the latest farm data (the AI lines stay today's)"${busy?' disabled':''} aria-label="Refresh">↻</button><button type="button" class="mr-hb" data-rs-close title="Close" aria-label="Close">✕</button></div>
