@@ -881,6 +881,10 @@ console.log('40b. SKOV water by the hour + heater hours vs the batch before (202
   ok(q&&q.M&&q.M.now>0&&q.M.last>q.M.now&&Math.abs(q.M.last/q.M.now-1.5)<0.05,'this batch vs the batch before up to the same day ('+(q&&q.M&&q.M.now)+' vs '+(q&&q.M&&q.M.last)+')');
   ok(q&&/Heating/.test(q.html)&&/−33% this batch/.test(q.html)&&/Fuel \(est\.\)/.test(q.html)&&/Warmer nights/.test(q.html)&&/skh-hr/.test(q.html),'Heating panel: tiles, −33 % vs the batch before, fuel, nights note, each heater');
   ok(q&&!/NaN|undefined|Infinity/.test(q.html),'no NaN / undefined');
+  const rz=run('batch before from the heater counters',`(()=>{const s0=farmData.sheds[0],id=String(s0.id),place=dateOnly(s0.placementDate),heaters={1:{},2:{}};
+    for(let i=-120;i<=mgrDays(place,T)+1;i++){const k=iso(addDays(place,i)),dd=i<-60?i+120:i<0?i+60:i;[1,2].forEach(h=>{heaters[h][k]=Math.min(dd,30)*(i<0&&i>=-60?3:2);});}
+    skov.heat={[id]:{at:Date.now(),_at:Date.now(),v:2,heaters,dayNo:{},minOut:{}}};const M=skovHeatModel(s0);skov.heat=null;return {prev:M.prev,cur:M.cur,how:M.how,now:M.now,last:M.last,want:iso(addDays(place,-60)),place:iso(place)};})()`);
+  ok(rz&&rz.prev===rz.want&&rz.cur===rz.place&&rz.how==='the heater counters'&&rz.last>rz.now,'no day numbers in SKOV: the batch before found from the heater counters restarting ('+JSON.stringify(rz)+')');
   const fu=run('fuel setting',`(()=>{const keep=setDraft,hf=predState.heatFuel;predState.heatFuel=null;setDraft={scale:{},mort:{},notif:{},fuel:{rate:'2.8',unit:'kg',price:'1.4'}};const a=sdChanges();setDraft={scale:{},mort:{},notif:{},fuel:{rate:'',unit:'kg',price:''}};const b=sdChanges();setDraft=keep;predState.heatFuel=hf;return {a,b,c:skovCleanFuel({rate:'-1',price:'2'})};})()`);
   ok(fu&&fu.a.includes('Heater fuel 2.8 kg/h at $1.4')&&fu.b.length===0&&fu.c===null,'Settings › SKOV › Fuel waits for Apply; empty or bad values mean no cost');
 }

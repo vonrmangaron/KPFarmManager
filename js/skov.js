@@ -529,11 +529,17 @@ function skovHeatModel(shed){
   const day=k=>new Date(k+'T12:00:00Z'),kAdd=(k,n)=>{const d=day(k);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   // hours each heater ran on each day = its total at the next midnight − at this one (a restart counts from 0)
   const per={};ids.forEach(h=>{const t=H.heaters[h];Object.keys(t).sort().forEach(k=>{const n=kAdd(k,1);if(t[n]==null)return;let d=t[n]-t[k];if(d<0)d=t[n];if(d<0||d>24.5)return;(per[k]=per[k]||{})[h]=d;});});
-  const cur=iso(dateOnly(shed.placementDate)),today=iso(mgrToday()),N=Math.max(0,mgrDays(dateOnly(shed.placementDate),mgrToday()));
-  // the batch before: SKOV's day number restarts at each placement; take the last run before this batch
-  // (the last day before this batch with a day number above 0, counted back: an empty shed can sit at 0 for days)
+  const today=iso(mgrToday()),place=iso(dateOnly(shed.placementDate)),gap=(x,y)=>Math.round((Date.parse(x)-Date.parse(y))/864e5);
+  // Where each batch starts: the heater counters restart at 0 when a batch is started on the controller (2026-12-14:
+  // this farm's SKOV keeps no day-number history). A reset = a midnight total well below the one before; it happened
+  // on the day before (or on that day, when the total is exactly 0).
+  const allD=[...new Set(ids.flatMap(h=>Object.keys(H.heaters[h])))].sort(),tot=k=>ids.reduce((a,h)=>a+(Number(H.heaters[h][k])||0),0);
+  const starts=[];for(let i=1;i<allD.length;i++){const a=tot(allD[i-1]),b=tot(allD[i]);if(a>=10&&b<a*0.5)starts.push(b===0?allD[i]:kAdd(allD[i],-1));}
+  const curR=starts.filter(k=>Math.abs(gap(k,place))<=10).pop(),cur=curR||place,N=Math.max(0,gap(today,cur));
+  // the batch before: the counters' reset before this batch; else SKOV's day number (the last day above 0, counted back)
+  const prevR=starts.filter(k=>k<kAdd(cur,-3)).pop();
   const dn=Object.keys(H.dayNo||{}).sort().filter(k=>k<kAdd(cur,-3)&&H.dayNo[k]>0),dl=dn[dn.length-1];
-  const prev=dl?kAdd(dl,-Math.round(H.dayNo[dl])):null;
+  const prev=prevR||(dl?kAdd(dl,-Math.round(H.dayNo[dl])):null),how=prevR?'the heater counters':dl?'SKOV’s day numbers':'';
   const sum=(start,n,h)=>{let s=0,got=0;for(let i=0;i<n;i++){const r=per[kAdd(start,i)];if(!r)continue;got++;s+=h?(r[h]||0):ids.reduce((a,x)=>a+(r[x]||0),0);}return got?Math.round(s*10)/10:null;};
   const series=start=>start?Array.from({length:N},(_,i)=>{const r=per[kAdd(start,i)];return r?ids.reduce((a,x)=>a+(r[x]||0),0):null;}):[];
   const nights=start=>{if(!start)return null;const v=[];for(let i=0;i<Math.min(21,N);i++){const t=H.minOut&&H.minOut[kAdd(start,i)];if(t!=null)v.push(t);}return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null;};
@@ -541,7 +547,7 @@ function skovHeatModel(shed){
   const hist=typeof lastHistoryRec==='function'?lastHistoryRec():null,lab=hist&&hist.batch?'batch '+hist.batch:'last batch';
   const sn=H.seen||{},h1=sn.HouseHeatingHeaterTotal1,dn1=sn.DayNumber;
   const back=h1||dn1?`SKOV history for this shed: heater hours from ${h1?h1.first:'—'}, day numbers from ${dn1?dn1.first:'—'}.`:'';
-  return {back,ids,N,cur,prev,lab,now,last,wk,each:ids.map(h=>({h,now:sum(cur,N,h),last:prev?sum(prev,N,h):null})),sNow:series(cur),sLast:series(prev),nNow:nights(cur),nLast:nights(prev)};
+  return {back,how,ids,N,cur,prev,lab,now,last,wk,each:ids.map(h=>({h,now:sum(cur,N,h),last:prev?sum(prev,N,h):null})),sNow:series(cur),sLast:series(prev),nNow:nights(cur),nLast:nights(prev)};
 }
 function skovFuel(){const f=typeof predState!=='undefined'&&predState&&predState.heatFuel;return f&&f.rate>0&&f.price>0?f:null;}
 function skovFuelCost(h){const f=skovFuel();return f&&h!=null?h*f.rate*f.price:null;}
@@ -560,8 +566,8 @@ function skovHeatHtml(shed){
   if(M.none||M.now==null)return '<p class="gr2-note">SKOV has no heater hours for this shed.</p>';
   const tile=(k,v,sub,cls,t)=>`<div class="skh-tile" title="${escapeAttr(t)}"><span>${k}</span><b>${v}</b><em class="${cls||''}">${sub}</em></div>`;
   const pct=M.last?Math.round((M.now-M.last)/M.last*100):null,cN=skovFuelCost(M.now),cL=skovFuelCost(M.last),placed=Number(shed.initialPopulation)||0;
-  const tiles=`<div class="skh-tiles three">${tile('Heater hours',skovN(Math.round(M.now))+' h',`${M.ids.length} heater${M.ids.length===1?'':'s'} · to yesterday`,'',`All heaters’ run hours this batch, days 0–${M.N-1}, added up`)}
-    ${tile(M.last!=null?`${escapeHtml(M.lab)}, day ${M.N}`:'Batch before',M.last!=null?skovN(Math.round(M.last))+' h':'—',pct!=null?`${pct<=0?'−':'+'}${Math.abs(pct)}% this batch`:M.prev?'no hours in SKOV':'not in SKOV’s history',pct==null?'':pct<=0?'ok':'warn',`The batch before, up to the same day (${M.N}), from SKOV’s history${M.prev?' · placed '+fmtShortNoYear(new Date(M.prev+'T12:00:00')):''}`)}
+  const tiles=`<div class="skh-tiles three">${tile('Heater hours',skovN(Math.round(M.now))+' h',`${M.ids.length} heater${M.ids.length===1?'':'s'} · to yesterday`,'',`All heaters’ run hours this batch from ${fmtShortNoYear(new Date(M.cur+'T12:00:00'))} (when SKOV started counting it), added up to yesterday`)}
+    ${tile(M.last!=null?`${escapeHtml(M.lab)}, day ${M.N}`:'Batch before',M.last!=null?skovN(Math.round(M.last))+' h':'—',pct!=null?`${pct<=0?'−':'+'}${Math.abs(pct)}% this batch`:M.prev?'no hours in SKOV':'not in SKOV’s history',pct==null?'':pct<=0?'ok':'warn',`The batch before, up to the same point (${M.N} days in), from SKOV’s history${M.prev?' · started '+fmtShortNoYear(new Date(M.prev+'T12:00:00'))+(M.how?' (found from '+M.how+')':''):''}`)}
     ${cN!=null?tile('Fuel (est.)',skovMoney(cN),placed?`${skovMoney(cN/placed*1000)} per 1,000 birds`:'',  '',`Heater hours × ${predState.heatFuel.rate} ${predState.heatFuel.unit||'kg'}/h × $${predState.heatFuel.price} (Settings › SKOV › Fuel)`):tile('Last 7 days',M.wk!=null?skovN(Math.round(M.wk))+' h':'—',M.wk!=null&&M.wk<10?'brooding done':'','ok','Heater run hours in the last 7 days')}</div>`;
   const nights=M.nNow!=null&&M.nLast!=null?`<div class="skh-note" title="Average of SKOV’s lowest outside temperature each night, first ${Math.min(21,M.N)} days of each batch"><b>Nights, first ${Math.min(21,M.N)} days:</b> this batch ${M.nNow}° · ${escapeHtml(M.lab)} ${M.nLast}°${pct!=null&&Math.abs(M.nNow-M.nLast)>=1.5?` <span>${(M.nNow>M.nLast)===(pct<0)?`${M.nNow>M.nLast?'Warmer':'Colder'} nights explain much of the difference.`:'The nights don’t explain it: worth checking the heaters and setpoints.'}</span>`:''}${cL!=null&&cN!=null?` <span>Fuel est. ${skovMoney(cN)} vs ${skovMoney(cL)}.</span>`:''}</div>`:'';
   const mx=Math.max(1,...M.each.map(e=>Math.max(e.now||0,e.last||0)));
