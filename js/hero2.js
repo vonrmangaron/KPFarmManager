@@ -86,7 +86,7 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 .hb-hero::before{content:'';position:absolute;right:-120px;top:-160px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(240,162,26,.26),rgba(240,162,26,0) 65%);animation:hbGlow 6s ease-in-out infinite;pointer-events:none}
 .hb-grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:16px 16px;pointer-events:none}
 @keyframes hbGlow{0%,100%{opacity:.6}50%{opacity:1}}@keyframes hbSpin{to{transform:rotate(360deg)}}@keyframes hbRise{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
-.hb-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:24px 28px}
+.hb-main{position:relative;display:grid;grid-template-columns:minmax(0,55fr) minmax(0,45fr);gap:24px;padding:24px 28px}
 .hb-l{display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}.hb-r{display:flex;flex-direction:column;gap:12px;min-width:0}
 .hb-top{display:flex;align-items:center;gap:16px}
 .hb-face{width:88px;height:88px;flex:none;display:flex;margin:-8px 0}
@@ -129,10 +129,11 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 .hb-stat span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .hb-stat b{font-size:20px;font-variant-numeric:tabular-nums}.hb-stat b.am{color:#FFD58A}.hb-stat b.ok{color:#3DD6A0}
 .hb-stat em{font-style:normal;font-size:12px;color:rgba(255,255,255,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the right column (batch + weather) takes 45 % of the hero (2026-12-14, the user: 'take 45% of the whole hero') */
 /* the panel's own width decides (not the screen's): a side panel or a half-width window keeps the stacked layout */
-@container hb (min-width:1280px){.hb-main{grid-template-columns:minmax(0,1fr) minmax(0,600px)}.hb-r{flex-direction:row;align-items:stretch}.hb-r>*{flex:1 1 0;min-width:0}
+@container hb (min-width:1280px){.hb-r{flex-direction:row;align-items:stretch}.hb-r>*{flex:1 1 0;min-width:0}
   .hb-batch{flex-direction:column;align-items:flex-start;justify-content:center;gap:12px}}
-@container hb (max-width:1000px){.hb-main{grid-template-columns:minmax(0,1fr) 260px}.hb-h{font-size:21px}}
+@container hb (max-width:1000px){.hb-h{font-size:21px}}
 @container hb (max-width:760px){.hb-main{grid-template-columns:1fr}}
 @media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:64px;height:64px;margin:-4px 0}
   .hb-acts .hb-btn{flex:1;justify-content:center}.hb-acts .hb-btn:not(.pri){display:none}
