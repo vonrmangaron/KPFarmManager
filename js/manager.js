@@ -875,7 +875,7 @@ function settingsCloudFolderHtml(){
 // ── AI read-only link (2026-11-25): a private link an AI assistant reads the whole farm from, as JSON,
 // without opening ProdWise (an AI browsing the app saved over the farm's dates on 25 Nov). The sync
 // server makes it and only ever reads with it; Turn off stops it at once. Manager devices only.
-let aiLink={state:'idle',key:null,at:null,err:'',sure:null};
+let aiLink={state:'idle',key:null,at:null,err:'',sure:null,sec:null};
 function aiLinkUrl(full){return aiLink.key?`${SYNC_WORKER_URL}/?export=${encodeURIComponent(sanitizeUserFarmName(syncFarmName))}&key=${aiLink.key}${full==='json'?'&format=json':full?'&full=1':''}`:'';}
 function aiLinkNote(){return `The farm report for ${displayFarmName()||sanitizeUserFarmName(syncFarmName)} is at this link (read-only, a Markdown file):\n${aiLinkUrl(false)}\n\n- Fetch it fresh every time I ask about the farm. Don't use an old copy.\n- Never open the ProdWise website or app. Only use this link.\n- It is the whole farm on the day, worked out by ProdWise: what needs attention, key numbers, every shed (birds, mortality, weight vs the standard, forecast finish), pickups, feed and silos per pair with a day-by-day forecast, feed loads, tasks, crew, problem reports, shed prep, the week ahead, weather and past batches.\n- Its "Made" line says when; if the top says it was made on another day, ProdWise hasn't been opened since.\n- If you need the raw data as JSON, add &format=json to the link; &full=1 gives every file.`;}
 function settingsAiLinkHtml(){
@@ -887,6 +887,7 @@ function settingsAiLinkHtml(){
   else if(!a.key)body=`<button type="button" class="set-btn primary" data-pw-ai="make" title="Make a private read-only link for an AI assistant">Create link</button>`;
   else body=`<label class="ai-link-l" for="pwAiUrl">Link</label><input id="pwAiUrl" class="ai-link-in" readonly value="${escapeAttr(aiLinkUrl(false))}" title="The private read-only link. Treat it like a password.">
     <p class="settings-section-desc">Made ${d?d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+' '+fmtClock(d):''}. Gives today's farm report (a Markdown file). ${aiRepSentText()}</p>
+    ${aiSecHtml()}
     <div class="ai-link-btns"><button type="button" class="set-btn primary" data-pw-ai="copy" title="Copy the summary link">Copy link</button>
     <button type="button" class="set-btn" data-pw-ai="note" title="Copy the link with a short note telling the AI how to use it — paste it into the AI once">Copy note for the AI</button>
     <button type="button" class="set-btn" data-pw-ai="dl" title="Save today's farm report (.md) to this device">Download report</button>
@@ -898,13 +899,62 @@ function settingsAiLinkHtml(){
     <p class="settings-section-desc">A private link an AI assistant (like MUSE) reads the farm report from: the whole farm on the day — sheds, feed and silos, pickups, tasks, maintenance — worked out by ProdWise, without opening it. ProdWise updates the report whenever the farm changes. It can only read; it never changes anything. Anyone with the link can read your farm, so keep it like a password.</p>
     <div id="pwAiBody">${body}</div></div>`;
 }
+// ── AI link security (2026-12-15, approved board AiLinkLock on 9NaUuBvPcPyPZrj74E2yZy; the user: 'lock or put more
+// security of the AI link … no other person can just get it and put it on their own agent'). The sync worker learns the
+// networks the AI reads from (first 24 hours of use) and refuses others; logs reads; expiry; daily limit; a blocked try
+// goes to the managers' phones (farm-notify). Switches and pickers wait for Apply (setDraft.aisec); Allow / Forget /
+// Renew act at once, like New link.
+function sdAiSec(k){const d=typeof setDraft!=='undefined'&&setDraft&&setDraft.aisec;if(d&&k in d)return d[k];const s=aiLink.sec||{};return k==='lock'?s.lock!==false:k==='alert'?s.alert!==false:k==='limit'?(s.limit!=null?s.limit:100):(s.expDays||0);}
+function aiSecSet(k,v){if(typeof sdTouch!=='function')return;const d=sdTouch();d.aisec=Object.assign({},d.aisec||{},{[k]:v});sdRefresh();}
+function aiNetName(x){return `${escapeHtml(x.org||'network')}${x.cc?' <span class="ais-cc">'+escapeHtml(x.cc)+'</span>':''}`;}
+function aiSecHtml(){
+  const s=aiLink.sec;if(!s)return '';
+  const now=Date.now(),lock=sdAiSec('lock'),alert=sdAiSec('alert'),limit=sdAiSec('limit'),expDays=sdAiSec('expDays');
+  const learning=s.lock&&(!s.learnUntil||s.learnUntil>now);
+  const st=!s.lock?'<span class="ais-pill warn" title="Any network with the full link can read it">Not locked</span>'
+    :learning?`<span class="ais-pill warn" title="The link learns where your AI reads from in its first 24 hours of use">Learning${s.learnUntil?' until '+escapeHtml(fmtShortNoYear(new Date(s.learnUntil))+' '+fmtClock(s.learnUntil)):' · starts at the first read'}</span>`
+    :'<span class="ais-pill ok" title="Only the networks below can read it">Locked to your AI</span>';
+  const exp=s.exp?`expires ${escapeHtml(fmtShortNoYear(new Date(s.exp)))}${s.exp<now?' (expired)':''}`:'never expires';
+  const sw=(k,on,label,tip)=>`<button type="button" class="pn-sw${on?' on':''}" role="switch" aria-checked="${on}" aria-label="${escapeAttr(label)}" data-ai-sec="${k}" title="${escapeAttr(tip+' Waits for Apply.')}"></button>`;
+  const known=new Set((s.nets||[]).map(x=>x.asn));
+  const nets=(s.nets||[]).length?(s.nets||[]).map(x=>`<span class="ais-net">${aiNetName(x)}<button type="button" class="ais-x" data-ai-forget="${x.asn}" title="Forget this network: it can't read the link any more">✕</button></span>`).join(''):'<span class="ais-mut">none yet: the first reads teach it</span>';
+  const when=t=>{const dd=new Date(t);return iso(dd)===iso(new Date())?'Today '+fmtClock(t):dd.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+fmtClock(t);};
+  const WHY={network:'not your AI’s network',limit:'over the daily limit',expired:'expired'};
+  const log=(s.log||[]).slice(0,10).map(x=>`<tr class="${x.ok?'':'blk'}"><td>${escapeHtml(when(x.at))}</td><td>${aiNetName(x)}</td><td>${x.ok?'<span class="ais-pill ok">Read</span>':`<span class="ais-pill bad" title="${escapeAttr(WHY[x.why]||'blocked')}">Blocked</span>`}</td><td>${!x.ok&&x.why==='network'&&!known.has(x.asn)?`<button type="button" class="set-btn ais-allow" data-ai-allow="${x.asn}" title="It was your AI on a new network: let this network read the link">Allow</button>`:''}</td></tr>`).join('');
+  const blocked=(s.log||[]).filter(x=>!x.ok&&now-x.at<7*864e5).length;
+  return `<div class="ais">
+    <div class="ais-head"><b>Security</b>${st}${blocked?`<span class="ais-pill bad">${blocked} blocked this week</span>`:''}<span class="ais-mut">${escapeHtml(exp)} · ${s.today&&s.today.day===new Date().toISOString().slice(0,10)?s.today.n:0} reads today</span></div>
+    <div class="ais-row"><div><b>Lock to your AI</b><span>Only the networks your AI reads from may read it. Anyone else gets “no access”, even with the full link.</span></div>${sw('lock',lock,'Lock to your AI','Lock the link to the networks your AI reads from.')}</div>
+    <div class="ais-row"><div><b>Tell my phone when someone else tries it</b><span>A notification to manager phones, with where it came from.</span></div>${sw('alert',alert,'Phone alert','Send a phone notification when a read is blocked.')}</div>
+    <div class="ais-row"><div><b>Expires</b><span>After that it stops until you tap Renew (the link stays the same).</span></div><select class="ais-sel" data-ai-sec="expDays" title="When the link stops working. Waits for Apply.">${[[0,'Never'],[30,'30 days'],[90,'90 days'],[180,'180 days'],[365,'1 year']].map(([v,l])=>`<option value="${v}"${Number(expDays)===v?' selected':''}>${l}</option>`).join('')}</select>${s.expDays?'<button type="button" class="set-btn" data-ai-renew title="Start the expiry again from today">Renew</button>':''}</div>
+    <div class="ais-row"><div><b>Daily limit</b><span>More reads than this in a day are refused.</span></div><select class="ais-sel" data-ai-sec="limit" title="Most reads a day. Waits for Apply.">${[[50,'50 reads'],[100,'100 reads'],[300,'300 reads'],[0,'No limit']].map(([v,l])=>`<option value="${v}"${Number(limit)===v?' selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="ais-row ais-nets"><div><b>Allowed networks</b><span>Learned from your AI’s reads.</span></div><div class="ais-netlist">${nets}</div></div>
+    ${log?`<span class="ais-k">Recent reads</span><div class="ais-tw"><table class="ais-log"><tbody>${log}</tbody></table></div>`:'<p class="ais-mut">No reads yet.</p>'}
+  </div>`;
+}
+function aiSecChanges(){const d=typeof setDraft!=='undefined'&&setDraft&&setDraft.aisec,s=aiLink.sec;if(!d||!s)return [];const out=[];
+  if('lock' in d&&d.lock!==(s.lock!==false))out.push(`AI link lock ${d.lock?'on':'off'}`);
+  if('alert' in d&&d.alert!==(s.alert!==false))out.push(`AI link phone alert ${d.alert?'on':'off'}`);
+  if('expDays' in d&&Number(d.expDays)!==(s.expDays||0))out.push(`AI link expires ${Number(d.expDays)?'after '+d.expDays+' days':'never'}`);
+  if('limit' in d&&Number(d.limit)!==(s.limit!=null?s.limit:100))out.push(`AI link limit ${Number(d.limit)?d.limit+' reads a day':'none'}`);
+  return out;}
+function aiSecApply(){const d=typeof setDraft!=='undefined'&&setDraft&&setDraft.aisec;if(!d||!aiSecChanges().length)return;
+  const set={};['lock','alert','expDays','limit'].forEach(k=>{if(k in d)set[k]=k==='lock'||k==='alert'?!!d[k]:Number(d[k]);});
+  aiLinkCall({set}).then(ok=>{if(ok)showToast('AI link security saved.');});}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  const sw=t.closest('button[data-ai-sec]');if(sw){e.stopPropagation();aiSecSet(sw.dataset.aiSec,!sdAiSec(sw.dataset.aiSec));return;}
+  const al=t.closest('[data-ai-allow]');if(al){aiLinkCall({allow:Number(al.dataset.aiAllow)}).then(ok=>{if(ok)showToast('Allowed: that network can read the link now.');});return;}
+  const fg=t.closest('[data-ai-forget]');if(fg){aiLinkCall({forget:Number(fg.dataset.aiForget)}).then(ok=>{if(ok)showToast('Forgotten: that network can’t read the link any more.');});return;}
+  if(t.closest('[data-ai-renew]')){aiLinkCall({renew:true}).then(ok=>{if(ok)showToast('Renewed: the link works for another '+((aiLink.sec&&aiLink.sec.expDays)||'')+' days.');});return;}
+},true);
+document.addEventListener('change',e=>{const k=e.target&&e.target.matches&&e.target.matches('select[data-ai-sec]')&&e.target.dataset.aiSec;if(k)aiSecSet(k,Number(e.target.value));});
 function aiRepSentText(){try{const st=typeof aiRepState==='function'?aiRepState():{};return st.at?'Report last sent '+fmtClock(st.at)+(iso(new Date(st.at))===iso(new Date())?' today':' on '+new Date(st.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+'.':'Report not sent yet.';}catch(e){return '';}}
 function aiLinkRefresh(){const c=document.getElementById('pwAiCard');if(c)c.outerHTML=settingsAiLinkHtml();}
 async function aiLinkCall(extra){
   if(!navigator.onLine){aiLink.state='error';aiLink.err='You are offline — try again when connected.';aiLinkRefresh();return;}
   let r=null;try{r=window.FarmKey?await FarmKey.action('manage',Object.assign({farm:syncFarmName,op:'aiLink'},extra||{})):null;}catch(e){}
   const j=r&&r.j;
-  if(j&&j.ok){aiLink={state:'ready',key:j.key||null,at:j.at||null,err:'',sure:null};}
+  if(j&&j.ok){aiLink={state:'ready',key:j.key||null,at:j.at||null,err:'',sure:null,sec:j.sec||null};}
   else{aiLink.state='error';aiLink.sure=null;
     aiLink.err=r&&r.status===401?'Sign in to this farm with the manager password first (Settings › Account › Security).'
       :r&&r.status===403?'Only a manager device can make this link.'
@@ -1140,6 +1190,7 @@ function sdChanges(){
   if(d.plumoOff!=null&&d.plumoOff!==!!predState.plumoOff)out.push(`Plumo and the morning report ${d.plumoOff?'off':'on'}`);
   if(d.fuel&&typeof skovCleanFuel==='function'){const f=skovCleanFuel(d.fuel);if(JSON.stringify(f)!==JSON.stringify(predState.heatFuel||null))out.push(f?`Heater fuel ${f.rate} ${f.unit}/h at $${f.price}`:'Heater fuel cost off');}
   Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get()))out.push(`${i.label}: ${fsDraftFmt(i,d.fs[k])}`);});
+  if(d.aisec&&typeof aiSecChanges==='function')out.push(...aiSecChanges());
   if(d.days&&'feed' in d.days&&d.days.feed!==feedWarnDays())out.push(`Feed alerts ${d.days.feed} day${d.days.feed===1?'':'s'} ahead`);
   if(d.days&&'starter' in d.days&&d.days.starter!==starterAlertDays())out.push(`Starter silo alerts ${d.days.starter} day${d.days.starter===1?'':'s'} before clean-out`);
   return out;
@@ -1167,6 +1218,7 @@ function sdApply(){
   const unitChanged=d.unit&&d.unit!==feedUnit();if(unitChanged)setFeedUnit(d.unit);
   if(d.plumoOff!=null)predState.plumoOff=!!d.plumoOff;
   if(d.fuel&&typeof skovCleanFuel==='function')predState.heatFuel=skovCleanFuel(d.fuel);
+  if(d.aisec&&typeof aiSecApply==='function')aiSecApply();
   let fsN=0;Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get())){i.set(d.fs[k]);fsN++;}});
   if(fsN){autoPlanCache=new Map();farmRangeCache=null;}
   if(n)pwActivity('settings',chList.join(' · '));

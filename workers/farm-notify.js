@@ -21,6 +21,8 @@
 //   { type:'report', urgent, id, title, shed, by }                                       → managers
 //   { type:'done', id, title, by }    a high-priority task finished                     → managers
 //   { type:'feed', id, title, body }  a feed / silo warning                             → managers
+// AI LINK (2026-12-15): the sync server queues a refused read of the AI read-only link in KEYS secq:<farm>; every tick
+// sends it to the managers (quiet hours or not) and clears the queue. Needs the KEYS binding.
 //
 // A task event for several tasks in a row is grouped: each person gets one notification ("3 new tasks for Wednesday").
 // Quiet hours (the manager sets them): nothing is sent; it's kept and sent when quiet hours end. Urgent problem
@@ -265,6 +267,16 @@ async function deliver(env, farm, subs, msgs) {
   if (gone) await putJson(env, `subs:${farm}`, subs);
   return sent;
 }
+async function aiLinkAlerts(env, farm, subs) {
+  let q = null; try { const v = await env.KEYS.get(`secq:${farm}`); q = v ? JSON.parse(v) : null; } catch (e) { q = null; }
+  if (!q || !q.length) return;
+  await env.KEYS.delete(`secq:${farm}`);
+  const last = q[q.length - 1], more = q.length - 1;
+  const why = last.why === 'expired' ? 'the link has expired' : last.why === 'limit' ? 'too many reads today' : 'not from your AI assistant’s network';
+  const msg = { title: 'Someone else tried your AI link', body: `${clip(last.org, 40)}${last.cc ? ' (' + last.cc + ')' : ''}: blocked, ${why}.${more ? ` ${more} more.` : ''} If that was MUSE, tap Allow in Settings › Sync & cloud.`, tag: 'ailink', url: MGR_URL };
+  const msgs = Object.entries(subs).filter(([, s]) => s.role === 'manager').map(([id]) => ({ id, msg, urgent: true }));
+  if (msgs.length) await deliver(env, farm, subs, msgs);
+}
 async function rememberFarm(env, farm) {
   const farms = (await getJson(env, 'farms')) || [];
   if (!farms.includes(farm)) { farms.push(farm); await putJson(env, 'farms', farms.slice(-50)); }
@@ -315,6 +327,7 @@ async function tick(env) {
     if (!Object.keys(subs).length) continue;
     const now = localNow(cfg.tz), quiet = isQuiet(cfg, now.min);
     if (cfg.foOn) await feedOffTick(env, farm, cfg, subs, now);
+    if (env.KEYS) await aiLinkAlerts(env, farm, subs);
     if (quiet) continue;
     // 1. what quiet hours held back
     const held = await getJson(env, `held:${farm}`);

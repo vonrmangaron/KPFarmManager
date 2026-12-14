@@ -23,7 +23,13 @@
 //   join    { farm, role:'manager'|'worker', password, deviceId, name, device } → { key, role }
 //   leave   (with key) this phone signs itself out
 //   manage  (manager key) { op:'status' | 'passwords' | 'revoke' | 'signoutAll' | 'lock' | 'organize' | 'aiLink', … }
-//           aiLink {} → { on, key, at } · { make:true, tz } new link (the old one stops) · { off:true }
+//           aiLink {} → { on, key, at, sec } · { make:true, tz } new link (the old one stops) · { off:true }
+//                  { set:{ lock, alert, limit, expDays } } · { allow:asn } · { forget:asn } · { renew:true }
+// AI link security (2026-12-15, the user: 'lock or put more security of the AI link … no other person can just get it and
+// put it on their own agent'). The link can't ask MUSE for a password, so it guards itself: it learns the networks MUSE
+// reads from (Cloudflare's request.cf.asn / asOrganization) in the first 24 hours of use and refuses every other network
+// after that; keeps the last 40 reads; can expire; has a daily limit. A refused read is queued in KEYS secq:<farm> and
+// the farm-notify worker sends it to the managers' phones.
 //           aiReport { md, day } → { on } ProdWise's farm report for the link (kept only while a link is on)
 //
 // AI read-only link (2026-11-25): GET ?export=<farm>&key=<key> → the farm report (Markdown, made by ProdWise, 2026-11-30);
@@ -364,6 +370,40 @@ const memberKey = n => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase()
 // ── AI read-only link ───────────────────────────────────────
 //   ai:<farm>   { key, at, tz, by }
 const aiKey = farm => `ai:${farm}`;
+const AI_LEARN_MS = 24 * 3600e3, AI_LOG = 40;
+const aiSecDefault = () => ({ lock: true, alert: true, limit: 100, expDays: 0, exp: null, nets: [], learnUntil: null, log: [], cnt: { day: '', n: 0 }, alerted: {} });
+const aiNet = request => { const cf = (request && request.cf) || {}; return { asn: Number(cf.asn) || 0, org: String(cf.asOrganization || 'unknown network').slice(0, 60), cc: String(cf.country || '').slice(0, 2) }; };
+// → null (let the read through) or { status, msg }; every read (and every refused one) is logged on the link
+async function aiGate(env, farm, link, request) {
+  const now = Date.now(), day = new Date(now).toISOString().slice(0, 10), net = aiNet(request);
+  const sec = link.sec = Object.assign(aiSecDefault(), link.sec || {});
+  let why = null;
+  if (sec.exp && now > sec.exp) why = 'expired';
+  if (!why) { if (sec.cnt.day !== day) sec.cnt = { day, n: 0 }; sec.cnt.n++; if (sec.limit > 0 && sec.cnt.n > sec.limit) why = 'limit'; }
+  if (!why && sec.lock) {
+    const known = sec.nets.some(x => x.asn === net.asn);
+    if (!known) {
+      if (!sec.learnUntil) sec.learnUntil = now + AI_LEARN_MS;   // the first read starts the 24-hour learning
+      if (now <= sec.learnUntil && sec.nets.length < 8) sec.nets.push({ ...net, at: now });
+      else why = 'network';
+    }
+  }
+  sec.log.unshift({ at: now, asn: net.asn, org: net.org, cc: net.cc, ok: !why, why: why || '' });
+  sec.log = sec.log.slice(0, AI_LOG);
+  // tell the managers' phones (farm-notify sends it), at most once in 6 hours for the same network
+  if (why && sec.alert && !(sec.alerted[net.asn] && now - sec.alerted[net.asn] < 6 * 3600e3)) {
+    sec.alerted[net.asn] = now;
+    const q = (await getJson(env, `secq:${farm}`)) || [];
+    q.push({ at: now, org: net.org, cc: net.cc, why });
+    await putJson(env, `secq:${farm}`, q.slice(-20));
+  }
+  await putJson(env, aiKey(farm), link);
+  if (!why) return null;
+  return why === 'expired' ? { status: 403, msg: 'This link has expired. Renew it in ProdWise › Settings › Sync & cloud.' }
+    : why === 'limit' ? { status: 429, msg: 'This link has been read too many times today. It works again tomorrow.' }
+    : { status: 403, msg: 'No access from this network. Only the AI assistant this link was made for can read it.' };
+}
+const aiSecOut = l => { const s = Object.assign(aiSecDefault(), (l && l.sec) || {}); return { lock: s.lock, alert: s.alert, limit: s.limit, expDays: s.expDays, exp: s.exp, nets: s.nets, learnUntil: s.learnUntil, log: s.log, today: s.cnt }; };
 const aiRepKey = farm => `airep:${farm}`;   // the day's Markdown report, sent by ProdWise (2026-11-30)
 const validTz = tz => { try { new Intl.DateTimeFormat('en-CA', { timeZone: String(tz) }); return !!tz; } catch (e) { return false; } };
 // Today's date where the manager made the link (their device's local time)
@@ -414,12 +454,14 @@ function batchResult(h) {
   };
 }
 
-async function handleExport(url, env, gh) {
+async function handleExport(url, env, gh, request) {
   if (!env.KEYS) return json({ error: 'Not available on this sync server' }, 501);
   const farm = slugify(url.searchParams.get('export'));
   const key = String(url.searchParams.get('key') || '');
   const link = farm && key ? await getJson(env, aiKey(farm)) : null;
   if (!link || !same(link.key, key)) return json({ error: 'This link is turned off or not right. Make a new one in ProdWise › Settings › Sync & cloud.' }, 403);
+  const gate = await aiGate(env, farm, link, request);
+  if (gate) return json({ error: gate.msg }, gate.status);
   const tz = validTz(link.tz) ? link.tz : 'UTC', today = localToday(tz);
   const fmt = String(url.searchParams.get('format') || '').toLowerCase();
   if (url.searchParams.get('full') !== '1' && fmt !== 'json') {
@@ -680,12 +722,29 @@ async function handleAction(action, request, env, ctx, gh) {
     if (b.off) { await env.KEYS.delete(k); await env.KEYS.delete(aiRepKey(farm)); return json({ ok: true, on: false }); }
     if (b.make) {
       const tz = validTz(b.tz) ? String(b.tz) : 'UTC';
-      const link = { key: randomHex(24), at: Date.now(), tz, by: who.deviceId };
+      const old = await getJson(env, k), keep = old && old.sec ? old.sec : {};
+      // a new link keeps the settings, forgets the networks and the log, and learns again
+      const sec = Object.assign(aiSecDefault(), { lock: keep.lock !== false, alert: keep.alert !== false, limit: keep.limit != null ? keep.limit : 100, expDays: keep.expDays || 0 });
+      if (sec.expDays) sec.exp = Date.now() + sec.expDays * 864e5;
+      const link = { key: randomHex(24), at: Date.now(), tz, by: who.deviceId, sec };
       await putJson(env, k, link);
-      return json({ ok: true, on: true, key: link.key, at: link.at, tz });
+      return json({ ok: true, on: true, key: link.key, at: link.at, tz, sec: aiSecOut(link) });
     }
     const cur = await getJson(env, k);
-    return json({ ok: true, on: !!cur, key: cur ? cur.key : null, at: cur ? cur.at : null, tz: cur ? cur.tz : null });
+    if (cur && (b.set || b.allow != null || b.forget != null || b.renew)) {
+      const s = cur.sec = Object.assign(aiSecDefault(), cur.sec || {});
+      if (b.set) {
+        if (typeof b.set.lock === 'boolean') { s.lock = b.set.lock; if (s.lock && !s.nets.length) s.learnUntil = null; }
+        if (typeof b.set.alert === 'boolean') s.alert = b.set.alert;
+        if (b.set.limit != null) s.limit = Math.max(0, Math.min(5000, Math.round(Number(b.set.limit) || 0)));
+        if (b.set.expDays != null) { s.expDays = [0, 30, 90, 180, 365].includes(Number(b.set.expDays)) ? Number(b.set.expDays) : 0; s.exp = s.expDays ? Date.now() + s.expDays * 864e5 : null; }
+      }
+      if (b.renew && s.expDays) s.exp = Date.now() + s.expDays * 864e5;
+      if (b.allow != null) { const asn = Number(b.allow), seen = s.log.find(x => x.asn === asn); if (asn && !s.nets.some(x => x.asn === asn) && s.nets.length < 12) s.nets.push({ asn, org: seen ? seen.org : 'network ' + asn, cc: seen ? seen.cc : '', at: Date.now() }); }
+      if (b.forget != null) s.nets = s.nets.filter(x => x.asn !== Number(b.forget));
+      await putJson(env, k, cur);
+    }
+    return json({ ok: true, on: !!cur, key: cur ? cur.key : null, at: cur ? cur.at : null, tz: cur ? cur.tz : null, sec: cur ? aiSecOut(cur) : null });
   }
 
   if (b.op === 'lock') {
@@ -706,7 +765,7 @@ export default {
       const exp = url.searchParams.get('export');
       if (exp !== null) {
         if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-        return await handleExport(url, env, gh);
+        return await handleExport(url, env, gh, request);
       }
       const action = url.searchParams.get('action');
       if (action) {

@@ -901,6 +901,18 @@ console.log('40c. Pickups and clean-out: birds are out from the start of the kil
   ok(r&&Math.abs(r.f44-7/24)<1e-9,'the day before clean-out: feed only until 7:00 (7/24 of the day), then the silo is off');
 }
 
+console.log('40d. AI link security card (2026-12-15)');
+{
+  const h=run('ai sec card',`(()=>{const keep=syncFarmName,kl=aiLink;syncFarmName='demo-test-farm';const now=Date.now();
+    aiLink={state:'ready',key:'abc',at:now-864e5*15,err:'',sure:null,sec:{lock:true,alert:true,limit:100,expDays:90,exp:now+864e5*75,learnUntil:now-864e5*14,
+      nets:[{asn:16509,org:'Amazon',cc:'US',at:now-864e5*15},{asn:396982,org:'Google Cloud',cc:'US',at:now-864e5*15}],
+      log:[{at:now-3600e3,asn:16509,org:'Amazon',cc:'US',ok:true,why:''},{at:now-864e5,asn:9299,org:'PLDT',cc:'PH',ok:false,why:'network'},{at:now-864e5*2,asn:16509,org:'Amazon',cc:'US',ok:true,why:''}],today:{day:new Date().toISOString().slice(0,10),n:3}}};
+    const html=settingsAiLinkHtml();setDraft={scale:{},mort:{},notif:{},aisec:{lock:false,limit:50}};const ch=sdChanges();setDraft=null;aiLink=kl;syncFarmName=keep;return {html,ch};})()`);
+  if(h&&process.env.AIS_DUMP)fs.writeFileSync(process.env.AIS_DUMP,h.html);
+  ok(h&&/Locked to your AI/.test(h.html)&&/1 blocked this week/.test(h.html)&&/data-ai-allow="9299"/.test(h.html)&&/data-ai-forget="16509"/.test(h.html)&&/Renew/.test(h.html)&&!/NaN|undefined/.test(h.html),'AI link card: locked, blocked try with Allow, networks with Forget, Renew');
+  ok(h&&h.ch.includes('AI link lock off')&&h.ch.includes('AI link limit 50 reads a day'),'AI link switches wait for Apply');
+}
+
 console.log('41. Automatic farm-wide scale correction (2026-12-11)');
 {
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','autoscale.js'),'utf8'),ctx,{filename:'autoscale.js'});passed++;}catch(e){failed++;console.log('  ✗ autoscale.js:',e.message);}
