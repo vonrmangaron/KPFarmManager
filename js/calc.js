@@ -219,8 +219,12 @@ function mortalityByDate(shed,d,anchor){
   const frac=Math.max(0,Math.min(1,daysBetween(shed.placementDate,d)/span));
   return Math.round(total*frac);
 }
+// Birds are caught the night before the kill-sheet date: a pickup on 16 Dec has its birds out from the start of 16 Dec,
+// and the clean-out date (the day the last birds leave) is empty from its start too (2026-12-15, the user: 'start of
+// dec 16, those birds are no longer in the shed, this is the same rule for cleanouts'). Before, a shed with no final
+// pickup on its clean-out date still had birds (and a full day's feed) on that day.
 function liveAtStartOfDay(shed,D){
-  const d=dateOnly(D);if(!shed.placementDate)return 0;if(d<dateOnly(shed.placementDate))return 0;if(shed.cleanoutDate&&d>dateOnly(shed.cleanoutDate))return 0;
+  const d=dateOnly(D);if(!shed.placementDate)return 0;if(d<dateOnly(shed.placementDate))return 0;if(shed.cleanoutDate&&d>=dateOnly(shed.cleanoutDate))return 0;
   const effective=computeEffectivePickups(shed);
   const sumPickupsOnOrBefore=date=>{const target=dateOnly(date);let total=0;for(const p of effective){if(dateOnly(p.date)<=target)total+=Number(p.birds)||0;}return total;};
   const sumPickupsOn=date=>{const targetIso=iso(date);let total=0;for(const p of effective){if(iso(p.date)===targetIso)total+=Number(p.birds)||0;}return total;};

@@ -51,7 +51,7 @@ function hbInner(){
   const H=hbData(),{D,st,d,batch,status}=H,esc=escapeHtml,who=typeof aiName==='function'?aiName():'';
   const h=new Date().getHours(),hi=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   const day=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
-  const by=st&&st.main?`Plumo's briefing · ${st.by?'written by '+esc(st.by)+' at ':'written at '}${esc(fmtClock(st.at||Date.now()))}`:"Plumo's briefing · today's report isn't written yet";
+  const by=st&&st.main?`Plumo's briefing · ${st.by?'written by '+esc(st.by)+' at ':'written at '}${esc(fmtClock(st.at||Date.now()))}`:(typeof rsWriting!=='undefined'&&rsWriting?"Plumo's briefing · writing today's report…":"Plumo's briefing · today's report isn't written yet");
   const head=hbHeadline(st,D);
   const items=(D.items||[]).slice(0,2).map(i=>`<div class="hb-it"><i class="${i.tone==='r'?'r':i.tone?'a':'n'}"></i><span>${hbTxt(i.t)}</span></div>`).join('');
   const face=window.PlumoFace?`<span class="hb-face" aria-hidden="true" title="Plumo">${PlumoFace.html(D.red?'alert':(D.items||[]).some(i=>i.tone&&i.tone!=='r')?'stress':'calm')}</span>`:'';

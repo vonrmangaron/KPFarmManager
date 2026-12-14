@@ -365,26 +365,47 @@ function rsEnsureDom(){
 function rsPaint(st,d,type){const inner=document.getElementById('rsInner');if(!inner)return;const sc=document.getElementById('rsScroll'),top=sc?sc.scrollTop:0;
   const R=rsModel(st,d);rsCur={st,d,R};rsStep=-1;inner.innerHTML=rsHtml(st,d,R);const s2=document.getElementById('rsScroll');if(s2)s2.scrollTop=top;
   if(type&&!st.busy)rsTypeSay(R.say);rsBtnMood(R.mood);}
+// Writing today's report (2026-12-15, the user: 'why plumo not auto writing'): split out of rsOpen so it also runs by
+// itself in the background from 7:00 while ProdWise is open (rsAutoWrite) — the briefing fills in without opening the
+// report. One write at a time on this device; the worker keeps one Claude report a farm a day, so other devices and
+// later opens get the saved one (no second charge).
+let rsWriting=null;
+function rsNeed(st){st=st||rsLoad();return !st.main&&!(st.err&&st.errV===2);}
+function rsWrite(){
+  if(rsWriting)return rsWriting;
+  rsWriting=(async()=>{
+    if(!rsTasksReady()){if(typeof pwEnsureTasksFrame==='function')pwEnsureTasksFrame(()=>{});await rsWaitTasks(12000);}
+    let d=rsData();const m=document.getElementById('rsModal');if(m&&m.classList.contains('open'))rsPaint(Object.assign(rsLoad(),{busy:true}),d);
+    const ctx=rsContext(d);
+    // v370: the whole farm report goes with the main request. When the worker has Claude set up it writes the whole
+    // morning report (shed notes included) in one request; otherwise the free AI writes it in two parts as before.
+    let rep='';try{if(typeof aiReportMd==='function')rep=aiReportMd();}catch(e){}
+    let mrc='';try{if(typeof mrContext==='function')mrc=mrContext();}catch(e){}
+    const a=await aiCall({mode:'ross',part:'main',v:2,name:aiName(),context:ctx+(mrc?'\n'+mrc:''),report:rep}).then(j=>({ok:aiJson(j.text),sheds:j.sheds&&j.sheds.sheds?j.sheds:null,by:j.engine==='claude'?String(j.model||'Claude'):'',cerr:String(j.claudeErr||'')})).catch(e=>({err:aiErrText(e)}));
+    const b=a.sheds?{ok:a.sheds}:await aiCall({mode:'ross',part:'sheds',context:d.sheds.map(s=>`Shed ${s.id}: ${s.fact}`).join('\n')}).then(j=>({ok:aiJson(j.text)})).catch(e=>({err:aiErrText(e)}));
+    let st=rsLoad();st.busy=false;
+    if(a.ok&&(a.ok.farm||a.ok.overview||a.ok.plan)){st.err=null;st.main=a.ok;st.by=a.by||(a.cerr?'free AI — Claude didn\'t answer: '+(/billing|credit/i.test(a.cerr)?'credit used up':a.cerr.slice(0,80)):'free AI');}else{st.err=a.err||'Plumo\'s notes didn\'t come through today';st.errV=2;}
+    if(b.ok&&b.ok.sheds)st.sheds=b.ok;
+    rsSave(st);
+    return st;
+  })().finally(()=>{rsWriting=null;try{rsDot();if(typeof hbRefresh==='function')hbRefresh();if(typeof phRefresh==='function')phRefresh();rsBtnMood(rsMoodNow());}catch(e){}});
+  try{if(typeof hbRefresh==='function')hbRefresh();}catch(e){}
+  return rsWriting;
+}
+function rsAutoWrite(){
+  if(rsWriting||!farmData||!aiFarm()||!rsOn()||new Date().getHours()<7||(typeof plumoOn==='function'&&!plumoOn())||!navigator.onLine)return;
+  if(!rsNeed())return;
+  rsWrite();
+}
 async function rsOpen(){
   if(!farmData||(typeof plumoOn==='function'&&!plumoOn()))return;   // Settings › AI: Plumo off
   rsEnsureDom();rsSnap();
   const m=document.getElementById('rsModal');
   let st=rsLoad();st.seen=true;if(!st.at)st.at=Date.now();rsSave(st);rsDot();
-  let d=rsData();const need=!st.main&&!(st.err&&st.errV===2);   // v395: an error saved before the v2 fix retries once (the worker hands back the report it already saved, no second charge)
+  let d=rsData();const need=rsNeed(st)||!!rsWriting;   // v395: an error saved before the v2 fix retries once (the worker hands back the report it already saved, no second charge)
   st.busy=need;rsPaint(st,d,true);m.classList.add('open');m.setAttribute('aria-hidden','false');
   if(!need)return;
-  if(!rsTasksReady()){if(typeof pwEnsureTasksFrame==='function')pwEnsureTasksFrame(()=>{});await rsWaitTasks(12000);d=rsData();rsPaint(st,d);}
-  const ctx=rsContext(d);
-  // v370: the whole farm report goes with the main request. When the worker has Claude set up it writes the whole
-  // morning report (shed notes included) in one request; otherwise the free AI writes it in two parts as before.
-  let rep='';try{if(typeof aiReportMd==='function')rep=aiReportMd();}catch(e){}
-  let mrc='';try{if(typeof mrContext==='function')mrc=mrContext();}catch(e){}
-  const a=await aiCall({mode:'ross',part:'main',v:2,name:aiName(),context:ctx+(mrc?'\n'+mrc:''),report:rep}).then(j=>({ok:aiJson(j.text),sheds:j.sheds&&j.sheds.sheds?j.sheds:null,by:j.engine==='claude'?String(j.model||'Claude'):'',cerr:String(j.claudeErr||'')})).catch(e=>({err:aiErrText(e)}));
-  const b=a.sheds?{ok:a.sheds}:await aiCall({mode:'ross',part:'sheds',context:d.sheds.map(s=>`Shed ${s.id}: ${s.fact}`).join('\n')}).then(j=>({ok:aiJson(j.text)})).catch(e=>({err:aiErrText(e)}));
-  st=rsLoad();st.busy=false;
-  if(a.ok&&(a.ok.farm||a.ok.overview||a.ok.plan)){st.err=null;st.main=a.ok;st.by=a.by||(a.cerr?'free AI — Claude didn\'t answer: '+(/billing|credit/i.test(a.cerr)?'credit used up':a.cerr.slice(0,80)):'free AI');}else{st.err=a.err||'Plumo\'s notes didn\'t come through today';st.errV=2;}
-  if(b.ok&&b.ok.sheds)st.sheds=b.ok;
-  rsSave(st);
+  st=await rsWrite();
   if(m.classList.contains('open')){rsPaint(st,rsData(),true);const f=document.querySelector('#rsFace .rossR');if(f&&st.main){f.classList.add('crow');setTimeout(()=>f.classList.remove('crow'),950);}}
 }
 function rsClose(){const m=document.getElementById('rsModal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');rsStep=-1;if(typeof phRefresh==='function')phRefresh();}
@@ -421,6 +442,6 @@ function rsMaybeShow(){
   if(typeof pwEnsureTasksFrame==='function')pwEnsureTasksFrame(()=>{});
   rsWaitTasks(15000).then(go);   // the report waits for Tasks' data (or 15 s), then opens
 }
-document.addEventListener('DOMContentLoaded',()=>{rsPlaceButton();rsDot();setTimeout(rsMaybeShow,2500);setTimeout(()=>rsBtnMood(rsMoodNow()),4000);});
-setInterval(()=>{if(document.visibilityState!=='visible')return;rsPlaceButton();rsDot();rsMaybeShow();rsBtnMood(rsMoodNow());},60000);
+document.addEventListener('DOMContentLoaded',()=>{rsPlaceButton();rsDot();setTimeout(rsMaybeShow,2500);setTimeout(rsAutoWrite,20000);setTimeout(()=>rsBtnMood(rsMoodNow()),4000);});
+setInterval(()=>{if(document.visibilityState!=='visible')return;rsPlaceButton();rsDot();rsMaybeShow();rsAutoWrite();rsBtnMood(rsMoodNow());},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){rsTried=false;setTimeout(rsMaybeShow,1500);}});

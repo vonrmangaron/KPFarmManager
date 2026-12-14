@@ -889,6 +889,18 @@ console.log('40b. SKOV water by the hour + heater hours vs the batch before (202
   ok(fu&&fu.a.includes('Heater fuel 2.8 kg/h at $1.4')&&fu.b.length===0&&fu.c===null,'Settings › SKOV › Fuel waits for Apply; empty or bad values mean no cost');
 }
 
+console.log('40c. Pickups and clean-out: birds are out from the start of the kill-sheet date (2026-12-15)');
+{
+  const r=run('pickup day rule',`(()=>{const s=JSON.parse(JSON.stringify(farmData.sheds[0]));const P=dateOnly(s.placementDate);
+    s.mortality=0;delete s.mortalityUpdatedAt;s.predictedPickups=[];s.pickups=[{date:iso(addDays(P,30)),birds:5000,totalWeightKg:5000*1.8,isFinal:false}];s.cleanoutDate=iso(addDays(P,45));
+    const L=n=>liveAtStartOfDay(s,addDays(P,n));
+    const full=liveAtStartOfDay(s,addDays(P,44))*feedPerBirdKg(s,44);
+    return {d29:L(29),d30:L(30),d44:L(44),d45:L(45),f29:shedFeedOnRaw(s,addDays(P,29))>0,f44:shedFeedOnRaw(s,addDays(P,44))/full,f45:shedFeedOnRaw(s,addDays(P,45)),init:Number(s.initialPopulation)};})()`);
+  ok(r&&r.d29-r.d30>=5000&&r.d29-r.d30<5000+r.init*0.01,'pickup on day 30: its 5,000 birds are out from the start of day 30 ('+(r&&r.d29)+' → '+(r&&r.d30)+')');
+  ok(r&&r.d44>0&&r.d45===0&&r.f29&&r.f45===0,'clean-out day: no birds and no feed from its start, even with no final pickup logged');
+  ok(r&&Math.abs(r.f44-7/24)<1e-9,'the day before clean-out: feed only until 7:00 (7/24 of the day), then the silo is off');
+}
+
 console.log('41. Automatic farm-wide scale correction (2026-12-11)');
 {
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','autoscale.js'),'utf8'),ctx,{filename:'autoscale.js'});passed++;}catch(e){failed++;console.log('  ✗ autoscale.js:',e.message);}
