@@ -129,10 +129,10 @@ function mrHi(html){
   }).join('');
 }
 // Water has its own tab (2026-12-13, the user: 'separate Water Graph Card in a new tab'); the Report tab keeps the six cards
-let mrTab='report';
+let mrTab='overview';   // 2026-12-15: Overview first; 'report' is now the Yesterday tab
 function mrIcSm(p){return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;}
 function mrHtml(st,d,R){
-  const wTab=mrTab==='water';
+  const wTab=mrTab==='water',oTab=mrTab==='overview';
   const M=st.main||{},esc=escapeHtml,inl=x=>mrHi(typeof rsInl==='function'?rsInl(x):esc(x)),busy=!!st.busy;
   const now=new Date(),by=st.by?` · written by ${esc(st.by)}`:'';
   let bd='';try{const pl=mgrPlaced();if(pl.length){const ages=pl.map(s=>ageInDays(s,mgrToday())).filter(a=>a>=0);bd=`Batch ${esc(String(predState.batchNumber||farmData.batchNumber||''))}${ages.length?` · day ${Math.min(...ages)}–${Math.max(...ages)}`:''}`;}}catch(e){}
@@ -191,16 +191,129 @@ function mrHtml(st,d,R){
   const chips=[['farm','Farm'],['tasks','Tasks'],['changes','Changes'],['litter','Litter'],['sheds','Sheds'],['wx','Weather']];
   return `<div class="mr-h">${face}<div class="mr-ht"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Morning report</small><h2 id="rsTitle">${esc(now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}</h2><span class="mr-meta">${meta}</span></div>
       <button type="button" class="mr-hb" data-rs-redo title="Refresh with the latest farm data (the AI lines stay today's)"${busy?' disabled':''} aria-label="Refresh">↻</button><button type="button" class="mr-hb" data-rs-close title="Close" aria-label="Close">✕</button></div>
-    <div class="mr-tabs" role="tablist" aria-label="Morning report views"><button type="button" role="tab" aria-selected="${!wTab}" class="${wTab?'':'on'}" data-mr-tab="report" title="The morning report cards">Report</button><button type="button" role="tab" aria-selected="${wTab}" class="${wTab?'on':''}" data-mr-tab="water" title="Water per bird for each shed, last 7 days, against the guide">${mrIcSm('<path d="M12 2.7s-6 6.6-6 11.3a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3z"/>')}Water${wCh.length?`<i class="${wCh.some(x=>x.tone==='r')?'r':'a'}" aria-label="${wCh.length} changed"></i>`:''}</button></div>
-    ${wTab?'':`<nav class="mr-nav" aria-label="Cards">${chips.map(([k,l])=>`<button type="button" data-mr-jump="${k}" title="Go to ${l}">${l}${k==='changes'&&ch.list.length?'<i></i>':''}</button>`).join('')}</nav>`}
-    <div class="rs-scroll mr-scroll" id="rsScroll">${wTab?`<div class="mr-grid mr-wtab"><div class="mr-full">${c3w}</div></div>`:`<div class="mr-grid"><div class="mr-col">${c1}${c2}${c4}</div><div class="mr-col">${c3}${c5}${c6}</div></div>`}
+    <div class="mr-tabs" role="tablist" aria-label="Morning report views"><button type="button" role="tab" aria-selected="${oTab}" class="${oTab?'on':''}" data-mr-tab="overview" title="The whole farm right now: today and this week, every shed, feed, crew, weather">Overview</button><button type="button" role="tab" aria-selected="${!wTab&&!oTab}" class="${!wTab&&!oTab?'on':''}" data-mr-tab="report" title="Yesterday's 24-hour readings: sudden changes, litter, each shed, tasks">Yesterday</button><button type="button" role="tab" aria-selected="${wTab}" class="${wTab?'on':''}" data-mr-tab="water" title="Water per bird for each shed, last 7 days, against the guide">${mrIcSm('<path d="M12 2.7s-6 6.6-6 11.3a6 6 0 0 0 12 0c0-4.7-6-11.3-6-11.3z"/>')}Water${wCh.length?`<i class="${wCh.some(x=>x.tone==='r')?'r':'a'}" aria-label="${wCh.length} changed"></i>`:''}</button></div>
+    ${wTab||oTab?'':`<nav class="mr-nav" aria-label="Cards">${chips.map(([k,l])=>`<button type="button" data-mr-jump="${k}" title="Go to ${l}">${l}${k==='changes'&&ch.list.length?'<i></i>':''}</button>`).join('')}</nav>`}
+    <div class="rs-scroll mr-scroll" id="rsScroll">${oTab?mrOverviewHtml(st,d,M,ai,c6):wTab?`<div class="mr-grid mr-wtab"><div class="mr-full">${c3w}</div></div>`:`<div class="mr-grid"><div class="mr-col">${c1}${c2}${c4}</div><div class="mr-col">${c3}${c5}${c6}</div></div>`}
       <p class="mr-foot">Numbers from ProdWise${d.cw?' and Tasks':''}${st.by?` · lines by ${esc(st.by)}`:''} · AI can be wrong — check before acting</p></div>`;
 }
+// ── Overview tab (2026-12-15, approved board MorningOverview; the user: 'the morning report only put yesterdays reading
+// … feels like useless as I know it already … a new tab as main tab … overview of all whats happening in the farm').
+// The farm right now: Plumo's lines, then now-tiles (birds, today so far from SKOV, sheds now, water last hour, feed
+// cover), today and this week, feed, every shed (live SKOV), crew and jobs, weather. All numbers are ProdWise's.
+function mrOverviewHtml(st,d,M,ai,wxCard){
+  const esc=escapeHtml,t=mgrToday(),tk=iso(t),sk=typeof skov!=='undefined'&&skov.now&&skov.now.sheds&&skov.now.day===tk?skov.now:null;
+  const act=mrActive(),N=v=>Number(v).toLocaleString('en-US');
+  const pill=(c,x,tip)=>`<span class="mo-pill ${c}"${tip?` title="${escapeAttr(tip)}"`:''}>${esc(x)}</span>`;
+  const tile=(k,v,sub,tip)=>`<div class="mo-t"${tip?` title="${escapeAttr(tip)}"`:''}><span class="mo-k">${k}</span><b>${v}</b><em>${sub}</em></div>`;
+  // birds
+  let live=0,placed=0;act.forEach(s=>{live+=mrLive(s,tk);placed+=Number(s.initialPopulation)||0;});
+  // today so far (SKOV since midnight) against yesterday's whole day
+  let tdD=null,ydD=null;if(sk){tdD=0;act.forEach(s=>{const x=sk.sheds[String(s.id)];if(x)tdD+=(Number(x.deadToday)||0)+(Number(x.culledToday)||0);});
+    ydD=0;let anyY=false;act.forEach(s=>{const v=mrSk(s.id,iso(addDays(t,-1)));const n=mrN(v.mortality);if(n!=null){anyY=true;ydD+=n+(mrN(v.culled)||0);}});if(!anyY)ydD=null;}
+  // each shed right now: what needs a look
+  const rows=mrSheds().map(r=>{const s=act.find(x=>x.id===r.id),x=sk&&sk.sheds[String(r.id)]||null,live1=s?mrLive(s,tk):0;
+    const rh=x?(x.hMaxT!=null?x.hMaxT:x.hMax):null,tAvg=x&&x.tAvg!=null?x.tAvg:null,dc=x?(Number(x.deadToday)||0)+(Number(x.culledToday)||0):null;
+    let wp=null;if(x&&x.water24!=null&&typeof skovGuideMl==='function'){const g=live1*skovGuideMl(r.age)/1000;if(g>0)wp=Math.round(x.water24/g*100);}
+    const flags=[];if(rh!=null&&rh>=85)flags.push({t:`humid ${Math.round(rh)}%`,c:'warn'});if(wp!=null&&(wp<85||wp>115))flags.push({t:`water ${wp}%`,c:wp<70||wp>130?'bad':'warn'});
+    if(r.chip&&r.chip.tone==='r')flags.push({t:r.chip.text,c:'bad'});
+    return {...r,live:live1,rh,tAvg,dc,wp,flags};});
+  const look=rows.filter(r=>r.flags.length);
+  // water last hour, all sheds, against the same hour yesterday
+  let wh=null;if(typeof skov!=='undefined'&&skov.whr&&typeof skovHourRows==='function'){let now=0,y=0,n=0,k='';act.forEach(s=>{const rr=skovHourRows(s),l=[...rr].reverse().find(q=>q.v!=null);if(l){now+=l.v;if(l.y!=null)y+=l.y;n++;k=l.h;}});if(n)wh={now,y,h:k};}
+  // feed cover (first pair to run out)
+  const infos=[1,2,3,4].map(g=>{try{return dashPairInfo(g,t);}catch(e){return null;}}).filter(p=>p&&p.open.length);
+  const first=infos.filter(p=>p.runsOut).sort((a,b)=>a.runsOut-b.runsOut)[0]||null,cover=first?mgrDays(t,first.runsOut):null;
+  const tiles=[
+    tile('Birds on hand',N(live),placed?`${Math.round(live/placed*100)}% of ${N(placed)} placed`:'','Birds in the sheds at the start of today'),
+    tdD!=null?tile('Today so far',`${N(tdD)} <small>dead + culls</small>`,`SKOV since midnight${ydD!=null?` · yesterday ${N(ydD)}`:''}`,`Dead + culled since midnight in every shed, read ${sk&&sk.at?fmtClock(sk.at):''}`)
+      :tile('Today so far','—','connect SKOV to see it'),
+    tile('Sheds now',`${rows.length-look.length} <small>fine</small>`,look.length?look.slice(0,2).map(r=>pill(r.flags.some(f=>f.c==='bad')?'bad':'warn',`Shed ${r.id} ${r.flags[0].t}`)).join(' ')+(look.length>2?` +${look.length-2}`:''):pill('ok','all fine'),'Humidity 85%+ today, water outside 85–115% of the guide, or too crowded'),
+    wh?tile('Water last hour',`${N(wh.now)} L`,`all sheds · ${wh.y?(wh.now<0.65*wh.y?pill('bad','low'):pill('ok','normal'))+' yesterday '+N(wh.y)+' L':''}`,'Water meter 1, the last full hour, every shed')
+      :tile('Water 24 h',sk?N(Math.round(act.reduce((a,s)=>{const x=sk.sheds[String(s.id)];return a+(x&&x.water24?x.water24:0);},0)))+' L':'—','all sheds, last 24 hours'),
+    tile('Feed cover',first?`${cover} day${cover===1?'':'s'}`:infos.length?'To clean-out':'—',first?`${esc(pairLabel(first.g))} first · ${esc(fmtShortNoYear(first.runsOut))} ${cover<=3?pill('bad','order now'):cover<=7?pill('warn','order'):''}`:'booked loads cover every pair')];
+  // today and this week: the week list + heat, feed off and silos running out
+  const wx=d.wx||[],byDay={};
+  (d.week||[]).forEach(w=>{byDay[iso(w.date)]=(w.ev||[]).map(e=>({c:e.k==='p'?'pick':e.k==='f'?'feed':e.k==='c'?'co':'', t:e.t}));});
+  const add=(k,ev)=>{(byDay[k]=byDay[k]||[]).push(ev);};
+  wx.forEach(w=>{if((w.alerts||[]).length)add(w.date,{c:'hot',t:`${w.maxT} ${String(w.alerts[0]).replace(/^\W+\s*/,'')}`});});
+  act.forEach(s=>{if(s.cleanoutDate){const k=iso(addDays(dateOnly(s.cleanoutDate),-1));add(k,{c:'off',t:`Feed off 7:00 S${s.id}`});}});
+  infos.forEach(p=>{if(p.runsOut)add(iso(p.runsOut),{c:'bad',t:`${pairLabel(p.g)} silos run out`});});
+  const cw=d.cw;if(cw&&(cw.today||[]).length){const open=(cw.today||[]).filter(x=>!x.done);if(open.length)(byDay[tk]=byDay[tk]||[]).unshift(...open.slice(0,4).map(x=>({c:'task',t:x.name})),...(open.length>4?[{c:'task',t:`+${open.length-4} more`}]:[]));}
+  const keys=Object.keys(byDay).filter(k=>k>=tk&&k<=iso(addDays(t,7))&&byDay[k].length).sort();
+  const dayName=k=>k===tk?'Today':k===iso(addDays(t,1))?'Tomorrow':(()=>{const x=parseExcelDate(k);return x?MR_WD[x.getDay()]+' '+x.getDate():k;})();
+  const week=keys.length?keys.map(k=>`<div class="mo-day"><span>${esc(dayName(k))}</span><div class="mo-evs">${byDay[k].filter(e=>!/^\d+ tasks?$/.test(e.t)||k!==tk).map(e=>`<span class="mo-e ${e.c}">${esc(e.t)}</span>`).join('')}</div></div>`).join(''):'<p class="mr-mut">Nothing booked this week.</p>';
+  // feed
+  const fo=typeof farmFeedToOrder==='function'?farmFeedToOrder():null,inS=infos.reduce((a,p)=>a+Math.max(0,Number(p.stock)||0),0);
+  const nl=(farmLoads||[]).filter(l=>l.date&&dateOnly(l.date)>=t).sort((a,b)=>dateOnly(a.date)-dateOnly(b.date))[0]||null;
+  const runs=infos.slice().sort((a,b)=>(a.runsOut?a.runsOut.getTime():9e15)-(b.runsOut?b.runsOut.getTime():9e15)).map(p=>{const dd=p.runsOut?mgrDays(t,p.runsOut):null,c=dd==null?(p.stock==null?'':'ok'):dd<=3?'bad':dd<=7?'warn':'ok',pct=p.stock!=null&&p.cap>0?Math.max(2,Math.min(100,p.stock/p.cap*100)):0;
+    return `<div class="mo-run"><span><i style="background:var(--pair${p.g})"></i>${esc(pairLabel(p.g))}</span><div class="mo-bar"><b class="${c}" style="width:${pct.toFixed(0)}%"></b></div><em class="${c}">${p.stock==null?'no reading':p.runsOut?esc(fmtShortNoYear(p.runsOut)):'lasts'}</em></div>`;}).join('');
+  const feed=`<div class="mo-ft"><div class="r"><span class="mo-k">To order</span><b>${fo?mgrT(fo.expected):'—'}</b></div><div class="b"><span class="mo-k">In silos</span><b>${infos.some(p=>p.stock!=null)?mgrT(inS):'—'}</b></div><div class="a"><span class="mo-k">Next load</span><b>${nl?esc(fmtShortNoYear(dateOnly(nl.date))):'none'}</b></div></div>${runs?`<span class="mo-k">Silos run out</span><div class="mo-runs">${runs}</div>`:''}`;
+  // every shed right now
+  const head=`<tr><th>Shed</th><th>Day</th><th>Birds</th><th>Weight</th><th title="SKOV's average house temperature today">Temp today</th><th title="Highest humidity today">Humidity</th><th title="Water meter 1, last 24 hours, against the guide">Water</th><th title="Dead + culled since midnight (SKOV)">Today</th><th>Next</th></tr>`;
+  const shedRows=rows.map(r=>`<tr class="${r.flags.length?'look':''}"><td><button type="button" class="mo-sn" style="--pc:var(--pair${r.g})" data-mr-shed="${r.id}" title="Open Shed ${r.id}">${r.id}</button>${r.flags.length?`<span class="mo-dot ${r.flags.some(f=>f.c==='bad')?'bad':'warn'}"></span>`:'<span class="mo-dot ok"></span>'}</td><td>${r.age}</td><td>${N(r.live)}</td><td>${r.kg!=null?r.kg.toFixed(2):'—'}${r.chip&&r.chip.tone!=='r'?` <small>${esc(r.chip.text)}</small>`:''}</td><td>${r.tAvg!=null?r.tAvg.toFixed(1)+'°':'—'}</td><td class="${r.rh!=null&&r.rh>=85?'warn':''}">${r.rh!=null?Math.round(r.rh)+'%':'—'}</td><td class="${r.wp!=null&&(r.wp<85||r.wp>115)?'warn':''}">${r.wp!=null?r.wp+'%':'—'}</td><td>${r.dc!=null?r.dc:'—'}</td><td class="mo-next">${esc(r.next||'')}</td></tr>`).join('');
+  // crew and jobs
+  const crew=(d.crew||[]).filter(c=>c.list&&c.list.length);
+  const crewHtml=crew.length?`<div class="mo-crew">${crew.map(c=>`<div><b>${esc(c.who||'Not assigned')}</b><span>${c.list.map(x=>`${x.done?'<s>':''}${esc(x.name)}${x.done?'</s>':''}${x.od?' '+pill('bad','overdue'):''}`).join(' · ')}</span></div>`).join('')}</div>`:'<p class="mr-mut">No jobs for today.</p>';
+  const cd=(id,ic,title,sub,body,link)=>`<section class="mr-cd mo-cd" id="mo-${id}"><div class="mr-hd">${ic}<b>${title}</b>${sub?`<span class="mr-ct">${sub}</span>`:''}${link||''}</div>${body}</section>`;
+  return `<div class="mo">
+    ${ai(M.farm||M.overview||'','mo-say')}
+    <span class="mo-k mo-now">Right now · ${esc(fmtClock(Date.now()))}${sk&&sk.at?` · SKOV read ${esc(fmtClock(sk.at))}`:''}</span>
+    <div class="mo-tiles">${tiles.join('')}</div>
+    <div class="mo-g2">${cd('week',mrIc(MR_I.task,'#F1E8FA','#6A3F8C'),'Today and this week','pickups, feed, jobs, weather',`<div class="mo-week">${week}</div>`)}
+      ${cd('feed',mrIc('<path d="M4 20h16M6 20V9l6-5 6 5v11"/><path d="M10 20v-6h4v6"/>','#DFF4EF','#0B6E5D'),'Feed','to clean-out',feed,'<button type="button" class="mr-link mo-lk" data-mo-go="feed" title="Open Feed Balance">Feed Balance</button>')}</div>
+    ${cd('sheds',mrIc(MR_I.shed,'#E4EEFA','#2E5E99'),'Every shed right now',sk?'live from SKOV':'SKOV not read today',`<div class="mr-tw"><table class="mo-tab"><thead>${head}</thead><tbody>${shedRows}</tbody></table></div>`)}
+    <div class="mo-g2">${cd('crew',mrIc(MR_I.task,'#FFF1D6','#9A6200'),'Crew and jobs','today',crewHtml,'<button type="button" class="mr-link mo-lk" data-mr-go="tasks" title="Open today in Tasks">Tasks</button>')}${wxCard}</div>
+  </div>`;
+}
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-mo-go="feed"]');if(!g)return;if(typeof rsClose==='function')rsClose();try{const b=document.getElementById('toolsCompareBtn');if(b)b.click();else if(typeof openCompareModal==='function')openCompareModal([1,2,3,4]);}catch(er){}});
+(function(){const st=document.createElement('style');st.id='moCss';st.textContent=`
+.mo{display:flex;flex-direction:column;gap:16px;padding:16px 20px}
+.mo-say{font-size:16px!important;line-height:1.55}
+.mo-k{font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mo-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.mo-t{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.mo-t b{font:700 22px Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}.mo-t b small{font-size:13px;font-weight:500;color:var(--muted)}
+.mo-t em{font-style:normal;font-size:12px;color:var(--muted);line-height:1.6}
+.mo-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;font:700 11px Inter,sans-serif;white-space:nowrap}
+.mo-pill.ok{background:rgba(15,138,117,.14);color:#0B6E5D}.mo-pill.warn{background:rgba(240,162,26,.18);color:#7A4E00}.mo-pill.bad{background:rgba(229,72,59,.14);color:#B3261E}
+.mo-g2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.mo-lk{margin-left:8px;min-height:32px}
+.mo-week{display:flex;flex-direction:column}
+.mo-day{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}.mo-day:first-child{border-top:0}
+.mo-day>span{font:700 12px Inter,sans-serif;color:var(--ink);padding-top:4px}
+.mo-evs{display:flex;flex-wrap:wrap;gap:6px}
+.mo-e{display:inline-flex;align-items:center;min-height:26px;padding:2px 10px;border-radius:13px;font-size:12px;border:1px solid var(--line);background:var(--surface-soft);color:var(--ink)}
+.mo-e.pick{background:color-mix(in srgb,#F0A21A 12%,var(--surface));border-color:color-mix(in srgb,#F0A21A 32%,var(--surface))}
+.mo-e.feed{background:color-mix(in srgb,#0F8A75 10%,var(--surface));border-color:color-mix(in srgb,#0F8A75 26%,var(--surface))}
+.mo-e.co,.mo-e.off{background:color-mix(in srgb,#7A4E9E 10%,var(--surface));border-color:color-mix(in srgb,#7A4E9E 28%,var(--surface))}
+.mo-e.hot,.mo-e.bad{background:color-mix(in srgb,#E5483B 9%,var(--surface));border-color:color-mix(in srgb,#E5483B 26%,var(--surface))}
+.mo-ft{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mo-ft>div{border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;border:1px solid transparent}.mo-ft b{font:700 18px Inter,sans-serif;color:var(--ink)}
+.mo-ft .r{background:color-mix(in srgb,#E5483B 9%,var(--surface));border-color:color-mix(in srgb,#E5483B 22%,var(--surface))}
+.mo-ft .b{background:color-mix(in srgb,#5B9BD9 10%,var(--surface));border-color:color-mix(in srgb,#5B9BD9 24%,var(--surface))}
+.mo-ft .a{background:color-mix(in srgb,#F0A21A 11%,var(--surface));border-color:color-mix(in srgb,#F0A21A 28%,var(--surface))}
+.mo-runs{display:flex;flex-direction:column;gap:6px}
+.mo-run{display:grid;grid-template-columns:90px minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:12px}
+.mo-run span{display:flex;align-items:center;gap:6px;color:var(--ink)}.mo-run i{width:10px;height:10px;border-radius:3px}
+.mo-run em{font-style:normal;font-weight:700;text-align:right;color:var(--muted)}.mo-run em.ok{color:#0B6E5D}.mo-run em.warn{color:#9A6200}.mo-run em.bad{color:#B3261E}
+.mo-bar{height:6px;border-radius:3px;background:var(--surface-soft);overflow:hidden}.mo-bar b{display:block;height:100%;border-radius:3px;background:#0F8A75}.mo-bar b.warn{background:#F0A21A}.mo-bar b.bad{background:#D0453A}
+.mo-tab{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.mo-tab th{font:700 10.5px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 0 6px 8px;white-space:nowrap}
+.mo-tab th:first-child,.mo-tab td:first-child{text-align:left;padding-left:0}
+.mo-tab td{padding:6px 0 6px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;color:var(--ink)}
+.mo-tab td small{color:var(--muted)}.mo-tab td.warn{color:#9A6200;font-weight:700}.mo-tab td.mo-next{color:var(--muted);font-size:12px}
+.mo-tab tr.look td{background:color-mix(in srgb,#F0A21A 6%,var(--surface))}
+.mo-sn{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:8px;border:0;background:color-mix(in srgb,var(--pc) 20%,var(--surface));color:var(--ink);font:700 12px Inter,sans-serif;cursor:pointer;margin-right:6px}
+.mo-dot{display:inline-block;width:8px;height:8px;border-radius:4px;vertical-align:1px}.mo-dot.ok{background:#0F8A75}.mo-dot.warn{background:#F0A21A}.mo-dot.bad{background:#D0453A}
+.mo-crew{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.5}.mo-crew b{display:block;color:var(--ink)}.mo-crew span{color:var(--ink)}.mo-crew s{color:var(--muted)}
+body.theme-dark .mo-pill.ok{color:#7FE0C9}body.theme-dark .mo-pill.warn{color:#FFD58A}body.theme-dark .mo-pill.bad{color:#FFB4AA}
+@media (max-width:900px){.mo-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.mo-t:last-child{grid-column:1/-1}.mo-g2{grid-template-columns:1fr}.mo{padding:12px}}
+`;document.head.appendChild(st);})();
 // The new cards replace the old report body; the rest of the report (open, refresh, AI request) stays in ask.js
 if(typeof rsHtml==='function'){rsHtml=function(st,d,R){return mrHtml(st,d,R);};}
 document.addEventListener('click',e=>{
   const m=e.target.closest&&e.target.closest('#rsModal');if(!m)return;
-  const tb=e.target.closest('[data-mr-tab]');if(tb){mrTab=tb.dataset.mrTab==='water'?'water':'report';const inner=document.getElementById('rsInner');if(inner&&typeof rsCur!=='undefined'&&rsCur)inner.innerHTML=mrHtml(rsCur.st,rsCur.d,rsCur.R);const sc=document.getElementById('rsScroll');if(sc)sc.scrollTop=0;const nb=document.querySelector('#rsModal [data-mr-tab="'+mrTab+'"]');if(nb)nb.focus();return;}
+  const tb=e.target.closest('[data-mr-tab]');if(tb){mrTab=['water','overview'].includes(tb.dataset.mrTab)?tb.dataset.mrTab:'report';const inner=document.getElementById('rsInner');if(inner&&typeof rsCur!=='undefined'&&rsCur)inner.innerHTML=mrHtml(rsCur.st,rsCur.d,rsCur.R);const sc=document.getElementById('rsScroll');if(sc)sc.scrollTop=0;const nb=document.querySelector('#rsModal [data-mr-tab="'+mrTab+'"]');if(nb)nb.focus();return;}
   const j=e.target.closest('[data-mr-jump]');if(j){const el=document.getElementById('mr-'+j.dataset.mrJump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return;}
   const s=e.target.closest('[data-mr-shed]');if(s){const id=Number(s.dataset.mrShed);if(typeof rsClose==='function')rsClose();if(typeof gotoPair==='function')gotoPair(Math.ceil(id/2),'overview',id);return;}
   const g=e.target.closest('[data-mr-go="tasks"]');if(g){if(typeof rsClose==='function')rsClose();try{openTasksSection();const go=()=>{try{cwFrame.contentWindow.__cwOpen('today');}catch(er){}};setTimeout(go,300);}catch(er){}}
