@@ -344,7 +344,8 @@ function skovSettingsHtml(){
       ${st.lastErr?`<p class="settings-section-desc skv-err" title="The last time the worker tried to read SKOV">Last try${st.errAt?' '+fmtClock(st.errAt):''}: ${escapeHtml(st.lastErr)}</p>`:''}
       <div class="ai-link-btns"><button type="button" class="set-btn primary" data-skov="test" ${skov.busy?'disabled':''} title="Read SKOV now and update the shed totals">${skov.busy==='refresh'?'Reading…':'Read now'}</button>
       <button type="button" class="set-btn" data-skov="edit" title="Type a new FarmOnline username or password">Change login</button>
-      <button type="button" class="set-btn set-btn-danger${skov.sure==='off'?' on':''}" data-skov="off" title="Forget the login. The saved history stays.">${skov.sure==='off'?'Tap again to disconnect':'Disconnect'}</button></div>`;
+      <button type="button" class="set-btn set-btn-danger${skov.sure==='off'?' on':''}" data-skov="off" title="Forget the login. The saved history stays.">${skov.sure==='off'?'Tap again to disconnect':'Disconnect'}</button></div>
+      ${skovInvHtml()}`;
   }else{
     const site=f.site||(st&&st.site)||'';
     body=`<div class="skv-form">
@@ -358,6 +359,20 @@ function skovSettingsHtml(){
     <p class="settings-section-desc">Takes each shed’s dead and culled straight from your SKOV controllers, every hour. Mortality then fills in by itself and keeps a day-by-day history.</p>
     ${how}<div id="skovBody">${body}</div></div>`;
 }
+// What SKOV has (2026-12-14, the user: 'add the check'): every value the controllers fill in at one shed, by topic,
+// so we know what else the farm's SKOV data could be used for (silo weights, scales, CO₂, gas, alarms…). Read only.
+function skovInvHtml(){
+  const v=skov.inv,busy=skov.busy==='inv';
+  const head=`<div class="skv-inv-h"><div><b>What SKOV has</b><span>${v&&v.at?`Shed ${escapeHtml(v.shed||'')}${v.others&&v.others.length?' + '+escapeHtml(v.others.join(', ')):''} · ${v.filled} values filled in${v.zero?`, ${v.zero} reading 0`:''}${v.names?` (of ${Number(v.names).toLocaleString()} SKOV names)`:''} · checked ${escapeHtml(fmtShortNoYear(new Date(v.at))+' '+fmtClock(v.at))}`:'Lists every value your controllers fill in, sorted by topic. Read only.'}</span></div>
+    <button type="button" class="set-btn" data-skov="inv" ${skov.busy?'disabled':''} title="Ask SKOV which values your controllers fill in (about 25 quick reads, nothing is changed)">${busy?'Checking…':v?'Check again':'Check what’s available'}</button>${v&&v.groups?`<button type="button" class="set-btn" data-skov="invcopy" title="Copy the whole list as text, to paste in a message">Copy list</button>`:''}</div>`;
+  if(skov.invErr&&!v)return `<div class="skv-inv">${head}<p class="settings-section-desc skv-err">${escapeHtml(skov.invErr)}</p></div>`;
+  if(!v||!v.groups)return `<div class="skv-inv">${head}</div>`;
+  const g=v.groups.map(x=>{const on=x.list.filter(i=>!i.z).length,z=x.list.length-on;
+    return `<details class="skv-inv-g"><summary title="Show the values in ${escapeAttr(x.t)}"><b>${escapeHtml(x.t)}</b><span>${on} filled in${z?` · ${z} at 0`:''}</span></summary><div class="skv-inv-l">${x.list.map(i=>`<div class="${i.z?'z':''}" title="${escapeAttr(i.n+(i.c?' · '+i.c:'')+(i.w?' · '+i.w:''))}"><span>${escapeHtml(i.n)}${i.w?` <em>${escapeHtml(i.w)}</em>`:''}</span><b>${escapeHtml(i.v)}${i.u?' '+escapeHtml(i.u):''}</b></div>`).join('')}</div></details>`;}).join('');
+  return `<div class="skv-inv">${head}${v.stale?`<p class="settings-section-desc skv-err">Showing the last check: ${escapeHtml(v.error||'')}</p>`:''}${g}</div>`;
+}
+function skovInvText(){const v=skov.inv;if(!v||!v.groups)return '';
+  return [`SKOV values · Shed ${v.shed} · ${v.filled} filled in, ${v.zero} at 0 · ${new Date(v.at).toLocaleString('en-AU')}`].concat(...v.groups.map(x=>['',`## ${x.t}`].concat(x.list.map(i=>`${i.n}${i.w?' ['+i.w+']':''} = ${i.v}${i.u?' '+i.u:''}${i.z?' (0)':''}`)))).join('\n');}
 function skovSetupHelp(){return `<p class="settings-section-desc">Set up once: paste <b>workers/farm-skov.js</b> into a new Cloudflare worker named <b>farm-skov</b>, add the secret <b>SKOV_SECRET</b> (from .private/skov-secret.txt), the KV storage <b>SKOV</b>, the sync server’s <b>KEYS</b>, and a Cron Trigger <b>5 * * * *</b>.</p>`;}
 function skovRefreshSettings(){const c=document.getElementById('skovCard');if(c&&!(document.activeElement&&c.contains(document.activeElement)&&document.activeElement.matches('input')))c.outerHTML=skovSettingsHtml();}
 async function skovAct(what){
@@ -365,6 +380,12 @@ async function skovAct(what){
   if(what==='edit'){skov.editing=true;skov.sure='';skov.form={site:skov.st&&skov.st.site||'',user:'',pass:''};skovRefreshSettings();return;}
   if(what==='cancel'){skov.editing=false;skov.form={site:'',user:'',pass:''};skovRefreshSettings();return;}
   if(what==='test'){await skovRefresh(true);skovLoadStatus();return;}
+  if(what==='inv'){skov.busy='inv';skov.invErr='';skovRefreshSettings();const r=await skovCall('inventory',{refresh:!!skov.inv});skov.busy='';
+    if(r.status===200&&r.j&&r.j.groups){skov.inv=r.j;showToast(`SKOV check done · ${r.j.filled} values filled in.`);}
+    else if(r.status===200&&r.j&&r.j.connected===false)skov.invErr='Connect SKOV first.';
+    else{skov.invErr=r.status===400?'Paste the new farm-skov worker into Cloudflare first (it has the check).':skovErrText(r);showToast(skov.invErr,true);}
+    skovRefreshSettings();return;}
+  if(what==='invcopy'){const t=skovInvText();try{await navigator.clipboard.writeText(t);showToast('List copied. Paste it in a message.');}catch(e){showToast('Could not copy on this device.',true);}return;}
   if(what==='off'){
     if(skov.sure!=='off'){skov.sure='off';skovRefreshSettings();return;}
     skov.busy='off';const r=await skovCall('disconnect');skov.busy='';skov.sure='';

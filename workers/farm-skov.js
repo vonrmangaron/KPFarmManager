@@ -11,6 +11,10 @@
 //              water meter 1, birds dead and birds culled per day, from SKOV's own history (back to day 1 of the batch).
 //              SKOV stamps a day's total at the midnight that ends it, so the value stamped 11 Dec 00:00 is 10 Dec's.
 //              Kept here for 6 hours. Three calls a shed (24 for 8 sheds), under the 50-call limit of a worker run.
+//   inventory  { farm, refresh? }          → { at, shed, names, filled, zero, groups:[{ k, t, list:[{ n, v, u, c, z }] }] }
+//              What your controllers fill in (2026-12-14, the user: 'add the check'): every value SKOV has at one shed
+//              (asked group by group) plus the alarm unit, sorted into topics (silos, scales, water, climate, air,
+//              heating, light, alarms…). Read only. About 25 FarmOnline calls; kept an hour (refresh asks again).
 //   climate    { farm, from }              → { at, from, v:1, tmax:{ "1":{ day: °C } }, tmin:{…}, tair:{…}, hmax:{…} }
 //              per day: max and min temperature as the birds feel it (Sensed), max house temperature, max humidity.
 //              For the Daily shed card's missed days. Asked in SKOV's climate group (tried on one shed first, then the
@@ -68,6 +72,7 @@ async function getJson(kv, k) { const v = await kv.get(k); try { return v ? JSON
 const putJson = (kv, k, v) => kv.put(k, JSON.stringify(v));
 const loginKey = farm => `login:${farm}`, nowKey = farm => `now:${farm}`, histKey = farm => `hist:${farm}`, waterKey = farm => `water:${farm}`;
 const WATER_KEEP_MS = 6 * 3600e3;
+const invKey = farm => `inv:${farm}`;
 const climateKey = farm => `climate:${farm}`, cardsKey = farm => `cards:${farm}`, cardKeyKey = farm => `cardkey:${farm}`;
 const CARD_KEEP_DAYS = 21, CARD_MAX_BODY = 96 * 1024;
 
@@ -329,6 +334,56 @@ async function cardRole(request, env, farm) {
   return !!(key && rec && rec.hash && rec.hash === await sha256(key));
 }
 
+// ---------- What SKOV has (inventory) ----------
+const INV_GROUPS = [
+  ['alarm', 'Alarms', /alarm|alert|fail|fault|error|warn/i],
+  ['silo', 'Silos, feed and weighing', /silo|feed|auger|hopper|pan\b/i],
+  ['weight', 'Bird scales and weights', /weight|scale|gain|uniform|cv\b/i],
+  ['water', 'Water', /water|drink|nipple|flow/i],
+  ['heat', 'Heating, gas and energy', /heater|heating|gas|energy|power|kwh|fuel|boiler|radiant/i],
+  ['air', 'CO₂, ammonia and air quality', /co2|nh3|ammon|oxygen|dust|airq/i],
+  ['vent', 'Ventilation, fans and pressure', /vent|fan|inlet|tunnel|cool|pad|airflow|curtain|chimney|pressure|speed/i],
+  ['hum', 'Humidity', /humid|\brh\b/i],
+  ['temp', 'Temperature', /temp|sensed/i],
+  ['light', 'Lighting', /light|lux|dim|dark|dawn|dusk/i],
+  ['birds', 'Birds and mortality', /bird|dead|cull|mortal|stock|alive|hatch|removed|day|batch|age/i],
+  ['other', 'Other', /./]];
+const catName = c => typeof c === 'string' ? c : c && (c.Name || c.Id) || '';
+async function inventory(env, farm) {
+  const rec = await getJson(env.SKOV, loginKey(farm));
+  if (!rec) { const e = new Error('Not connected to SKOV'); e.notConnected = true; throw e; }
+  let login;
+  try { login = await unseal(env, farm, rec.box); } catch (e) { throw new Error('The saved login could not be opened (SKOV_SECRET changed?). Connect again.'); }
+  const [locs, infos] = await Promise.all([skovGet(rec.site, login, 'locations'), skovGet(rec.site, login, 'keyinfos').catch(() => [])]);
+  const ids = shedsFrom(locs), shedLocs = Object.keys(ids).sort((a, b) => ids[a] - ids[b]), loc = shedLocs[0];
+  if (!loc) throw new Error('No sheds found in FarmOnline');
+  const others = [];   // the alarm unit and anything else that isn't a shed
+  (function walk(list) { (list || []).forEach(l => { if (l && l.Id && !ids[l.Id] && !(l.Children && l.Children.length)) others.push({ id: l.Id, name: clip(l.Name, 40) }); if (l && l.Children) walk(l.Children); }); })(locs);
+  const info = {}, cats = new Set();
+  (Array.isArray(infos) ? infos : []).forEach(x => { const n = x && (x.Name || x.name); if (!n) return; const c = catName(x.Category || x.CategoryName || x.category); if (c) cats.add(c);
+    info[n] = { u: clip(x.Unit || x.UnitName || x.unit || '', 12), c }; });
+  const catList = ['', ...[...cats].slice(0, 24)];
+  if (cats.size === 0) catList.push('ClimateCategory', 'BroilerProdCategory');
+  const reads = catList.map(c => skovGet(rec.site, login, 'keyvalues?Location=' + loc + (c ? '&category=' + encodeURIComponent(c) : '')).then(r => ({ c, r })).catch(() => ({ c, r: [] })));
+  others.slice(0, 2).forEach(o => reads.push(skovGet(rec.site, login, 'keyvalues?Location=' + o.id).then(r => ({ c: '', r, where: o.name })).catch(() => ({ c: '', r: [], where: o.name }))));
+  const seen = new Map();
+  for (const { c, r, where } of await Promise.all(reads)) for (const v of Array.isArray(r) ? r : []) {
+    const k = v && v.Keyinfo && v.Keyinfo.Name; if (!k) continue;
+    const key = (where || '') + '|' + k; if (seen.has(key)) continue;
+    const raw = v.Value != null && v.Value !== '' ? v.Value : v.RawValue;
+    if (raw == null || String(raw).trim() === '') continue;
+    const z = num(raw) === 0 || /^(off|false|0(\.0+)?)$/i.test(String(raw).trim());
+    seen.set(key, { n: clip(k, 70), v: clip(String(raw), 32), u: (info[k] && info[k].u) || clip(v.Keyinfo.Unit || '', 12), c: clip(c || (info[k] && info[k].c) || catName(v.Keyinfo.Category), 30), z, w: where || '' });
+  }
+  const groups = INV_GROUPS.map(([k, t]) => ({ k, t, list: [] }));
+  for (const x of seen.values()) { const g = INV_GROUPS.findIndex(([, , re]) => re.test(x.n)); groups[g < 0 ? groups.length - 1 : g].list.push(x); }
+  groups.forEach(g => { g.list.sort((a, b) => (a.z - b.z) || a.n.localeCompare(b.n)); g.list = g.list.slice(0, 200); });
+  const all = [...seen.values()];
+  const out = { at: Date.now(), shed: ids[loc], others: others.slice(0, 2).map(o => o.name), names: Object.keys(info).length || null, cats: catList.filter(Boolean),
+    filled: all.filter(x => !x.z).length, zero: all.filter(x => x.z).length, groups: groups.filter(g => g.list.length) };
+  await putJson(env.SKOV, invKey(farm), out);
+  return out;
+}
 async function status(env, farm) {
   const rec = await getJson(env.SKOV, loginKey(farm));
   if (!rec) return { connected: false };
@@ -376,7 +431,7 @@ async function handle(request, env, ctx) {
     try { await readFarm(env, farm); } catch (e) {}
     return { s: 200, b: { ok: true, ...(await status(env, farm)) } };
   }
-  if (action === 'disconnect') { await env.SKOV.delete(loginKey(farm)); await env.SKOV.delete(nowKey(farm)); await env.SKOV.delete(waterKey(farm)); await env.SKOV.delete(climateKey(farm)); return { s: 200, b: { ok: true, connected: false } }; }
+  if (action === 'disconnect') { await env.SKOV.delete(loginKey(farm)); await env.SKOV.delete(nowKey(farm)); await env.SKOV.delete(waterKey(farm)); await env.SKOV.delete(climateKey(farm)); await env.SKOV.delete(invKey(farm)); return { s: 200, b: { ok: true, connected: false } }; }
   if (action === 'now') {
     const last = await getJson(env.SKOV, nowKey(farm));
     const age = last ? Date.now() - last.at : Infinity;
@@ -391,6 +446,12 @@ async function handle(request, env, ctx) {
     catch (e) { return e.notConnected ? { s: 200, b: { connected: false } } : { s: 502, b: { error: clip(e.message, 200) } }; }
   }
   if (action === 'history') return { s: 200, b: (await getJson(env.SKOV, histKey(farm))) || { start: null, days: {} } };
+  if (action === 'inventory') {
+    const last = await getJson(env.SKOV, invKey(farm));
+    if (last && !b.refresh && Date.now() - last.at < 3600e3) return { s: 200, b: last };
+    try { return { s: 200, b: await inventory(env, farm) }; }
+    catch (e) { if (e.notConnected) return { s: 200, b: { connected: false } }; if (last) return { s: 200, b: { ...last, stale: true, error: clip(e.message, 200) } }; return { s: 502, b: { error: clip(e.message, 200) } }; }
+  }
   if (action === 'climate') {
     try { return { s: 200, b: await climateHistory(env, farm, b.from) }; }
     catch (e) { return e.notConnected ? { s: 200, b: { connected: false } } : { s: 502, b: { error: clip(e.message, 200) } }; }

@@ -8096,6 +8096,22 @@ body.theme-dark.dl-dragging #compareFeedModal tr.dl-over td.dl-cell::after{color
 .skv-st span{display:block;font:700 12px Inter,sans-serif;color:var(--muted)}
 .skv-st b{font:500 14px Inter,sans-serif;word-break:break-word}
 .skv-err{color:var(--danger)!important}
+.skv-inv{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.skv-inv-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.skv-inv-h>div{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.skv-inv-h b{font:700 14px Inter,sans-serif}.skv-inv-h span{font-size:13px;color:var(--muted)}
+.skv-inv-g{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.skv-inv-g summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;cursor:pointer;list-style:none}
+.skv-inv-g summary::-webkit-details-marker{display:none}
+.skv-inv-g summary::after{content:'';width:8px;height:8px;margin-left:4px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+.skv-inv-g[open] summary::after{transform:rotate(-135deg)}
+.skv-inv-g summary b{font:700 14px Inter,sans-serif}.skv-inv-g summary span{margin-left:auto;font-size:13px;color:var(--muted)}
+.skv-inv-l{display:flex;flex-direction:column;padding:0 16px 8px;max-height:360px;overflow:auto}
+.skv-inv-l>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.skv-inv-l span{min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.skv-inv-l em{font-style:normal;color:var(--muted)}
+.skv-inv-l b{flex:none;font:700 13px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+.skv-inv-l .z{color:var(--muted)}.skv-inv-l .z b{font-weight:500}
 
 .skv-tab:focus-visible,.skv-btn:focus-visible,.skv-ed:focus-visible,.skv-src:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .skv-btn.pri{background:var(--primary);border-color:var(--primary);color:#16191B}
