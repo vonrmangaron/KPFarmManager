@@ -3643,9 +3643,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   /* Readings (2026-12-14): the editor rows and the task window (fields themselves: js/readings.js) */
   .detail-reads{ display:flex; flex-direction:column; gap:12px; }
   .detail-reads[hidden]{ display:none; }
-  .rd-past{ display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
-  .rd-csv{ margin-left:auto; min-height:36px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12px Inter,system-ui,sans-serif; cursor:pointer; transition:border-color .15s; }
-  .rd-csv:hover{ border-color:#F0A21A; }
+  .trd-past{ display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
+  .trd-csv{ margin-left:auto; min-height:36px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12px Inter,system-ui,sans-serif; cursor:pointer; transition:border-color .15s; }
+  .trd-csv:hover{ border-color:#F0A21A; }
   .rde-hint{ margin:-2px 0 8px; font-size:12px; color:var(--muted); }
   .rde-list{ display:flex; flex-direction:column; gap:8px; container-type:inline-size; }
   .rde-fl{ display:flex; flex-direction:column; gap:4px; margin:0; min-width:0; }
@@ -7520,14 +7520,14 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     box.hidden = false;
     box.innerHTML = RD.fieldsHtml(tasks, t) + rdPastHtml(t);
   }
-  const rdPastHtml = t=> `<div class="rd-past"><div class="rd-head"><span class="rd-title">Past readings</span><button type="button" class="rd-csv" data-rd-csv="${escapeHtmlAttr(t.id)}" title="Download every day's readings of this task as a CSV file">Export CSV</button></div>${RD.historyHtml(tasks, t)}</div>`;
+  const rdPastHtml = t=> `<div class="trd-past"><div class="trd-head"><span class="trd-title">Past readings</span><button type="button" class="trd-csv" data-rd-csv="${escapeHtmlAttr(t.id)}" title="Download every day's readings of this task as a CSV file">Export CSV</button></div>${RD.historyHtml(tasks, t)}</div>`;
   const rdSaveTimers = {};
   function rdSave(tid, rid, raw, now){
     const t = tasks.find(x=> x.id === tid); if(!t) return;
     const r = RD.set(t, rid, raw, managerName() || 'Manager'); if(!r) return;
     RD.refresh($('#detailReads'), tasks, t);
     clearTimeout(rdSaveTimers[tid + rid]);
-    const go = ()=>{ const ps = document.querySelector('#detailReads .rd-past'); if(ps && detailTaskId === tid) ps.outerHTML = rdPastHtml(t);
+    const go = ()=>{ const ps = document.querySelector('#detailReads .trd-past'); if(ps && detailTaskId === tid) ps.outerHTML = rdPastHtml(t);
       addHistory('Reading', `${taskLabel(t)} · ${r.n} ${r.v == null ? 'cleared' : RD.fmt(r.v) + (r.u ? ' ' + r.u : '')}`); persist(); renderAll(); };
     if(now) go(); else rdSaveTimers[tid + rid] = setTimeout(go, 1200);
   }
@@ -7544,7 +7544,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   });
   document.addEventListener('keydown', (e)=>{
     if(e.key !== 'Enter' || !(e.target.dataset && e.target.dataset.rdIn)) return;
-    e.preventDefault(); const all = [...document.querySelectorAll('#detailReads .rd-in')], i = all.indexOf(e.target);
+    e.preventDefault(); const all = [...document.querySelectorAll('#detailReads .trd-in')], i = all.indexOf(e.target);
     if(all[i + 1]) all[i + 1].focus(); else e.target.blur();
   });
   document.addEventListener('click', (e)=>{
@@ -7554,7 +7554,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const x = e.target.closest && e.target.closest('[data-rde-x]');
     if(x){ e.preventDefault(); editingReads.splice(Number(x.dataset.rdeX), 1); renderReadEditor(); return; }
     const o = e.target.closest && e.target.closest('[data-rd-open]');
-    if(o){ e.preventDefault(); e.stopPropagation(); openTaskDetailModal(o.dataset.rdOpen); setTimeout(()=>{ const i = document.querySelector('#detailReads .rd-in:placeholder-shown'); if(i) i.focus(); }, 250); return; }
+    if(o){ e.preventDefault(); e.stopPropagation(); openTaskDetailModal(o.dataset.rdOpen); setTimeout(()=>{ const i = document.querySelector('#detailReads .trd-in:placeholder-shown'); if(i) i.focus(); }, 250); return; }
     const c = e.target.closest && e.target.closest('[data-rd-csv]');
     if(c){ e.preventDefault(); const t = tasks.find(y=> y.id === c.dataset.rdCsv); if(!t) return;
       const blob = new Blob([RD.csv(tasks, t)], { type:'text/csv' }), url = URL.createObjectURL(blob), l = document.createElement('a');

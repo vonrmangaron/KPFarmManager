@@ -997,7 +997,7 @@
   @keyframes vsUp{ from{ transform:translateY(40px); } to{ transform:none; } }
   @media (prefers-reduced-motion:reduce){ .vs-ov.open, .vs-sheet{ animation:none; } }
   .vs-rd{ overflow:auto; padding-bottom:8px; }
-  .vs-rd .rd-box{ border-top:0; }
+  .vs-rd .trd-box{ border-top:0; }
   .vs-donebtn{ margin-top:8px; min-height:48px; border-radius:8px; border:0; background:#F0A21A; color:#16191B; font:700 15px Inter,system-ui,sans-serif; cursor:pointer; transition:opacity .15s; }
   .vs-donebtn.wait{ opacity:.5; }
   @media (min-width:700px){ .vs-ov{ align-items:center; } .vs-sheet{ border-radius:20px; max-height:80vh; } }
@@ -2858,7 +2858,7 @@
       ov.addEventListener('input', (e)=>{ const ri = e.target.dataset && e.target.dataset.rdIn; if(!ri) return; if(!ghPath){ showToast(t('connectToSave'), true); return; } const [tid, rid] = ri.split('|'); setReadingLocal(tid, rid, e.target.value, false); });
       ov.addEventListener('change', (e)=>{ const ri = e.target.dataset && e.target.dataset.rdIn; if(!ri || !ghPath) return; const [tid, rid] = ri.split('|'); setReadingLocal(tid, rid, e.target.value, true); });
       ov.addEventListener('keydown', (e)=>{ if(e.key !== 'Enter' || !(e.target.dataset && e.target.dataset.rdIn)) return; e.preventDefault();
-        const all = [...ov.querySelectorAll('.rd-in')], i = all.indexOf(e.target); if(all[i + 1]) all[i + 1].focus(); else e.target.blur(); });
+        const all = [...ov.querySelectorAll('.trd-in')], i = all.indexOf(e.target); if(all[i + 1]) all[i + 1].focus(); else e.target.blur(); });
     }
     vsRender(); ov.classList.add('open'); document.body.classList.add('vs-lock');
   }
@@ -2867,7 +2867,7 @@
     const ov = $('#vsSheet'); if(!ov || !vsId) return;
     const tk = tasks.find(x=> x.id === vsId); if(!tk || (!(tk.subs || []).length && !RD.has(tk))){ vsClose(); return; }
     // typing a reading: leave the boxes alone (keyboard stays up), just refresh the hints
-    if(!arguments[0] && ov.contains(document.activeElement) && document.activeElement.classList.contains('rd-in')){ RD.refresh(ov, tasks, tk); vsDoneBtn(tk); return; }
+    if(!arguments[0] && ov.contains(document.activeElement) && document.activeElement.classList.contains('trd-in')){ RD.refresh(ov, tasks, tk); vsDoneBtn(tk); return; }
     if(!(tk.subs || []).length){ vsRenderReads(ov, tk); return; }
     const a = subsShown(tk.subs), d = a.filter(x=> x.done).length, all = tk.status === 'done';
     const keep = ov.querySelector('.vs-list') ? ov.querySelector('.vs-list').scrollTop : 0;

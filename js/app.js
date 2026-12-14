@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-fh-add]')){fhFormOpen=true;fhEditId=null;renderSettingsDrawerBody();return;}
     const fkTog=e.target.closest('[data-fk-toggle]');
-    if(fkTog){if(fkTog.dataset.fkToggle==='how')fkHowOpen=!fkHowOpen;else fkFeedOpen=!fkFeedOpen;render();return;}
+    if(fkTog){const w=fkTog.dataset.fkToggle;if(w==='how')fkHowOpen=!fkHowOpen;else if(w==='today')fkTodayOpen=!fkTodayOpen;else fkFeedOpen=!fkFeedOpen;render();return;}
     const dinBtn=e.target.closest('[data-delin]');if(dinBtn){setDeliveryIn(Number(dinBtn.dataset.delin),dinBtn.dataset.val==='1');return;}
     const ssBtn=e.target.closest('[data-silo-set]');
     if(ssBtn){changeSiloSetting(ssBtn.dataset.siloSet,Number(ssBtn.dataset.step));return;}

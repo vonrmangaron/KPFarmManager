@@ -117,9 +117,9 @@ function renderGrowthChartSvg() {
       <text x="${(tipX+6).toFixed(1)}" y="${(tipY+28).toFixed(1)}" font-size="12" font-weight="700" fill="var(--tooltip-ink)">${lastActual.kg.toFixed(3)} kg</text>`;
   })() : '';
 
-  return `<div class="dash-card">
+  return `<div class="dash-card db-card db-growth">
     <div class="dash-card-head">
-      <h2 class="dash-card-title">Growth vs ${growthStd()==='ross'?'Ross 308':'free-range standard'}</h2>
+      ${dbIcon('grow','green')}<h2 class="dash-card-title">Growth vs ${growthStd()==='ross'?'Ross 308':'free-range standard'}</h2>
       <div style="display:flex;gap:16px;align-items:center;font-size:11px;color:var(--muted)">
         <span style="display:flex;align-items:center;gap:5px"><span style="width:18px;height:2.5px;background:var(--primary-dark);border-radius:2px;display:inline-block"></span>${alwLineLabel}</span>
         ${frPath ? `<span style="display:flex;align-items:center;gap:5px" title="Ross 308 shape from a 44 g chick, reaching 2.45 kg at day ${frCageTarget()}"><span style="width:18px;height:2.5px;background:#2E9E6B;border-radius:2px;display:inline-block"></span>Free range (2.45 kg at day ${frCageTarget()})</span>` : ''}
@@ -862,12 +862,12 @@ function dashPairCardsHtml(){
           <div class="rd-sl"><span>Expected leftover</span><b class="${p.leftover != null && p.leftover < 0 ? 'warn' : ''}">${p.leftover == null ? '—' : p.leftover < 0 ? 'short ' + fmtTonnesAlways(-p.leftover) : '≈ ' + fmtTonnesAlways(p.leftover)}</b></div></div>`;
       foot = p.next ? `<span>Next load</span><b>${d(dateOnly(p.next.date))} · ${fmtTonnesAlways(Number(p.next.splitKg[p.g]) || 0)}</b>` : `<span>No loads booked</span>${p.closed ? `<b>${p.sheds.filter(x => x.closed).map(x => 'Shed ' + x.id).join(', ')} closed</b>` : ''}`;
     }
-    return `<div class="rd-pc"><div class="rd-pc-top" style="background:var(--pair${p.g})"></div><div class="rd-pc-in">
+    return `<div class="rd-pc" style="--pc:var(--pair${p.g})"><div class="rd-pc-top" style="background:var(--pair${p.g})"></div><div class="rd-pc-in">
       <div class="rd-pc-h"><span class="rd-pc-av" style="background:var(--pair${p.g})" aria-hidden="true">${pairShort(p.g)}</span><button type="button" class="rd-pc-name" data-tab="g${p.g}" title="Open ${escapeAttr(pairLabel(p.g))}">${escapeHtml(pairLabel(p.g))}</button>${st}</div>${mid}</div>
       <div class="rd-pc-ft">${foot}</div></div>`;
   }).join('');
   if (!cards) return '';
-  return `<section class="rd-sec"><div class="rd-sec-h"><h2>Pairs</h2><span>birds, weight and feed per pair</span></div><div class="rd-pairs">${cards}</div></section>`;
+  return `<section class="rd-sec db-sec"><div class="db-head">${dbIcon('pair','blue')}<h2>Pairs</h2><span>tap a pair for its sheds, feed and pickups</span></div><div class="rd-pairs">${cards}</div></section>`;
 }
 function dashFeedStripHtml(){
   const today = dateOnly(new Date());
@@ -881,11 +881,24 @@ function dashFeedStripHtml(){
   const WD = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
   const nextHtml = next ? (() => { const dd = dateOnly(next.date), gs = [1,2,3,4].filter(g => Number(next.splitKg && next.splitKg[g]) > 0);
     return `<div class="rd-dl"><div class="rd-date"><span>${WD[dd.getDay()]}</span><b>${dd.getDate()}</b></div><div><b>${fmtTonnesAlways(next.actualKg != null ? next.actualKg : next.plannedKg)} ${escapeHtml(feedTypeLabel(next.feedType).toLowerCase())}</b><span class="rd-s">${gs.map(g => `${pairShort(g)}: ${fmtTonnesAlways(Number(next.splitKg[g]))}`).join(' · ')}</span></div></div>`; })() : '<span class="rd-s">No loads booked</span>';
-  return `<section class="rd-card rd-feed">
-    <div><span class="rd-k">Still to order</span><div class="rd-big">${fo ? fmtTonnesAlways(fo.expected) : '0 t'}</div><span class="rd-s">${short.length ? `<b class="warn">${escapeHtml(short.map(p => pairShort(p.g)).join(', '))} tight</b>` : fo && fo.expected > 0 ? `${fmtTonnesAlways(fo.safe)} if no more pickups` : 'booked loads cover it'}</span></div>
-    <div><span class="rd-k">In silos now</span><div class="rd-big">${fmtTonnesAlways(inSilos)}</div><span class="rd-s">latest readings${infos.some(p => !p.open.length && p.lo) ? ' + leftovers' : ''}</span></div>
-    <div><span class="rd-k">Expected leftover</span><div class="rd-big">≈ ${fmtTonnesAlways(left)}</div><span class="rd-s">carries over to the next batch</span></div>
-    <div><span class="rd-k">Next load</span>${nextHtml}<span class="rd-feed-acts"><button class="rd-link" id="siloFromDash" type="button">Silos</button><button class="rd-link" data-open-loads-modal type="button">All loads</button></span></div>
+  // One Feed card beside the batch result (2026-12-14 redesign): the totals as tinted tiles, the next load, and when each
+  // pair's silos run out (it used to be spread over the pair cards and a strip)
+  const runs = infos.filter(p => p.open.length).sort((x, y) => (x.runsOut ? x.runsOut.getTime() : 9e15) - (y.runsOut ? y.runsOut.getTime() : 9e15));
+  const runRows = runs.map(p => { const days = p.runsOut ? daysBetween(today, p.runsOut) : null, tone = days == null ? (p.stock == null ? '' : 'ok') : days <= 3 ? 'bad' : days <= 7 ? 'warn' : 'ok';
+    const pct = p.stock != null && p.cap > 0 ? Math.max(2, Math.min(100, p.stock / p.cap * 100)) : 0;
+    return `<div class="db-run" style="--pc:var(--pair${p.g})" title="${escapeAttr(`${pairLabel(p.g)}: ${p.stock != null ? fmtTonnesAlways(Math.max(0, p.stock)) + ' in silos' : 'no silo reading'}${p.leftover != null ? ` · expected leftover ${p.leftover < 0 ? 'short ' + fmtTonnesAlways(-p.leftover) : fmtTonnesAlways(p.leftover)}` : ''}`)}"><span><i></i>${escapeHtml(pairLabel(p.g))}</span><div class="db-sbar"><b class="${tone}" style="width:${pct.toFixed(0)}%"></b></div><em class="${tone}">${p.stock == null ? 'no reading' : p.runsOut ? escapeHtml(fmtShortNoYear(p.runsOut)) : 'lasts'}</em></div>`; }).join('');
+  const fpb = (() => { try { const t = computeFarmTotals(); return t && t.hasData && t.birdsAtHarvest > 0 ? t.totalFeed / t.birdsAtHarvest : null; } catch (e) { return null; } })();
+  return `<section class="db-card db-feed">
+    <div class="db-head">${dbIcon('feed','green')}<h2>Feed</h2><span>all ${SHED_COUNT} sheds</span><button class="db-link" data-open-loads-modal type="button" title="Every feed load, booked and delivered">All loads</button></div>
+    <div class="db-ftiles">
+      <div class="red"><span class="db-k">Still to order</span><b>${fo ? fmtTonnesAlways(fo.expected) : '0 t'}</b><em>${short.length ? `${escapeHtml(short.map(p => pairShort(p.g)).join(', '))} tight` : fo && fo.expected > 0 ? `${fmtTonnesAlways(fo.safe)} if no more pickups` : 'booked loads cover it'}</em></div>
+      <div class="blue"><span class="db-k">In silos now</span><b>${fmtTonnesAlways(inSilos)}</b><em>latest readings${infos.some(p => !p.open.length && p.lo) ? ' + leftovers' : ''}</em></div>
+      <div class="green"><span class="db-k">Expected leftover</span><b>≈ ${fmtTonnesAlways(left)}</b><em>carries to the next batch</em></div>
+      <div class="amber"><span class="db-k">Feed per bird</span><b>${fpb != null ? fpb.toFixed(2) + ' kg' : '—'}</b><em>at harvest</em></div>
+    </div>
+    ${next ? `<div class="db-next">${nextHtml}</div>` : '<p class="db-mut">No feed loads booked.</p>'}
+    ${runRows ? `<span class="db-k">Silos run out</span><div class="db-runs">${runRows}</div>` : ''}
+    <div class="db-btns"><button class="db-btn" id="siloFromDash" type="button" title="Silo readings and the forecast">Silos</button></div>
   </section>`;
 }
 function renderGroupStatusGrid() {
@@ -971,7 +984,7 @@ function renderCleanoutDashCard(){
     totBirds+=co.birdsAll;totKg+=co.totalKgAll;finBirds+=co.finalBirds;finKg+=co.finalBirds*co.finalKg;
     const fb=co.endSrc!=='clean-out date';if(fb)anyFallback=true;
     const when=co.daysToEnd>0?`${co.daysToEnd}d left`:co.daysToEnd===0?'today':'done';
-    return `<tr${co.daysToEnd<0?' class="dco-past"':''}><td class="shed-name-cell">Shed ${shed.id}</td>
+    return `<tr${co.daysToEnd<0?' class="dco-past"':''} style="--pc:var(--pair${Math.floor(farmData.sheds.indexOf(shed)/2)+1})"><td class="shed-name-cell"><span class="db-sn">${shed.id}</span>Shed ${shed.id}</td>
       ${nowCells}
       <td class="dco-co">${dcoDateCell(shed,co,fb)}<div class="dco-birds">D${co.cleanAge} · ${when}</div></td>
       <td class="num">${co.finalKg?co.finalKg.toFixed(3):'—'} <span class="dco-sub">kg</span><div class="dco-birds">${co.finalBirds.toLocaleString()} birds</div></td>
@@ -984,8 +997,8 @@ function renderCleanoutDashCard(){
   const avgAll=totBirds>0?totKg/totBirds:0,avgFin=finBirds>0?finKg/finBirds:0;
   const open=sheds.filter(s=>!finalPickupOf(s));
   const setAll=open.length>1?`<tbody class="dco-setall"><tr><td class="shed-name-cell">All</td><td colspan="2"></td><td colspan="5"><div class="dco-setall-row"><input type="date" class="dco-date" id="dcoSetAllDate" aria-label="Clean-out date for all sheds"><button type="button" class="btn-secondary dco-setall-btn" id="dcoSetAllBtn">Set all ${open.length} sheds</button></div></td></tr></tbody>`:'';
-  return `<div class="dash-card dash-cleanout">
-    <div class="dash-card-head"><h2 class="dash-card-title">Shed forecast until clean-out</h2><span class="dco-head-sub">Today, then the outlook to each shed's clean-out</span><button class="dash-card-action" data-tab="g1" type="button">All sheds</button></div>
+  return `<div class="dash-card dash-cleanout db-card">
+    <div class="db-head">${dbIcon('shed','purple')}<h2>Sheds until clean-out</h2><span>today, then the outlook to each shed's clean-out</span><button class="db-link" data-tab="g1" type="button" title="Open the pair pages">All sheds</button></div>
     <div class="dco-scroll"><table class="dash-shed-table dco-table">
       <thead>
         <tr class="dco-group"><th></th><th colspan="2">Today</th><th colspan="5">To clean-out</th></tr>
@@ -1166,21 +1179,39 @@ function renderDashboardView() {
   const tlPct = d => (tlStart && tlEnd && tlEnd > tlStart) ? Math.max(0, Math.min(100, daysBetween(tlStart, dateOnly(d)) / daysBetween(tlStart, tlEnd) * 100)) : 0;
   const tlMarks = [1,2,3,4].map(g => { const outs = shedsForGroup(g).filter(x => x.placementDate).map(rdOutDate).filter(Boolean).sort((x,y)=>y-x); return outs.length ? { g, d: outs[0] } : null; }).filter(Boolean)
     .map(m => `<span class="rd-tl-m" style="left:${tlPct(m.d).toFixed(1)}%;background:var(--pair${m.g})" title="${escapeAttr(pairLabel(m.g))} last clean-out ${escapeAttr(fmtShortNoYear(m.d))}"></span>`).join('');
-  const closedN = allSheds.filter(x => x.closed).length;
-  const glance = `<section class="rd-card rd-glance">
-    <div class="rd-g-main"><span class="rd-k">Batch ${escapeHtml(String(predState.batchNumber || farmData.batchNumber || ''))}</span>
-      <h2>${ageStr}${batchAge != null ? ' <span>· oldest shed</span>' : ''}</h2>
-      ${tlStart && tlEnd ? `<div class="rd-tl" title="${batchPct}% of the batch done"><div class="rd-tl-bar"><i style="width:${tlPct(todayD).toFixed(1)}%"></i></div>${tlMarks}<span class="rd-tl-now" style="left:${tlPct(todayD).toFixed(1)}%"></span></div>` : ''}
-      <span class="rd-s">${tlStart ? `Placed ${escapeHtml(fmtShortNoYear(tlStart))}` : ''}${tlEnd ? ` → ${batchEndSrc === 'clean-out' ? 'last clean-out' : escapeHtml(batchEndSrc || 'end')} <b>${escapeHtml(fmtShort(tlEnd))}</b> · ${daysLeft > 0 ? `${daysLeft} day${daysLeft !== 1 ? 's' : ''} to go` : daysLeft === 0 ? 'today' : 'ended'}` : 'No end date yet'}</span></div>
-    <div><span class="rd-k">Birds on hand</span><div class="rd-big">${totalLive > 0 ? totalLive.toLocaleString() : '0'}</div><span class="rd-s">of ${totalInit.toLocaleString()} placed · ${totalPick.toLocaleString()} picked up${closedN ? ` · ${closedN} shed${closedN !== 1 ? 's' : ''} closed` : ''}</span></div>
-    <div><span class="rd-k">Mortality</span><div class="rd-big">${mortPct.toFixed(1)}<small>%</small></div><span class="rd-s">${totalMort.toLocaleString()} birds · livability ${livability != null ? livability.toFixed(1) + '%' : '—'} <span class="rd-chip ${livability != null && livability >= 96 ? 'ok' : 'bad'}" title="Livability target ≥ 96%">${livability != null && livability >= 96 ? 'on target' : 'target ≥ 96%'}</span></span></div>
-  </section>`;
+  // ── Dashboard redesign (2026-12-14, approved board Dashboard on 9NaUuBvPcPyPZrj74E2yZy): one look for the whole page,
+  // with colour. A navy band (like Home's briefing) with the five key numbers; batch result beside one Feed card;
+  // pairs; sheds; growth. The user: 'whole page need redesign' → 'add colors' → 'build and push'.
+  const bt = typeof computeFarmTotals === 'function' ? computeFarmTotals() : null;
+  const blr = typeof lastHistoryRec === 'function' ? lastHistoryRec() : null, blk = blr && typeof historyKpis === 'function' ? historyKpis(blr) : null;
+  const dC = bt && bt.hasData && blk && blk.cfcr > 0 ? bt.cfcr - blk.cfcr : null;
+  const binfos = [1,2,3,4].map(g => dashPairInfo(g, todayD)).filter(p => p && p.open.length);
+  const firstOut = binfos.filter(p => p.runsOut).sort((x,y) => x.runsOut - y.runsOut)[0] || null;
+  const coverDays = firstOut ? daysBetween(todayD, firstOut.runsOut) : null;
+  const noRead = binfos.filter(p => p.stock == null);
+  const ic = (k, tone) => dbIcon(k, tone);
+  const tile = (k, tone, lbl, val, sub, pill, extra) => `<div class="db-kpi"><div class="db-kh">${ic(k, tone)}<span class="db-k">${lbl}</span>${pill || ''}</div><b>${val}</b>${extra || ''}<em>${sub}</em></div>`;
+  const pill = (cls, t, title) => `<span class="db-pill ${cls}"${title ? ` title="${escapeAttr(title)}"` : ''}>${escapeHtml(t)}</span>`;
+  const bandTiles = [
+    tile('day', 'amber', `Batch ${escapeHtml(String(predState.batchNumber || farmData.batchNumber || ''))}`, batchAge != null ? `Day ${batchAge}` : '—',
+      `${tlStart ? 'placed ' + escapeHtml(fmtShortNoYear(tlStart)) : ''}${tlEnd ? ` · ${batchEndSrc === 'clean-out' ? 'last clean-out' : escapeHtml(batchEndSrc || 'end')} ${escapeHtml(fmtShortNoYear(tlEnd))}` : ''}`, '',
+      tlStart && tlEnd ? `<div class="db-bar" title="${batchPct}% of the batch done"><i style="width:${batchPct}%"></i></div>` : ''),
+    tile('birds', 'blue', 'Birds on hand', totalLive > 0 ? totalLive.toLocaleString() : '0', `of ${totalInit.toLocaleString()} placed · ${totalPick.toLocaleString()} picked up`),
+    tile('mort', 'green', 'Mortality', `${mortPct.toFixed(2)}%`, `${totalMort.toLocaleString()} birds · livability ${livability != null ? livability.toFixed(1) + '%' : '—'}`,
+      livability != null ? (livability >= 96 ? pill('ok', 'on target', 'Livability 96% or better') : pill('warn', 'below target', 'Livability under 96%')) : ''),
+    tile('fcr', 'red', 'Cfcr2.45 at finish', bt && bt.hasData ? bt.cfcr.toFixed(3) : '—', bt && bt.hasData ? 'finish forecast' : 'not enough data yet',
+      dC != null ? pill(dC > 0.0005 ? 'bad' : dC < -0.0005 ? 'ok' : '', `${dC >= 0 ? '+' : '−'}${Math.abs(dC).toFixed(3)} vs ${blr.batch || 'last'}`, `Batch ${blr.batch || ''} finished at ${blk.cfcr.toFixed(3)}`) : ''),
+    tile('feed', 'amber', 'Feed cover', firstOut ? `${coverDays} day${coverDays === 1 ? '' : 's'}` : binfos.length ? 'To clean-out' : '—',
+      firstOut ? `${escapeHtml(pairLabel(firstOut.g))} run${/–/.test(pairLabel(firstOut.g)) ? '' : 's'} out first · ${escapeHtml(fmtShortNoYear(firstOut.runsOut))}` : noRead.length ? `no silo reading: ${escapeHtml(noRead.map(p => pairShort(p.g)).join(', '))}` : 'booked loads cover every pair',
+      firstOut ? (coverDays <= 3 ? pill('bad', 'order now') : coverDays <= 7 ? pill('warn', 'order soon') : pill('ok', 'covered')) : binfos.length ? pill('ok', 'covered') : '')];
+  const skovBtn = typeof skovOn === 'function' && skovOn() ? '<button type="button" class="db-hbtn" data-skov-refresh title="Read SKOV again now">Refresh SKOV</button>' : '';
+  const bandHtml = `<section class="db-band"><div class="db-top"><h1>Batch ${escapeHtml(String(predState.batchNumber || farmData.batchNumber || ''))}</h1><span>${escapeHtml(displayFarmName() || '')}${displayFarmName() ? ' · ' : ''}${escapeHtml(fmtShortNoYear(todayD))}${batchAge != null ? ` · day ${batchAge}${batchTotal ? ` of about ${batchTotal}` : ''}` : ''}</span><span class="db-grow"></span>${skovBtn}<button type="button" class="db-hbtn pri" data-bev-open title="Birds Eye View: where the batch will finish, against the last batch">Birds Eye View</button></div>
+    <div class="db-kpis">${bandTiles.join('')}</div></section>`;
 
-  return `<div class="dash-wrap rd-wrap">
-  ${glance}
-  ${renderFarmKpiCard(so, fcrWhy)}
+  return `<div class="dash-wrap rd-wrap db-page">
+  ${bandHtml}
+  <div class="db-main">${renderFarmKpiCard(so, fcrWhy)}${dashFeedStripHtml()}</div>
   ${dashPairCardsHtml()}
-  ${dashFeedStripHtml()}
 
   <!-- Per shed: today and the outlook to clean-out -->
   ${renderCleanoutDashCard()}
@@ -1959,13 +1990,20 @@ function farmFeedSubText(t){
   return co?`${base} · carry-over ${fmtFeed(co)} is already in the birds' intake`:base;
 }
 
+// Dashboard icons: a coloured square with a line icon (2026-12-14 redesign)
+const DB_IC={day:'<path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/>',birds:'<path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  mort:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',fcr:'<path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/>',feed:'<path d="M4 20h16M6 20V9l6-5 6 5v11"/><path d="M10 20v-6h4v6"/>',
+  res:'<path d="M9 17V9M13 17v-4M17 17V5"/><rect x="3" y="3" width="18" height="18" rx="2"/>',pair:'<rect x="3" y="7" width="8" height="13" rx="1"/><rect x="13" y="7" width="8" height="13" rx="1"/><path d="M3 7l4-4 4 4M13 7l4-4 4 4"/>',
+  shed:'<path d="M3 21V10l9-6 9 6v11"/><path d="M9 21v-6h6v6"/>',grow:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'};
+function dbIcon(k,tone){return `<span class="db-ic ${tone||''}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DB_IC[k]||''}</svg></span>`;}
+
 /* ---------- Predictions page ---------- */
 // "<Farm> · Projected batch result" — farm name from cloud sync when set.
 function farmResultTitle(){
   const farm=displayFarmName()?escapeHtml(String(displayFarmName())):'';
   return farm?`${farm} <span class="farm-kpi-title-sep">·</span> Projected batch result`:'Projected batch result';
 }
-let fkHowOpen=false,fkFeedOpen=false;
+let fkHowOpen=false,fkFeedOpen=false,fkTodayOpen=false;
 document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('[data-rec-today]')))return;
   setTimeout(()=>{const c=document.getElementById('fcrTodayTile');if(c){c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.add('pk-flash');setTimeout(()=>c.classList.remove('pk-flash'),1800);}},80);});
 function renderFarmKpiCard(so,fcrWhy){
@@ -1996,8 +2034,7 @@ function renderFarmKpiCard(so,fcrWhy){
   const lastCell=(now,last,dp,lowerBetter)=>{if(last==null||!(now>0))return '';const d=now-last,same=Math.abs(d)<Math.pow(10,-dp)/2,good=lowerBetter?d<0:d>0;return `<span class="rd-last${same?'':good?' good':' bad'}" title="Batch ${escapeAttr(lr.batch||'')} from Farm history">${last.toFixed(dp)}</span>`;};
   const row=(lbl,tv,fv,fid,last,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${lbl}</td><td class="rd-today">${tv}</td><td class="rd-fin"${fid?` id="${fid}"`:''}>${fv}</td>${lk?`<td class="rd-lastc">${last||''}</td>`:''}</tr>`;
   const kgU=v=>`${v} <small>kg</small>`;
-  const tbl=`<div class="rd-cmp-wrap"><table class="rd-cmp"><thead><tr><th></th><th>Today<em>${asOf?escapeHtml(fmtShortNoYear(asOf))+' · ':''}records ${est}</em></th><th>Finish<em>forecast</em></th>${lk?`<th>Last batch<em>${escapeHtml(String(lr.batch||''))}</em></th>`:''}</tr></thead><tbody>
-    ${row('Cfcr2.45',tdy(k&&k.cfcr,d3),t.cfcr.toFixed(3)+fcrCheckChip(t,'cfcr'),'kpiCFCR',lk&&lastCell(t.cfcr,lk.cfcr,3,true),'hero')}
+  const tbl=`<div class="rd-cmp-wrap"><table class="rd-cmp db-table"><thead><tr><th></th><th>Today<em>${asOf?escapeHtml(fmtShortNoYear(asOf))+' · ':''}records ${est}</em></th><th>Finish<em>forecast</em></th>${lk?`<th>Last batch<em>${escapeHtml(String(lr.batch||''))}</em></th>`:''}</tr></thead><tbody>
     ${row('FCR',tdy(k&&k.fcr,d3),t.fcr.toFixed(3)+fcrCheckChip(t,'fcr'),'kpiFCR',lk&&lastCell(t.fcr,lk.fcr,3,true))}
     ${row(`cFCR (Industry) <span class="rd-hint" title="FCR − (ALW − target) ÷ 3.2">vs ${t.targetKg.toFixed(2)} kg</span>`,tdy(k&&k.cfcrInd,d3),t.cfcrInd.toFixed(3),'kpiCFCRInd','')}
     ${row('Average weight',tdy(k&&k.alw,v=>kgU(v.toFixed(2))),kgU(t.avgWeight.toFixed(2)),'',lk&&lastCell(t.avgWeight,lk.alw,2,false))}
@@ -2022,11 +2059,27 @@ function renderFarmKpiCard(so,fcrWhy){
       <div class="rd-row tot"><span>Live weight</span><b>${fmtTonnesAlways(so.liveWeightKg||0)}</b></div></div>`;
   }
   const pills=`<div class="rd-pills"><span class="rd-pill" title="${escapeAttr(`Corrected age, the integrator's way: average age at pickup − (average weight − 2.45 kg) × ${cageDaysPerKg()} days per kg. Lower is better.`)}">Cage2.45 <b id="kpiCAge">${cageText(t.cage)}</b></span><span class="rd-pill">Total mortality at finish <b id="kpiMortality">${t.mortality.toLocaleString()}</b></span><span class="rd-pill">Feed per bird <b>${fpb.toFixed(2)} kg</b></span>${(()=>{const l=learnedFinalUplift(),pct=Math.round((finalUpliftFactor()-1)*1000)/10;return `<span class="rd-pill" title="Final pickups not weighed yet are estimated this much heavier than the growth curve — your setting (Settings › Weights and result).${l?` Your closed sheds showed: ${escapeAttr(l.each.map(x=>'Shed '+x.id+' '+(x.pct>=0?'+':'')+x.pct.toFixed(1)+'%').join(', '))}.`:''}">Last pickup <b>+${pct}%</b> <span class="rd-src">your setting${l?` · closed sheds +${l.pct.toFixed(1)}%`:''}</span></span>`;})()}<span class="rd-pill">Birds at harvest <b>${t.birdsAtHarvest.toLocaleString()}</b></span></div>`;
-  return `<section class="rd-card rd-result" id="fcrTodayTile">
-    <div class="rd-res-l"><div class="rd-res-head"><h2 id="farmResultTitle">Batch result</h2><span>today from your records · finish = forecast${t.shedsWithData<SHED_COUNT?` · ${t.shedsWithData} of ${SHED_COUNT} sheds`:''}</span></div>${tbl}<div class="rd-range" id="kpiCFCRRange" title="Cfcr2.45 at the finish">${rg.cfcr}</div></div>
-    <div class="rd-res-r">${howToday}${pills}
-      <div class="rd-toggles"><button type="button" class="fkt-more" data-fk-toggle="feed" aria-expanded="${feedPanelOpen}">Dockets &amp; leftover ${feedPanelOpen?'▴':'▾'}</button><button type="button" class="fk-how-toggle" data-fk-toggle="how" aria-expanded="${fkHowOpen}">How the forecast is calculated ${fkHowOpen?'▴':'▾'}</button></div>
-      ${feedPanel}${howHtml}</div>
+  // Batch result, redesigned (2026-12-14): Cfcr2.45 as a three-box strip (today · finish · last batch), one table,
+  // the finish numbers as five tiles, and the workings behind a button
+  const lastC=lk&&lk.cfcr>0?lk.cfcr:null,dCf=lastC!=null?t.cfcr-lastC:null;
+  const strip=`<div class="db-strip">
+    <div class="db-s1"><span class="db-k">Cfcr2.45 today</span><b>${tdy(k&&k.cfcr,d3)}</b><em>${asOf?escapeHtml(fmtShortNoYear(asOf))+' · ':''}records ${est}</em></div>
+    <div class="db-s2"><span class="db-k">Finish forecast</span><b id="kpiCFCR">${t.cfcr.toFixed(3)+fcrCheckChip(t,'cfcr')}</b><em id="kpiCFCRRange" title="Cfcr2.45 at the finish">${rg.cfcr}</em></div>
+    <div class="db-s3"><span class="db-k">${lr&&lr.batch?'Batch '+escapeHtml(String(lr.batch)):'Last batch'}</span><b>${lastC!=null?lastC.toFixed(3):'—'}</b><em>${dCf!=null?`<span class="${dCf>0.0005?'db-bad':dCf<-0.0005?'db-ok':''}">${dCf>=0?'+':'−'}${Math.abs(dCf).toFixed(3)}</span> this batch`:'no batch in Farm history yet'}</em></div></div>`;
+  const upl=(()=>{const l=learnedFinalUplift(),pct=Math.round((finalUpliftFactor()-1)*1000)/10;return {l,pct};})();
+  const stats=`<div class="db-stats">
+    <div title="${escapeAttr(`Corrected age, the integrator's way: average age at pickup − (average weight − 2.45 kg) × ${cageDaysPerKg()} days per kg. Lower is better.`)}"><span>Cage2.45</span><b id="kpiCAge">${cageText(t.cage)}</b><em>lower is better</em></div>
+    <div title="Dead + culled by the finish, forecast"><span>Mortality</span><b id="kpiMortality">${t.mortality.toLocaleString()}</b><em>birds at finish</em></div>
+    <div title="Feed eaten ÷ birds at harvest"><span>Feed / bird</span><b>${fpb.toFixed(2)} kg</b><em>at harvest</em></div>
+    <div title="${escapeAttr(`Final pickups not weighed yet are estimated this much heavier than the growth curve — your setting (Settings › Weights and result).${upl.l?` Your closed sheds showed: ${upl.l.each.map(x=>'Shed '+x.id+' '+(x.pct>=0?'+':'')+x.pct.toFixed(1)+'%').join(', ')}.`:''}`)}"><span>Last pickup</span><b>+${upl.pct}%</b><em>your setting${upl.l?` · closed +${upl.l.pct.toFixed(1)}%`:''}</em></div>
+    <div title="Birds sent to the plant by the finish"><span>At harvest</span><b>${t.birdsAtHarvest.toLocaleString()}</b><em>birds</em></div></div>`;
+  return `<section class="db-card db-result" id="fcrTodayTile">
+    <div class="db-head">${dbIcon('res','amber')}<h2 id="farmResultTitle">Batch result</h2><span>today from your records · finish = forecast${t.shedsWithData<SHED_COUNT?` · ${t.shedsWithData} of ${SHED_COUNT} sheds`:''}</span>${howToday?`<button type="button" class="db-link" data-fk-toggle="today" aria-expanded="${fkTodayOpen}" title="How today's feed eaten and live weight are added up">How it's worked out ${fkTodayOpen?'▴':'▾'}</button>`:''}</div>
+    ${fkTodayOpen&&howToday?`<div class="db-ledger">${howToday}</div>`:''}
+    ${strip}${tbl}
+    <span class="db-k db-kgap">At finish</span>${stats}
+    <div class="db-btns"><button type="button" class="db-btn" data-fk-toggle="feed" aria-expanded="${feedPanelOpen}" title="Docket total and the feed left at clean-out">Dockets &amp; leftover ${feedPanelOpen?'▴':'▾'}</button><button type="button" class="db-btn" data-fk-toggle="how" aria-expanded="${fkHowOpen}" title="What the forecast is built on">How the forecast works ${fkHowOpen?'▴':'▾'}</button></div>
+    ${feedPanel}${howHtml}
   </section>`;
 }
 // Range: the same projection with every last pickup PROJ_EARLY_DAYS before
