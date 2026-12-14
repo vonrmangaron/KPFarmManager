@@ -8669,3 +8669,11 @@ body .group-view-head.gvh2::before{left:20px;top:50%;bottom:auto;width:12px;heig
 @media (max-width:640px){.db-band{padding:16px;border-radius:16px}.db-kpis{grid-template-columns:1fr 1fr}.db-kpis>.db-kpi:first-child{grid-column:1/-1}.db-kpi>b{font-size:22px}.db-top h1{font-size:22px}
   .db-card{padding:16px}.db-strip{grid-template-columns:1fr}.db-strip>div{border-right:0;border-bottom:1px solid var(--line)}.db-strip>div:last-child{border-bottom:0}.db-stats{grid-template-columns:1fr 1fr}.db-run{grid-template-columns:84px minmax(0,1fr) 76px}}
 .db-table .rd-fin{color:var(--ink)!important;font-weight:700}
+
+/* Feed Balance: clean-out days (2026-12-15) */
+.forecast-table tr.is-cleanout td{background:color-mix(in srgb,#7A4E9E 9%,var(--surface))}
+.forecast-table tr.is-cleanout td:first-child{box-shadow:inset 4px 0 0 #7A4E9E}
+.fb-co,.fb-off{display:inline-flex;align-items:center;height:20px;padding:0 8px;margin-left:6px;border-radius:10px;font:700 11px Inter,sans-serif;white-space:nowrap;vertical-align:1px}
+.fb-co{background:#7A4E9E;color:#FFFFFF}
+.fb-off{background:color-mix(in srgb,#7A4E9E 14%,var(--surface));color:#6A3F8C}
+body.theme-dark .fb-off{color:#D9C2F0}

@@ -218,7 +218,7 @@ function renderUndoBar(){
   const u=pos>0?undoLog.entries[pos-1]:null,r=pos<n?undoLog.entries[pos]:null;
   const tipU=u?`Undo: ${u.label}${u.sub?', '+u.sub:''} (${undoKeyName(false)})`:'Nothing to undo yet';
   const tipR=r?`Redo: ${r.label}${r.sub?', '+r.sub:''} (${undoKeyName(true)})`:'Nothing to redo';
-  host.innerHTML=`<span class="cmp-undo-grp"><button type="button" class="cmp-silo-btn cmp-undo-btn" data-undo-step="undo" ${u?'':'disabled'} title="${escapeHtml(tipU)}" aria-label="${escapeHtml(tipU)}">${undoIc('undo')}Undo</button><button type="button" class="cmp-silo-btn cmp-undo-btn" data-undo-step="redo" ${r?'':'disabled'} title="${escapeHtml(tipR)}" aria-label="${escapeHtml(tipR)}">${undoIc('redo')}Redo</button></span><span class="cmp-hist-wrap"><button type="button" class="cmp-silo-btn cmp-hist-btn${undoHistOpen?' on':''}" data-undo-hist aria-expanded="${undoHistOpen}" title="Every change made in Compare feed today, newest first. Go back to any point.">${undoIc('hist')}History<span class="cmp-hist-n">${n}</span></button>${undoHistOpen?undoHistHtml():''}</span>`;
+  host.innerHTML=`<span class="cmp-undo-grp"><button type="button" class="cmp-silo-btn cmp-undo-btn" data-undo-step="undo" ${u?'':'disabled'} title="${escapeHtml(tipU)}" aria-label="${escapeHtml(tipU)}">${undoIc('undo')}Undo</button><button type="button" class="cmp-silo-btn cmp-undo-btn" data-undo-step="redo" ${r?'':'disabled'} title="${escapeHtml(tipR)}" aria-label="${escapeHtml(tipR)}">${undoIc('redo')}Redo</button></span><span class="cmp-hist-wrap"><button type="button" class="cmp-silo-btn cmp-hist-btn${undoHistOpen?' on':''}" data-undo-hist aria-expanded="${undoHistOpen}" title="Every change made in Feed Balance today, newest first. Go back to any point.">${undoIc('hist')}History<span class="cmp-hist-n">${n}</span></button>${undoHistOpen?undoHistHtml():''}</span>`;
 }
 function undoHistHtml(){
   const n=undoLog.entries.length,pos=undoLog.pos;
@@ -233,7 +233,7 @@ function undoHistHtml(){
   }
   if(pos===0&&n)rows+='<div class="uh-now" role="presentation">You are here</div>';
   if(!n)rows='<div class="uh-empty">No changes yet today. Test deliveries, test pickups, Auto-fill, planned pickups and loads you change here will show up in this list.</div>';
-  return `<div class="cmp-hist" role="dialog" aria-label="Changes made in Compare feed"><div class="uh-head"><b>Changes made here today</b><span>newest first</span></div><div class="uh-list">${rows}</div><div class="uh-foot"><span>Since ${escapeHtml(opened)} · kept until midnight</span>${n&&pos>0?`<button type="button" class="cmp-silo-btn" data-undo-goto="0" title="Undo every change in this list">${undoIc('undo')}Back to ${escapeHtml(opened)}</button>`:''}</div></div>`;
+  return `<div class="cmp-hist" role="dialog" aria-label="Changes made in Feed Balance"><div class="uh-head"><b>Changes made here today</b><span>newest first</span></div><div class="uh-list">${rows}</div><div class="uh-foot"><span>Since ${escapeHtml(opened)} · kept until midnight</span>${n&&pos>0?`<button type="button" class="cmp-silo-btn" data-undo-goto="0" title="Undo every change in this list">${undoIc('undo')}Back to ${escapeHtml(opened)}</button>`:''}</div></div>`;
 }
 
 // ── Wire up ──

@@ -430,7 +430,7 @@ function renderMoreSheet() {
         ${row('morePickups', 'pickups', 'Pickups', 'Every pickup per shed, edit inline')}
         ${row('moreLoads', 'loads', 'Feed loads', 'Plan and log deliveries', summary.needsActual > 0 ? `<span class="more-count">${summary.needsActual}</span>` : '')}
         ${row('moreSilo', 'silo', 'Silo readings', 'Record today’s ring levels')}
-        ${row('moreCompare', 'compare', 'Compare feed', 'Every pair’s feed balance, one under the other')}
+        ${row('moreCompare', 'compare', 'Feed Balance', 'Every pair’s feed in the silos, day by day')}
         ${row('moreShedSetup', 'shed', 'Set up sheds', 'Placement, birds and DOC weight')}
         ${row('moreHistory', 'history', 'History', 'Checkpoints and restore')}
         ${row('moreCluckwise', 'cluckwise', 'Tasks', 'Planner, maintenance, routine and guide')}
@@ -1737,13 +1737,18 @@ function renderSiloForecastTable(forecast,group,opts){
   if(c.dailyFeed)headerCells.push('<th class="num">Daily Feed</th>');
   if(c.delivery)headerCells.push('<th>Delivery</th>');
   if(c.endBalance)headerCells.push('<th class="num">End Balance</th>');
+  // Clean-out days of this pair's sheds, highlighted (2026-12-15, the user: 'highlight cleanout dates in feed comparison
+  // tool'); the day before gets a small 'feed off 7:00' note — the silo stops then
+  const coDays={},offDays={};shedsForGroup(group).forEach(sh=>{if(!sh||!sh.placementDate||!sh.cleanoutDate)return;const d=dateOnly(sh.cleanoutDate),k=iso(d);(coDays[k]=coDays[k]||[]).push(sh.id);const kb=iso(addDays(d,-1));(offDays[kb]=offDays[kb]||[]).push(sh.id);});
+  const shList=a=>a.length>1?'Sheds '+a.join(' & '):'Shed '+a[0];
   const rows=forecast.rows.map(r=>{
+    const coHere=coDays[iso(r.date)]||null,offHere=offDays[iso(r.date)]||null;
     const baseClickable=!r.isPast&&!r.isWeekend&&c.delivery;
     const hasRealDelivery=(r.deliveries||[]).some(d=>!d.isTest);
     const isBlocked=baseClickable&&hasRealDelivery;
     const isClickable=baseClickable;
     const isInlineOpen=!!(inlineDeliveryState)&&inlineDeliveryState.group===group&&inlineDeliveryState.dateIso===iso(r.date)&&isClickable&&c.delivery&&(inModal===!!feedCompareState.modalOpen);
-    const rowClasses=[r.isWeekend?'is-weekend':'',r.isPast?'is-past':'',r.isToday?'is-today':'',r.delivery>0?'pickup-day':'',isClickable?'fdr-clickable':'',isInlineOpen?'fdr-open':''].filter(Boolean).join(' ');
+    const rowClasses=[r.isWeekend?'is-weekend':'',r.isPast?'is-past':'',r.isToday?'is-today':'',r.delivery>0?'pickup-day':'',isClickable?'fdr-clickable':'',isInlineOpen?'fdr-open':'',coHere?'is-cleanout':''].filter(Boolean).join(' ');
     const clickAttrs=baseClickable?` data-forecast-date="${iso(r.date)}" data-forecast-group="${group}"${isBlocked?' data-has-load="1"':''}`:'';
     let deliveryCell='—';
     if(r.delivery>0){
@@ -1777,7 +1782,7 @@ function renderSiloForecastTable(forecast,group,opts){
     let balanceCls='';let balanceText='—';
     if(r.balance!==null){balanceText=fmtFeed(r.balance);balanceCls='fb-balance-'+(r.level||(r.isPast?'past':r.balance<=0?'empty':r.safety>0&&r.balance<r.safety*1.5?'low':'ok'));}
     const cells=[];
-    if(c.date)cells.push(`<td class="${dateCls}">${typeof comparePhone==='function'&&comparePhone()?fmtShortNoYear(r.date):fmtShort(r.date)}${readingBadge}</td>`);
+    if(c.date)cells.push(`<td class="${dateCls}">${typeof comparePhone==='function'&&comparePhone()?fmtShortNoYear(r.date):fmtShort(r.date)}${readingBadge}${coHere?`<span class="fb-co" title="${escapeAttr(shList(coHere))} clean-out: the last birds leave (caught the night before), so the shed eats nothing today">Clean-out ${escapeHtml(shList(coHere).replace('Sheds ','S').replace('Shed ','S'))}</span>`:''}${offHere?`<span class="fb-off" title="${escapeAttr(shList(offHere))} clean-out tomorrow: feed off at 7:00 today">Feed off 7:00 ${escapeHtml(shList(offHere).replace('Sheds ','S').replace('Shed ','S'))}</span>`:''}</td>`);
     if(c.age)cells.push(`<td class="num">${agesStr}</td>`);
     if(c.liveBirds){
       // Test pickups (session what-if) and planned pickups a test moved away

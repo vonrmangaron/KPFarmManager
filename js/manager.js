@@ -205,7 +205,7 @@ function renderHomeView(){
       <div class="mgr-silos"><span class="mgr-k">Silos run low (with booked loads)</span>${siloRows}</div>
       <div class="mgr-actions">
         <button type="button" class="mgr-btn primary" data-mgr-loads>Feed loads</button>
-        <button type="button" class="mgr-btn" data-mgr-feed="${firstLow?firstLow.g:1}" data-mgr-compare="1" title="Opens Compare feed with this pair: tap a day to add a test delivery">Test a delivery${firstLow?` · ${escapeHtml(pairLabel(firstLow.g))}`:''}</button>
+        <button type="button" class="mgr-btn" data-mgr-feed="${firstLow?firstLow.g:1}" data-mgr-compare="1" title="Opens Feed Balance with this pair: tap a day to add a test delivery">Test a delivery${firstLow?` · ${escapeHtml(pairLabel(firstLow.g))}`:''}</button>
       </div>
     </section>`;
   const weekHtml=`<section class="mgr-card mgr-week">
@@ -624,7 +624,7 @@ function setSidebarRail(on){document.body.classList.toggle('sb-rail',!!on);try{l
 const TOOL_PAGES={
   loadsModal:{btn:'loadsBtn',close:()=>closeLoadsModal(),title:'Feed loads',sub:'All sheds · plan and log deliveries'},
   pickupsModal:{btn:'pickupsBtn',close:()=>closePickupsModal(),title:'Pickups',sub:'Every pickup, all sheds'},
-  compareFeedModal:{btn:'toolsCompareBtn',close:()=>closeCompareModal(),title:'Compare feed',sub:'Feed balance for every pair, side by side'},
+  compareFeedModal:{btn:'toolsCompareBtn',close:()=>closeCompareModal(),title:'Feed Balance',sub:'Every pair’s feed in the silos, day by day'},
 };
 let toolPageOpen=null,toolPageKey=null;
 function syncToolPages(changed){
