@@ -464,6 +464,12 @@ function skovHourRows(shed){
   const end=new Date(keys[keys.length-1]+':00:00Z'),kOf=d=>d.toISOString().slice(0,13),rows=[];
   for(let i=23;i>=0;i--){const d=new Date(end.getTime()-i*3600e3),k=kOf(d),yk=kOf(new Date(d.getTime()-864e5));
     rows.push({k,h:d.getUTCHours(),v:w[k]!=null?w[k]:null,y:w[yk]!=null?w[yk]:null,dark:L[k]===0,ydark:L[yk]===0,known:L[k]!=null});}
+  // no light switch from SKOV: a run of 3+ hours with almost no drinking is the lights-off time (marked as from water)
+  if(!rows.some(r=>r.known)){
+    const vals=rows.map(r=>r.v).filter(v=>v!=null).sort((a,b)=>a-b),med=vals.length?vals[Math.floor(vals.length*0.6)]:0;
+    const mark=(key,dk)=>{let i=0;while(i<rows.length){if(rows[i][key]!=null&&rows[i][key]<=0.15*med){let j=i;while(j<rows.length&&rows[j][key]!=null&&rows[j][key]<=0.15*med)j++;if(j-i>=3)for(let x=i;x<j;x++){rows[x][dk]=true;if(dk==='dark')rows[x].known=true;}i=j;}else i++;}};
+    if(med>0){mark('v','dark');mark('y','ydark');rows.inferred=rows.some(r=>r.dark);}
+  }
   return rows;
 }
 function skovHourModel(shed,rows){
@@ -499,9 +505,10 @@ function skovHourChartHtml(shed){
   svg+=rows.map((r,i)=>i%3===0?`<text x="${(PL+i*bw+bw/2).toFixed(1)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--muted)">${skovHmLabel(r.h)}</text>`:'').join('');
   svg+=M.drops.map(d=>{const i=rows.findIndex(r=>r.k===d.k);return `<text x="${(PL+i*bw+bw/2).toFixed(1)}" y="${(y(d.v)-6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--danger)">−${d.pct}%</text>`;}).join('');
   const darkRows=rows.filter(r=>r.dark),off=darkRows.length?`${skovHmLabel(darkRows[0].h)}–${skovHmLabel((darkRows[darkRows.length-1].h+1)%24)}`:'';
+  const offLab=rows.inferred?'Lights off (from the water)':'Lights off';
   const flags=M.drops.map(d=>`<div class="skh-flag"><b>${skovHmLabel(d.h)}: ${skovN(d.v)} L, ${d.pct}% below the same hour yesterday.</b> A one-hour dip is usually a line flush or a stuck regulator; check the drinker lines if it happens again.</div>`).join('');
   return `${tiles}<div class="skh-wrap"><svg class="skh-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shed ${shed.id} water per hour, last 24 hours">${svg}</svg></div>
-    <div class="gr2-key"><span><i style="background:var(--info)"></i>Litres per hour</span>${off?`<span><i style="background:var(--info);opacity:.45"></i>Lights off · ${off}</span>`:''}<span><i class="dash"></i>Same hour yesterday</span>${M.drops.length?'<span><i style="background:var(--danger)"></i>Big drop</span>':''}</div>${flags}`;
+    <div class="gr2-key"><span><i style="background:var(--info)"></i>Litres per hour</span>${off?`<span title="${rows.inferred?'SKOV’s light switch history isn’t available, so the hours with almost no drinking are taken as lights off':'From SKOV’s light switch'}"><i style="background:var(--info);opacity:.45"></i>${offLab} · ${off}</span>`:''}<span><i class="dash"></i>Same hour yesterday</span>${M.drops.length?'<span><i style="background:var(--danger)"></i>Big drop</span>':''}</div>${flags}`;
 }
 
 // ---------- Heater hours ----------
@@ -512,6 +519,7 @@ async function skovLoadHeat(id,force){
   if(skov.heatBusy[id]||(!force&&skov.heat[id]&&Date.now()-(skov.heat[id]._at||0)<60*60e3))return;
   skov.heatBusy[id]=true;const r=await skovCall('heat',{shed:id,from});skov.heatBusy[id]=false;
   if(r.status===200&&r.j&&r.j.heaters){skov.heat[id]=Object.assign(r.j,{_at:Date.now()});skov.heatErr[id]='';}
+  else if(r.status===200&&r.j&&r.j.connected===false)skov.heatErr[id]='Connect SKOV first.';
   else skov.heatErr[id]=r.status===400?'Paste the updated farm-skov worker into Cloudflare to see the heater hours.':skovErrText(r);
   skovRerender();
 }
@@ -531,7 +539,9 @@ function skovHeatModel(shed){
   const nights=start=>{if(!start)return null;const v=[];for(let i=0;i<Math.min(21,N);i++){const t=H.minOut&&H.minOut[kAdd(start,i)];if(t!=null)v.push(t);}return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null;};
   const now=sum(cur,N),last=prev?sum(prev,N):null,wk=sum(kAdd(today,-7),7);
   const hist=typeof lastHistoryRec==='function'?lastHistoryRec():null,lab=hist&&hist.batch?'batch '+hist.batch:'last batch';
-  return {ids,N,cur,prev,lab,now,last,wk,each:ids.map(h=>({h,now:sum(cur,N,h),last:prev?sum(prev,N,h):null})),sNow:series(cur),sLast:series(prev),nNow:nights(cur),nLast:nights(prev)};
+  const sn=H.seen||{},h1=sn.HouseHeatingHeaterTotal1,dn1=sn.DayNumber;
+  const back=h1||dn1?`SKOV history for this shed: heater hours from ${h1?h1.first:'—'}, day numbers from ${dn1?dn1.first:'—'}.`:'';
+  return {back,ids,N,cur,prev,lab,now,last,wk,each:ids.map(h=>({h,now:sum(cur,N,h),last:prev?sum(prev,N,h):null})),sNow:series(cur),sLast:series(prev),nNow:nights(cur),nLast:nights(prev)};
 }
 function skovFuel(){const f=typeof predState!=='undefined'&&predState&&predState.heatFuel;return f&&f.rate>0&&f.price>0?f:null;}
 function skovFuelCost(h){const f=skovFuel();return f&&h!=null?h*f.rate*f.price:null;}
@@ -566,7 +576,8 @@ function skovHeatHtml(shed){
   let pen=false,pts='';M.sLast.forEach((v,i)=>{if(v==null){pen=false;return;}pts+=(pen?'L':'M')+(L+i*bw+bw/2).toFixed(1)+','+y(v).toFixed(1);pen=true;});
   if(pts)svg+=`<path d="${pts}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".6"/>`;
   svg+=[0,7,14,21,28,35,42,49,56].filter(d=>d<M.N).map(d=>`<text x="${(L+d*bw+bw/2).toFixed(1)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--muted)">d${d}</text>`).join('');
-  return `${tiles}${nights}<span class="mgr-k">Each heater · this batch vs ${escapeHtml(M.lab)} (same day)</span><div class="skh-hh"><span>Heater</span><span></span><span>Now</span><span>Before</span><span>Change</span></div><div class="skh-hrs">${rows}</div>
+  const backNote=!M.prev&&M.back?`<p class="gr2-note">${escapeHtml(M.back)} The batch before starts further back than that.</p>`:'';
+  return `${tiles}${backNote}${nights}<span class="mgr-k">Each heater · this batch vs ${escapeHtml(M.lab)} (same day)</span><div class="skh-hh"><span>Heater</span><span></span><span>Now</span><span>Before</span><span>Change</span></div><div class="skh-hrs">${rows}</div>
     ${lo&&M.each.length>1?`<p class="gr2-note">Black tick = ${escapeHtml(M.lab)}. Heater ${lo.h} ran least this batch (${Math.round(lo.now)} h): if that end of the shed runs cold, check it first.</p>`:''}
     <span class="mgr-k">All heaters, hours per day</span><svg class="skh-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Heater hours per day">${svg}</svg>
     <div class="gr2-key"><span><i style="background:#F0A21A"></i>This batch</span>${pts?`<span><i class="dash"></i>${escapeHtml(M.lab)}, same day</span>`:''}</div>${skovFuel()?'':'<p class="gr2-note">Add your heater’s burn rate and fuel price in Settings › SKOV FarmOnline › Fuel to see a cost.</p>'}`;

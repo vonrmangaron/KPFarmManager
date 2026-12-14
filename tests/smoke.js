@@ -873,6 +873,10 @@ console.log('40b. SKOV water by the hour + heater hours vs the batch before (202
   ok(q&&/class="skh-tiles"/.test(q.html)&&/Per bird</.test(q.html)&&/At night/.test(q.html)&&/Lights-on peak/.test(q.html),'Hourly view: four tiles');
   ok(q&&/data-ps-chart="[^"]*\|hour" aria-pressed="true"/.test(q.html)&&/skh-chart/.test(q.html)&&/Lights off · 10 pm–4 am/.test(q.html),'Hourly chart with the lights-off hours from SKOV');
   ok(q&&/11 am: 200 L, 50% below the same hour yesterday/.test(q.html),'a big hourly drop is flagged with a note');
+  const inf=run('dark from water',`(()=>{const s0=farmData.sheds[0],id=String(s0.id),hk=(d,h)=>iso(d)+'T'+String(h).padStart(2,'0'),w={};
+    for(let k=0;k<2;k++){const d=addDays(T,k-1);for(let h=0;h<24;h++){if(k===1&&h>16)break;w[hk(d,h)]=h>=22||h<4?0:400;}}
+    skov.whr={at:Date.now(),v:2,sheds:{[id]:w},light:{[id]:{}}};const r=skovHourRows(s0),M=skovHourModel(s0,r);skov.whr=null;return {dark:r.filter(x=>x.dark).length,inf:!!r.inferred,night:M.night,peak:M.peak&&M.peak.v};})()`);
+  ok(inf&&inf.inf&&inf.dark===6&&inf.night===0&&inf.peak===400,'no light switch from SKOV: lights-off hours taken from the water ('+JSON.stringify(inf)+')');
   ok(q&&q.M&&q.M.prev===q.prevStart,'the batch before found from SKOV’s day numbers ('+(q&&q.M&&q.M.prev)+')');
   ok(q&&q.M&&q.M.now>0&&q.M.last>q.M.now&&Math.abs(q.M.last/q.M.now-1.5)<0.05,'this batch vs the batch before up to the same day ('+(q&&q.M&&q.M.now)+' vs '+(q&&q.M&&q.M.last)+')');
   ok(q&&/Heating/.test(q.html)&&/−33% this batch/.test(q.html)&&/Fuel \(est\.\)/.test(q.html)&&/Warmer nights/.test(q.html)&&/skh-hr/.test(q.html),'Heating panel: tiles, −33 % vs the batch before, fuel, nights note, each heater');

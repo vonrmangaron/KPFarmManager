@@ -328,29 +328,42 @@ async function openLogin(env, farm) {
   if (!rec) { const e = new Error('Not connected to SKOV'); e.notConnected = true; throw e; }
   try { return { rec, login: await unseal(env, farm, rec.box) }; } catch (e) { throw new Error('The saved login could not be opened (SKOV_SECRET changed?). Connect again.'); }
 }
+// SKOV keeps a value only when it changes (a water meter that doesn't move at night, a heater that's off): so each
+// hour (or midnight) takes the last value SKOV has at or before it, in the controller's own time (2026-12-14 fix).
+const offOf = ts => { const m = /([+-])(\d{2}):?(\d{2})$/.exec(String(ts || '')); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) * 60e3 : 0; };
+function onGrid(k, from, stepMs, endMs, carry) {
+  const P = (k && k.Values ? k.Values.map((v, i) => ({ t: Date.parse((k.TimeStamps || [])[i]), ts: (k.TimeStamps || [])[i], v })) : []).filter(p => Number.isFinite(p.t) && p.v != null && p.v !== '').sort((a, b) => a.t - b.t);
+  if (!P.length) return { at: {}, n: 0, first: null, last: null };
+  const off = offOf(P[0].ts), start = Date.parse(from + 'T00:00:00Z') - off, stop = carry ? endMs : Math.min(P[P.length - 1].t, endMs), at = {};
+  let j = -1;
+  for (let b = start; b <= stop; b += stepMs) { while (j + 1 < P.length && P[j + 1].t <= b) j++; if (j >= 0) at[new Date(b + off).toISOString().slice(0, stepMs < 864e5 ? 13 : 10)] = P[j].v; }
+  return { at, n: P.length, first: String(P[0].ts).slice(0, 10), last: String(P[P.length - 1].ts).slice(0, 10) };
+}
+const isOn = v => { const x = String(v).trim().toLowerCase(); return num(v) != null ? num(v) > 0 : /^(on|true|yes)$/.test(x); };
 async function waterHours(env, farm) {
   const cached = await getJson(env.SKOV, whKey(farm));
-  if (cached && cached.v === 1 && Date.now() - cached.at < 20 * 60e3) return cached;
+  if (cached && cached.v === 2 && Date.now() - cached.at < 20 * 60e3) return cached;
   const { rec, login } = await openLogin(env, farm);
   const ids = shedsFrom(await skovGet(rec.site, login, 'locations'));
   const now = await getJson(env.SKOV, nowKey(farm));
   const day = now && now.day || new Date().toISOString().slice(0, 10);
   const from = prevDay(day), end = (() => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
-  const q = (loc, name, cat) => skovGet(rec.site, login, `keyvalues?Name=${name}${cat ? '&category=' + cat : ''}&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=49`)
-    .then(j => (j || []).find(x => x && x.Values && x.TimeStamps) || null).catch(() => null);
-  const pts = k => (k ? k.Values.map((v, i) => ({ h: hourKey(k.TimeStamps[i]), v: num(v) })) : []).filter(p => p.h && p.v != null);
-  // the light: find which group SKOV keeps it in, on the first shed
+  const q = (loc, name, cat) => skovGet(rec.site, login, `keyvalues?Name=${name}${cat ? '&category=' + cat : ''}&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=97`)
+    .then(j => (j || []).find(x => x && x.Values && x.TimeStamps && x.Values.some(v => v != null && v !== '')) || null).catch(() => null);
+  // the light: find which group SKOV keeps it in, on the first shed (a value from the day before also counts: it carries on)
   const first = Object.keys(ids)[0];
   let lcat = null;
-  if (first) for (const c of ['', 'ClimateCategory', 'BroilerProdCategory']) { const k = await q(first, 'LightOnOff', c); if (pts(k).length) { lcat = c; break; } }
-  const nowH = hourKey(now && now.stamp);   // the controller's clock: an hour that hasn't ended yet isn't counted
-  const out = { at: Date.now(), v: 1, day, sheds: {}, light: {} };
+  if (first) for (const c of ['', 'ClimateCategory', 'BroilerProdCategory']) { if (await q(first, 'LightOnOff', c)) { lcat = c; break; } }
+  const out = { at: Date.now(), v: 2, day, sheds: {}, light: {}, lightFound: lcat != null };
   await Promise.all(Object.entries(ids).map(async ([loc, id]) => {
     const [w, l] = await Promise.all([q(loc, 'WaterMeter1', 'BroilerProdCategory').then(k => k || q(loc, 'WaterMeter1', '')), lcat != null ? q(loc, 'LightOnOff', lcat) : null]);
-    const p = pts(w), hours = {};
-    for (let i = 0; i + 1 < p.length; i++) { if (nowH && p[i + 1].h > nowH) break; const d = p[i + 1].v - p[i].v; if (d >= 0 && d < 100000) hours[p[i].h] = Math.round(d); }
+    const g = onGrid(w, from, 3600e3, Date.now()), keys = Object.keys(g.at).sort(), hours = {};
+    // the hour from each boundary to the next; the hour still running (no boundary after it yet) isn't counted
+    for (let i = 0; i + 1 < keys.length; i++) { const a = num(g.at[keys[i]]), b = num(g.at[keys[i + 1]]); if (a == null || b == null) continue; const d = b - a; if (d >= 0 && d < 100000) hours[keys[i]] = Math.round(d); }
     out.sheds[id] = hours;
-    const lh = {}; pts(l).forEach(x => { lh[x.h] = x.v > 0 ? 1 : 0; }); out.light[id] = lh;
+    const lg = onGrid(l, from, 3600e3, Date.now(), true), lh = {};   // a light stays as it was switched until now
+    for (const [k, v] of Object.entries(lg.at)) lh[k] = isOn(v) ? 1 : 0;
+    out.light[id] = lh;
   }));
   await putJson(env.SKOV, whKey(farm), out);
   return out;
@@ -364,20 +377,22 @@ async function heatHistory(env, farm, shed, from) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) || from > today) from = new Date(Date.now() - 160 * 864e5).toISOString().slice(0, 10);
   if (from < min) from = min;
   const cached = await getJson(env.SKOV, heatKey(farm, shed));
-  if (cached && cached.v === 1 && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
+  if (cached && cached.v === 2 && cached.from <= from && Date.now() - cached.at < WATER_KEEP_MS) return cached;
   const { rec, login } = await openLogin(env, farm);
   const ids = shedsFrom(await skovGet(rec.site, login, 'locations'));
   const loc = Object.keys(ids).find(k => ids[k] === shed);
   if (!loc) throw new Error('Shed ' + shed + ' is not in FarmOnline');
   const end = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
   const n = Math.min(260, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
+  const seen = {};   // how far back SKOV's history goes, per value (shown when the batch before can't be found)
   const series = async (name, cat) => {
-    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}${cat ? '&category=' + cat : ''}&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
-    const k = (j || []).find(x => x && x.Values && x.TimeStamps) || {}, days = {};
-    (k.Values || []).forEach((v, i) => { const ts = String((k.TimeStamps || [])[i] || ''), val = num(v); if (/^\d{4}-\d{2}-\d{2}/.test(ts) && val != null) days[ts.slice(0, 10)] = Math.round(val * 100) / 100; });
+    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}${cat ? '&category=' + cat : ''}&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${Math.min(400, n * 2)}`);
+    const k = (j || []).find(x => x && x.Values && x.TimeStamps) || null, g = onGrid(k, from, 864e5, Date.now(), true), days = {};
+    for (const [d, v] of Object.entries(g.at)) { const val = num(v); if (val != null) days[d] = Math.round(val * 100) / 100; }
+    if (g.n) seen[name] = { n: g.n, first: g.first, last: g.last };
     return days;
   };
-  const out = { at: Date.now(), from, v: 1, shed, cat: '', heaters: {}, dayNo: {}, minOut: {} };
+  const out = { at: Date.now(), from, v: 2, shed, cat: '', heaters: {}, dayNo: {}, minOut: {}, seen };
   let cat = null;
   for (const c of ['ClimateCategory', '', 'BroilerProdCategory']) { const t = await series('HouseHeatingHeaterTotal1', c).catch(() => ({})); if (Object.keys(t).length) { cat = c; out.heaters['1'] = t; break; } }
   if (cat == null) return out;
@@ -387,7 +402,7 @@ async function heatHistory(env, farm, shed, from) {
   const [dn, mo] = await Promise.all([series('DayNumber', 'BroilerProdCategory').then(t => Object.keys(t).length ? t : series('DayNumber', '')).catch(() => ({})),
     series('MinOutsideTempPerDay', 'ClimateCategory').then(t => Object.keys(t).length ? t : series('MinOutsideTempPerDay', '')).catch(() => ({}))]);
   out.dayNo = dn;
-  for (const [k, v] of Object.entries(mo)) out.minOut[prevDay(k)] = v;   // stamped at the midnight that ends the day
+  for (const [k, v] of Object.entries(mo)) out.minOut[prevDay(k)] = v;   // stamped at the midnight that ends the day (carried to the next one)
   await putJson(env.SKOV, heatKey(farm, shed), out);
   return out;
 }
