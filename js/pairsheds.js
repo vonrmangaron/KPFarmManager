@@ -50,9 +50,9 @@ function psShedCardHtml(s,g,both){
   const clean=s.cleanoutDate?' · clean-out '+fmtShortNoYear(s.cleanoutDate).replace(/ \w+$/,''):'';
   const head=`<div class="ps-head"><h2>Shed ${s.id}</h2><span class="ps-sub">day ${age}${escapeHtml(clean)}</span><span class="ps-grow"></span>${closed?csChipHtml(s.id):pairGrowthChip(s,today)}${skOn&&typeof skovReadChip==='function'?skovReadChip():''}</div>`;
   // chart: Weight | Water
-  const view=skOn&&psState.chart[s.id]==='water'?'water':'weight';
-  const seg=skOn?`<div class="ps-seg" role="group" aria-label="Shed ${s.id} chart"><button type="button" class="${view==='weight'?'on':''}" data-ps-chart="${s.id}|weight" aria-pressed="${view==='weight'}" title="Weight against ${escapeAttr(stdName())}">Weight</button><button type="button" class="${view==='water'?'on':''}" data-ps-chart="${s.id}|water" aria-pressed="${view==='water'}" title="Water a day against the Guide (birds × Ross 308 water)">Water</button></div>`:'';
-  const chart=view==='water'?skovWaterChartSvg(s):growthChartSvg(s);
+  const view=skOn&&(psState.chart[s.id]==='water'||psState.chart[s.id]==='hour')?psState.chart[s.id]:'weight';
+  const seg=skOn?`<div class="ps-seg" role="group" aria-label="Shed ${s.id} chart"><button type="button" class="${view==='weight'?'on':''}" data-ps-chart="${s.id}|weight" aria-pressed="${view==='weight'}" title="Weight against ${escapeAttr(stdName())}">Weight</button><button type="button" class="${view==='water'?'on':''}" data-ps-chart="${s.id}|water" aria-pressed="${view==='water'}" title="Water a day against the Guide (birds × Ross 308 water)">Water</button><button type="button" class="${view==='hour'?'on':''}" data-ps-chart="${s.id}|hour" aria-pressed="${view==='hour'}" title="Water per hour, last 24 hours, with the lights-off hours">Hourly</button></div>`:'';
+  const chart=view==='water'?skovWaterChartSvg(s):view==='hour'&&typeof skovHourChartHtml==='function'?skovHourChartHtml(s):growthChartSvg(s);
   // in-yard weights, small boxes (the same inputs as before)
   const tc=s.targetCurve||{},bias=shedBiasFactor(s);
   const iy=TARGET_DAYS.map(d=>{const v=Number(tc[d]),filled=v>0,sd=stdWeightKg(d)/bias,due=!filled&&age>=d;
@@ -91,7 +91,7 @@ function psShedCardHtml(s,g,both){
     <div class="ps-tiles">${wTile}${bTile}${mTile}${fTile}</div>
     ${skOn&&typeof skovCheckHtml==='function'?skovCheckHtml(s):''}${editOpen&&typeof skovTypeBoxHtml==='function'?skovTypeBoxHtml(s):''}
     <div class="ps-chart" id="pred-shed-card-${s.id}">${seg}${chart}${view==='weight'&&typeof autoScaleLineHtml==='function'?autoScaleLineHtml(s):''}</div>
-    ${foot}${more}</section>`;
+    ${skOn&&!closed&&typeof skovHeatBtnHtml==='function'?skovHeatBtnHtml(s):''}${foot}${more}</section>`;
 }
 function psPhoneShed(g){const sheds=shedsForGroup(g).filter(s=>s.placementDate);const want=psState.phone[g];return sheds.some(s=>String(s.id)===String(want))?want:(sheds[0]&&sheds[0].id);}
 function pairShedsHtml(g){
@@ -109,7 +109,7 @@ function pairShedsHtml(g){
 }
 document.addEventListener('click',e=>{
   if(!e.target.closest)return;
-  const c=e.target.closest('[data-ps-chart]');if(c){const [id,v]=c.dataset.psChart.split('|');psState.chart[id]=v;psSave();if(v==='water'&&typeof skovLoadWater==='function')skovLoadWater();render();return;}
+  const c=e.target.closest('[data-ps-chart]');if(c){const [id,v]=c.dataset.psChart.split('|');psState.chart[id]=v;psSave();if(v==='water'&&typeof skovLoadWater==='function')skovLoadWater();if(v==='hour'&&typeof skovLoadHours==='function')skovLoadHours();render();return;}
   const p=e.target.closest('[data-ps-phone]');if(p){const [g,id]=p.dataset.psPhone.split('|');psState.phone[g]=id;psSave();if(typeof growthDaily!=='undefined'&&growthDaily[g]&&growthDaily[g].open)growthDaily[g].shed=id;render();return;}
   const m=e.target.closest('[data-ps-more]');if(m){const id=m.dataset.psMore;psState.more[id]=!psState.more[id];render();return;}
   const d=e.target.closest('[data-ps-days]');if(d){const g=d.dataset.psDays;psState.days[g]=!psState.days[g];psSave();render();return;}

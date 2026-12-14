@@ -855,6 +855,32 @@ console.log('40. Pair page › Sheds: Overview + Growth in one tab (2026-12-11)'
   ok(p&&/Last kill sheet/.test(p.more)&&/Clean-out/.test(p.more)&&/data-gd-open/.test(p.more),'More: kill sheets, pickups, clean-out, daily table');
 }
 
+console.log('40b. SKOV water by the hour + heater hours vs the batch before (2026-12-14)');
+{
+  const q=run('water hourly + heating',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds,s0=sh[0],id=String(s0.id);
+    skovSetOn(true);skov.now={at:Date.now(),day:iso(T),sheds:{[id]:{dead:1000,culled:200,day:32,water24:8000,waterY:8300}}};
+    const hk=(d,h)=>iso(d)+'T'+String(h).padStart(2,'0'),w={},L={};
+    for(let k=0;k<2;k++){const d=addDays(T,k-1);for(let h=0;h<24;h++){if(k===1&&h>16)break;const dark=h>=22||h<4;w[hk(d,h)]=dark?30:(h===4?620:(k===1&&h===11?200:400));L[hk(d,h)]=dark?0:1;}}
+    skov.whr={at:Date.now(),v:1,sheds:{[id]:w},light:{[id]:L}};skov.whrAt=Date.now();
+    const place=dateOnly(s0.placementDate),prevStart=addDays(place,-60),heaters={1:{},2:{},3:{}},dayNo={},minOut={};
+    for(let i=-62;i<=mgrDays(place,T)+1;i++){const d=addDays(place,i),k=iso(d),inPrev=i<0,dd=inPrev?i+60:i;
+      [1,2,3].forEach(h=>{heaters[h][k]=Math.max(0,dd)*(inPrev?3:2)*(h===3?0.5:1);});dayNo[k]=Math.max(0,dd);minOut[k]=inPrev?11:15;}
+    skov.heat={[id]:{at:Date.now(),_at:Date.now(),v:1,cat:'ClimateCategory',heaters,dayNo,minOut}};
+    psState.chart[id]='hour';psState.heat={[id]:true};const before=predState.heatFuel;predState.heatFuel={rate:2.8,unit:'kg',price:1.4};
+    const html=pairShedsHtml(1),M=skovHeatModel(s0);
+    psState.chart[id]='weight';psState.heat={};predState.heatFuel=before;skovSetOn(false);skov.now=null;skov.whr=null;skov.heat=null;syncFarmName=keepFarm;
+    return {html,M,prevStart:iso(prevStart)};})()`);
+  ok(q&&/class="skh-tiles"/.test(q.html)&&/Per bird</.test(q.html)&&/At night/.test(q.html)&&/Lights-on peak/.test(q.html),'Hourly view: four tiles');
+  ok(q&&/data-ps-chart="[^"]*\|hour" aria-pressed="true"/.test(q.html)&&/skh-chart/.test(q.html)&&/Lights off · 10 pm–4 am/.test(q.html),'Hourly chart with the lights-off hours from SKOV');
+  ok(q&&/11 am: 200 L, 50% below the same hour yesterday/.test(q.html),'a big hourly drop is flagged with a note');
+  ok(q&&q.M&&q.M.prev===q.prevStart,'the batch before found from SKOV’s day numbers ('+(q&&q.M&&q.M.prev)+')');
+  ok(q&&q.M&&q.M.now>0&&q.M.last>q.M.now&&Math.abs(q.M.last/q.M.now-1.5)<0.05,'this batch vs the batch before up to the same day ('+(q&&q.M&&q.M.now)+' vs '+(q&&q.M&&q.M.last)+')');
+  ok(q&&/Heating/.test(q.html)&&/−33% this batch/.test(q.html)&&/Fuel \(est\.\)/.test(q.html)&&/Warmer nights/.test(q.html)&&/skh-hr/.test(q.html),'Heating panel: tiles, −33 % vs the batch before, fuel, nights note, each heater');
+  ok(q&&!/NaN|undefined|Infinity/.test(q.html),'no NaN / undefined');
+  const fu=run('fuel setting',`(()=>{const keep=setDraft,hf=predState.heatFuel;predState.heatFuel=null;setDraft={scale:{},mort:{},notif:{},fuel:{rate:'2.8',unit:'kg',price:'1.4'}};const a=sdChanges();setDraft={scale:{},mort:{},notif:{},fuel:{rate:'',unit:'kg',price:''}};const b=sdChanges();setDraft=keep;predState.heatFuel=hf;return {a,b,c:skovCleanFuel({rate:'-1',price:'2'})};})()`);
+  ok(fu&&fu.a.includes('Heater fuel 2.8 kg/h at $1.4')&&fu.b.length===0&&fu.c===null,'Settings › SKOV › Fuel waits for Apply; empty or bad values mean no cost');
+}
+
 console.log('41. Automatic farm-wide scale correction (2026-12-11)');
 {
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','autoscale.js'),'utf8'),ctx,{filename:'autoscale.js'});passed++;}catch(e){failed++;console.log('  ✗ autoscale.js:',e.message);}
@@ -936,6 +962,16 @@ console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
   ok(c&&/Weighings this batch/.test(c.md)&&/\| Shed 1 \|[^\n]*\| day 14 \| 0\.520 kg \|[^\n]*\| shed scale \|/.test(c.md)&&/SKOV dead \+ culls since placement/.test(c.sec)&&/Guide temp °C/.test(c.sec)&&!/NaN|undefined/.test(c.md),'weighings table, SKOV batch total and guide temp columns; no NaN');
   ok(c&&/\| Shed 1 \|[^\n]*\| 8 \+ 2 \| 9 \+ 1 \|/.test(c.mort)&&/\| Shed 2 \|[^\n]*\| 5 \+ 0 \|/.test(c.mort)&&/\(so far\)/.test(c.mort)&&!/NaN|undefined/.test(c.mort),'mortality table: each day from the card, else SKOV (today so far), not the recorded-total change');
   ok(c&&/Shed 2 \|[^\n]*\| 5 \|[^\n]*12,000[^\n]*Not applied \(SKOV only\)/.test(c.sec)&&/not applied yet/.test(c.sec)&&!/NaN|undefined/.test(c.sec),'a day without a card uses SKOV’s own figures; missed cards listed; no NaN');
+}
+
+console.log('43b. AI farm report: water by the hour (2026-12-14)');
+{
+  const md=run('ai water hourly',`(()=>{const keep=syncFarmName;syncFarmName='demo-test-farm';const s0=farmData.sheds[0],id=String(s0.id);skovSetOn(true);
+    skov.now={at:Date.now(),day:iso(T),sheds:{[id]:{dead:10,culled:2,water24:8000,waterY:8300}}};
+    const hk=(d,h)=>iso(d)+'T'+String(h).padStart(2,'0'),w={},L={};
+    for(let k=0;k<2;k++){const d=addDays(T,k-1);for(let h=0;h<24;h++){if(k===1&&h>16)break;const dark=h>=22||h<4;w[hk(d,h)]=dark?30:(k===1&&h===11?200:400);L[hk(d,h)]=dark?0:1;}}
+    skov.whr={at:Date.now(),v:1,sheds:{[id]:w},light:{[id]:L}};const r=aiReportMd();skov.whr=null;skov.now=null;skovSetOn(false);syncFarmName=keep;return r;})()`);
+  ok(md&&/Water by the hour, last 24 hours/.test(md)&&/11 am 200 L \(−50% vs yesterday\)/.test(md),'the report lists each shed’s hourly water and the big drop');
 }
 
 console.log('44. Daily shed card in Tools + All sheds mortality (2026-12-12)');

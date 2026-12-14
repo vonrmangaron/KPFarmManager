@@ -1135,6 +1135,7 @@ function sdChanges(){
   Object.keys(d.notif||{}).forEach(k=>{if(d.notif[k]!==!!notifPrefs[k])out.push(`${k==='feedBalance'?'Feed balance':k==='emptyShed'?'Empty shed':'Shed performance'} alerts ${d.notif[k]?'on':'off'}`);});
   if(d.unit&&d.unit!==feedUnit())out.push(`Feed in ${d.unit==='t'?'tonnes':'kg'}`);
   if(d.plumoOff!=null&&d.plumoOff!==!!predState.plumoOff)out.push(`Plumo and the morning report ${d.plumoOff?'off':'on'}`);
+  if(d.fuel&&typeof skovCleanFuel==='function'){const f=skovCleanFuel(d.fuel);if(JSON.stringify(f)!==JSON.stringify(predState.heatFuel||null))out.push(f?`Heater fuel ${f.rate} ${f.unit}/h at $${f.price}`:'Heater fuel cost off');}
   Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get()))out.push(`${i.label}: ${fsDraftFmt(i,d.fs[k])}`);});
   if(d.days&&'feed' in d.days&&d.days.feed!==feedWarnDays())out.push(`Feed alerts ${d.days.feed} day${d.days.feed===1?'':'s'} ahead`);
   if(d.days&&'starter' in d.days&&d.days.starter!==starterAlertDays())out.push(`Starter silo alerts ${d.days.starter} day${d.days.starter===1?'':'s'} before clean-out`);
@@ -1162,6 +1163,7 @@ function sdApply(){
   if(d.days&&'starter' in d.days)predState.starterAlertDays=d.days.starter;
   const unitChanged=d.unit&&d.unit!==feedUnit();if(unitChanged)setFeedUnit(d.unit);
   if(d.plumoOff!=null)predState.plumoOff=!!d.plumoOff;
+  if(d.fuel&&typeof skovCleanFuel==='function')predState.heatFuel=skovCleanFuel(d.fuel);
   let fsN=0;Object.keys(d.fs||{}).forEach(k=>{const i=fsItem(k);if(i&&!fsSame(i,d.fs[k],i.get())){i.set(d.fs[k]);fsN++;}});
   if(fsN){autoPlanCache=new Map();farmRangeCache=null;}
   if(n)pwActivity('settings',chList.join(' · '));

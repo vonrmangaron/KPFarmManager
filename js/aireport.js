@@ -148,6 +148,10 @@ function aiReportMd(){
         arTable(['Shed','Day','Dead today','Culls today','SKOV dead + culls since placement','Water last 24 h (L)','Water guide (L)','vs guide','Max temp °C','Min temp °C','Guide temp °C','Max humidity %','Guide humidity %'],rows),'',
         'Guide temp and humidity are the farm guide\'s set points for that age (Tasks › Farm guide), so the max/min temps can be read against them.','');
     }
+    // Water by the hour (2026-12-14): night share and any lit hour 35 %+ below the same hour yesterday
+    if(skov.whr&&typeof skovHourRows==='function'){const wr=[];(farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed).forEach(s=>{const r=skovHourRows(s);if(!r.some(x=>x.v!=null))return;const M=skovHourModel(s,r);
+      wr.push([`Shed ${s.id}`,arN(M.tot),M.night!=null?M.night+'%':'',M.peak?arN(M.peak.v):'',M.drops.map(d=>`${skovHmLabel(d.h)} ${arN(d.v)} L (−${d.pct}% vs yesterday)`).join('; ')||'none']);});
+      if(wr.length)out.push('**Water by the hour, last 24 hours** (night = share drunk with the lights off, normal 3–8 %; a drop = a lit hour 35 %+ below the same hour yesterday, often a blocked line or stuck regulator):','',arTable(['Shed','Litres, 24 h','At night','Lights-on peak (L)','Big drops'],wr),'');}
     // Last 7 days: the applied card where there is one (the manager checked it), else SKOV's own figures for that day
     const days=[];for(let i=7;i>=1;i--)days.push(iso(addDays(today,-i)));
     const cards=hasCards?sc.list.cards:{},marks=hasCards&&sc.list.marks||{};
