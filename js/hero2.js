@@ -65,8 +65,7 @@ function hbInner(){
   return `<div class="hb-grain" aria-hidden="true"></div>
   <div class="hb-main">
     <div class="hb-l">
-      <div class="hb-top">${face}<div class="hb-greet"><span class="hb-k am">${esc(hi)}${who?', '+esc(who):''} · ${esc(day)}</span><span class="hb-by">${by}</span></div>
-        <span class="hb-pill ${status.c}"><i></i>${esc(status.t)}</span></div>
+      <div class="hb-top">${face}<div class="hb-greet"><span class="hb-k am">${esc(hi)}${who?', '+esc(who):''} · ${esc(day)}</span><span class="hb-by">${by}</span><span class="hb-pill ${status.c}"><i></i>${esc(status.t)}</span></div></div>
       <div id="phFoWrap">${typeof foHeroHtml==='function'?foHeroHtml():''}</div>
       <p class="hb-h">${hbTxt(head)}</p>
       ${items?`<div class="hb-items">${items}</div>`:''}
@@ -86,15 +85,15 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 .hb-hero::before{content:'';position:absolute;right:-120px;top:-160px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(240,162,26,.26),rgba(240,162,26,0) 65%);animation:hbGlow 6s ease-in-out infinite;pointer-events:none}
 .hb-grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:16px 16px;pointer-events:none}
 @keyframes hbGlow{0%,100%{opacity:.6}50%{opacity:1}}@keyframes hbSpin{to{transform:rotate(360deg)}}@keyframes hbRise{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
-.hb-main{position:relative;display:grid;grid-template-columns:minmax(0,55fr) minmax(0,45fr);gap:24px;padding:24px 28px}
+.hb-main{position:relative;display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:24px;padding:24px 28px}
 .hb-l{display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}.hb-r{display:flex;flex-direction:column;gap:12px;min-width:0}
 .hb-top{display:flex;align-items:center;gap:16px}
-.hb-face{width:128px;height:128px;flex:none;display:flex;margin:-24px 0 -16px}
+.hb-face{width:104px;height:104px;flex:none;display:flex;margin:0}
 .hb-face .plumoF{width:100%;height:100%}
-.hb-greet{display:flex;flex-direction:column;gap:2px;min-width:0}
-.hb-k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}.hb-k.am{color:#FFD58A}
-.hb-by{font-size:12px;color:rgba(255,255,255,.6)}
-.hb-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;font-weight:700;font-size:12px;white-space:nowrap;flex:none}
+.hb-greet{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.hb-k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}.hb-k.am{color:#FFD58A}
+.hb-by{font-size:13px;color:rgba(255,255,255,.6)}
+.hb-greet .hb-pill{margin-top:4px}.hb-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;font-weight:700;font-size:12px;white-space:nowrap;flex:none}
 .hb-pill i{width:8px;height:8px;border-radius:4px;background:currentColor}
 .hb-pill.g{background:rgba(61,214,160,.14);color:#3DD6A0}.hb-pill.g i{box-shadow:0 0 0 4px rgba(61,214,160,.18)}
 .hb-pill.a{background:rgba(240,162,26,.18);color:#FFD58A}.hb-pill.r{background:rgba(200,68,58,.24);color:#FFB4AA}
@@ -129,13 +128,13 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 .hb-stat span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .hb-stat b{font-size:20px;font-variant-numeric:tabular-nums}.hb-stat b.am{color:#FFD58A}.hb-stat b.ok{color:#3DD6A0}
 .hb-stat em{font-style:normal;font-size:12px;color:rgba(255,255,255,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* the right column (batch + weather) takes 45 % of the hero (2026-12-14, the user: 'take 45% of the whole hero') */
+/* the right column (batch + weather) takes 35 % of the hero (2026-12-14, the user: '45%' → 'make weather side 35%'); side by side only on a very wide panel */
 /* the panel's own width decides (not the screen's): a side panel or a half-width window keeps the stacked layout */
-@container hb (min-width:1280px){.hb-r{flex-direction:row;align-items:stretch}.hb-r>*{flex:1 1 0;min-width:0}
+@container hb (min-width:1760px){.hb-r{flex-direction:row;align-items:stretch}.hb-r>*{flex:1 1 0;min-width:0}
   .hb-batch{flex-direction:column;align-items:flex-start;justify-content:center;gap:12px}}
 @container hb (max-width:1000px){.hb-h{font-size:21px}}
 @container hb (max-width:760px){.hb-main{grid-template-columns:1fr}}
-@media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:88px;height:88px;margin:-12px 0 -8px}
+@media (max-width:768px){.hb-main{grid-template-columns:1fr;padding:16px;gap:16px}.hb-h{font-size:19px}.hb-by{display:none}.hb-face{width:72px;height:72px;margin:0}
   .hb-acts .hb-btn{flex:1;justify-content:center}.hb-acts .hb-btn:not(.pri){display:none}
   .hb-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-stat:nth-child(odd){border-left:0}.hb-stat:nth-child(n+3){border-top:1px solid rgba(255,255,255,.08)}.hb-stat b{font-size:17px}}
 .hb-face{position:relative;z-index:3}
