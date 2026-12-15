@@ -239,6 +239,22 @@ async function scApply(){
   }
   render();
 }
+// "Done by hand": already entered in PMTS / iLeader by someone, so Send skips it (untick to send it again)
+async function scHand(ids,sys,on){
+  sc.busy='hand';render();
+  const r=await skovCall('cardhand',{ids,sys,on});sc.busy='';
+  if(r.status===200&&r.j&&r.j.ok){if(sc.list)sc.list.marks=r.j.marks||sc.list.marks;showToast(on?`Marked as done by hand in ${sys==='both'?'PMTS and iLeader':sys==='pmts'?'PMTS':'iLeader'}.`:'Unticked: Send will fill it again.');if(typeof pwActivity==='function')pwActivity('shedcard',`Shed card ${on?'marked':'unmarked'} done by hand (${sys}): ${ids.join(', ')}`);}
+  else showToast(r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r),true);
+  render();
+}
+// a missed day someone already entered in both by hand: saved as it is (no checks) and ticked done by hand
+async function scHandMissed(k,shed){
+  const info=scShedsOn(k).find(x=>x.shed===shed);if(!info)return;
+  sc.busy='hand';render();
+  const ok=await scSave([scCardFor(info,k,scValues(info,k))]);
+  if(!ok){sc.busy='';render();return;}
+  await scHand([scId(k,shed)],'both',true);
+}
 // Catch up: apply every missed shed-day whose card passes the checks; the rest stay for you to open
 async function scApplyMissed(onlyShed){
   const miss=scMissed().filter(m=>onlyShed==null||m.info.shed===onlyShed);
@@ -263,7 +279,7 @@ const scRunLive=r=>!!r&&SC_RUN_LIVE.includes(r.state);
 // What Send would send: applied cards of the last 7 days not in PMTS / iLeader yet
 function scToSend(){
   const L=sc.list;if(!L||!L.cards)return {pm:[],il:[]};
-  const from=iso(addDays(dateOnly(new Date()),-7)),ids=Object.keys(L.cards).filter(id=>id.slice(0,10)>=from),m=id=>(L.marks||{})[id]||{};
+  const from=iso(addDays(dateOnly(new Date()),-14)),ids=Object.keys(L.cards).filter(id=>id.slice(0,10)>=from),m=id=>(L.marks||{})[id]||{};
   const ord=(a,b)=>(a.slice(0,10)<b.slice(0,10)?-1:a.slice(0,10)>b.slice(0,10)?1:0)||Number(a.split('|')[1])-Number(b.split('|')[1]);
   return {pm:ids.filter(id=>!m(id).pmts).sort(ord),il:ids.filter(id=>!m(id).ileader).sort(ord)};
 }
@@ -317,22 +333,24 @@ function scOfficeHtml(){
   const tile=(k,s,cnt)=>`<div class="sc-ot"><span class="sc-k">${k}</span><b class="${s[0]}">${escapeHtml(s[1])}</b><em>${escapeHtml(s[2])}</em>${cnt||''}</div>`;
   const last=run&&!live?`<div class="sc-ot"><span class="sc-k">Last run</span><b>${escapeHtml(scDay(iso(new Date(run.at)))?new Date(run.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'')} ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(run.state==='stopped'?`Stopped${run.stoppedBy==='office'?' at the office':''}`:'Done')}: ${escapeHtml(scRunSum(run))}</em></div>`
     :live?`<div class="sc-ot"><span class="sc-k">This run</span><b>Sent ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(scRunSum(run))} so far</em></div>`
-    :`<div class="sc-ot"><span class="sc-k">To send</span><b>${n} card${n===1?'':'s'}</b><em>PMTS ${t.pm.length} · iLeader ${t.il.length} · last 7 days</em></div>`;
+    :`<div class="sc-ot"><span class="sc-k">To send</span><b>${n} card${n===1?'':'s'}</b><em>PMTS ${t.pm.length} · iLeader ${t.il.length} · last 14 days</em></div>`;
   // this run: a row per system, a chip per shed
   let prog='';
   if(run){
     const row=(sys,ids)=>{if(!ids.length)return '';const res=(run.res||{})[sys]||{},cur=live&&run.phase===sys&&run.state==='running'?ids.find(id=>!res[id]):null;
       const chips=ids.map(id=>{const x=res[id],l=scIdLabel(id),wait=sys==='ileader'&&run.ilWait&&!x;
         const c=x?(x.ok?'ok':'x'):id===cur?'now':wait?'q':'w';
-        return `<span class="sc-rc ${c}" title="Shed ${l.s} · ${escapeAttr(l.day)}${x?(x.ok?' · saved':' · stopped: '+escapeAttr(x.why||'')):wait?' · waiting for Sophos':id===cur?' · saving now':''}">${x?(x.ok?'✓':'!'):id===cur?'…':wait?'⏸':l.s}</span>`;}).join('');
+        return `<span class="sc-rc ${c}" title="Shed ${l.s} · ${escapeAttr(l.day)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):wait?' · waiting for Sophos':id===cur?' · saving now':''}">${x?(x.ok?'✓':'!'):id===cur?'…':wait?'⏸':l.s}</span>`;}).join('');
       const note=sys==='ileader'&&run.ilWait?'Waiting for Sophos':cur?`Saving Shed ${scIdLabel(cur).s}`:Object.keys(res).length>=ids.length?'Done':live&&run.phase!==sys&&sys==='ileader'?'After PMTS':'';
       return `<tr><th scope="row">${sys==='pmts'?'PMTS':'iLeader'}</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;};
     const days=[...new Set([...run.pm,...run.il].map(id=>id.slice(0,10)))].sort().map(d=>scIdLabel(d+'|0').day).join(', ');
     const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':'Stopped';
+    const notes=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>x.ok&&x.why).map(([id,x])=>{const l=scIdLabel(id),d=/differs/.test(x.why);return `<li class="${d?'d':''}"><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> ${escapeHtml(x.why)}</li>`;}));
     const bad=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>!x.ok).map(([id,x])=>{const l=scIdLabel(id);return `<li><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> stopped: ${escapeHtml(x.why||'')}</li>`;}));
     prog=`<div class="sc-oh2"><span class="sc-k">${live?'This run':'Last run'} · ${escapeHtml(days)} · sent ${escapeHtml(fmtClock(run.at))}</span><span class="sc-chip ${run.state==='done'?'ok':run.state==='paused'||run.ilWait?'am':'gr'}">${escapeHtml(stateTxt)}</span></div>
       <div class="sc-tw"><table class="sc-rt"><tbody>${row('pmts',run.pm)}${row('ileader',run.il)}</tbody></table></div>
       ${run.state==='paused'&&run.note?`<p class="sc-err">${escapeHtml(run.note)}</p>`:''}
+      ${notes.length?`<ul class="sc-onote">${notes.join('')}</ul>`:''}
       ${bad.length?`<ul class="sc-obad">${bad.join('')}</ul><p class="sc-help">Fix it on the card, Apply, then tap Send again: it only sends what's still missing.</p>`:''}
 `;
   }
@@ -352,10 +370,13 @@ function scRunSum(run){
 // ── The page ──
 function scIcon(d,sz){return `<svg viewBox="0 0 24 24" width="${sz||16}" height="${sz||16}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;}
 const SC_I={bars:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',prev:'<path d="M15 6l-6 6 6 6"/>',next:'<path d="M9 6l6 6-6 6"/>',cal:'<path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',ok:'<path d="M5 12l5 5L20 7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/>',warn:'<path d="M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'};
+// How a card got into PMTS / iLeader (marks from the script, or your "Done by hand" tick)
+const SC_HOW={saved:'filled',posted:'posted (not changed)',hand:'already had figures',same:'already in',manual:'done by hand'};
+function scHow(m,sys){if(!m||!m[sys])return '';return SC_HOW[m[sys+'How']]||'filled';}
 function scStatus(k,info){
   const id=scId(k,info.shed),c=sc.list&&sc.list.cards&&sc.list.cards[id],m=sc.list&&sc.list.marks&&sc.list.marks[id]||{};
   if(!c)return {cls:'am',label:'To check',sub:scEdited(k,info.shed)?'edited · not applied':'SKOV filled · not applied',m};
-  return {cls:'ok',label:'Done',sub:`PMTS ${m.pmts?'✓':'–'} iLeader ${m.ileader?'✓':'–'}`,m};
+  return {cls:'ok',label:'Done',sub:`PMTS ${m.pmts?'✓':'–'} iLeader ${m.ileader?'✓':'–'}${m.pmtsDiff||m.ileaderDiff?' · differs':''}`,m};
 }
 function scDueNote(a){
   const t=[];if(scIsWeigh(a))t.push('weigh day');if(scIsAssess(a))t.push('Assess');if(scIs24h(a))t.push('24Hr checks');if(scIsCrop(a))t.push('crop count');
@@ -444,7 +465,9 @@ function scCardHtml(info){
       <div class="sc-lit"><span class="sc-litl">Fresh litter added</span>${scSeg('freshLitter',v.freshLitter||'No','Fresh litter added')}</div>`;})())}
     ${due.length?`<p class="sc-tom">${scIcon(SC_I.clock)}${escapeHtml(due.join(' '))}</p>`:''}
     ${sc.err?`<p class="sc-err" role="alert">${escapeHtml(sc.err)}</p>`:''}
-    <div class="sc-foot"><span class="sc-sent">${applied?`Applied ${escapeHtml(fmtClock(applied.at))} · PMTS <b class="${marks.pmts?'ok':''}">${marks.pmts?'filled':'not filled'}</b> · iLeader <b class="${marks.ileader?'ok':''}">${marks.ileader?'filled':'not filled'}</b>`:'Not applied yet'}</span>
+    ${applied&&(marks.pmtsDiff||marks.ileaderDiff)?`<p class="sc-diff">${scIcon(SC_I.warn)}<span><b>${marks.pmtsDiff?'PMTS':'iLeader'} differs from this card:</b> ${escapeHtml(marks.pmtsDiff||marks.ileaderDiff)}. It wasn't changed${marks.pmtsHow==='posted'?' (posted records can\'t be)':''}; fix it there by hand if the card is right.</span></p>`:''}
+    ${applied?`<div class="sc-hand"><span class="sc-k">Done by hand</span>${['pmts','ileader'].map(sy=>{const on=marks[sy+'How']==='manual',lock=!!marks[sy]&&!on;return `<button type="button" class="sc-hb${on?' on':''}" data-sc-hand="${sy}" aria-pressed="${on}" ${lock||sc.busy?'disabled':''} title="${lock?`Already ${escapeAttr(scHow(marks,sy))} in ${sy==='pmts'?'PMTS':'iLeader'}`:on?'Untick: Send will fill it again':`Already entered in ${sy==='pmts'?'PMTS':'iLeader'} by hand: Send skips it`}">${on?'✓ ':''}${sy==='pmts'?'PMTS':'iLeader'}</button>`;}).join('')}</div>`:''}
+    <div class="sc-foot"><span class="sc-sent">${applied?`Applied ${escapeHtml(fmtClock(applied.at))} · PMTS <b class="${marks.pmts?'ok':''}">${marks.pmts?escapeHtml(scHow(marks,'pmts')):'not filled'}</b> · iLeader <b class="${marks.ileader?'ok':''}">${marks.ileader?escapeHtml(scHow(marks,'ileader')):'not filled'}</b>`:'Not applied yet'}</span>
       <label class="sc-chk sc-mk" title="Next time, start every card with these chlorine, environment, feed, water, cull reason and range values"><input type="checkbox" data-sc="mkusual" ${sc.mkUsual?'checked':''}> Make these my usual values</label>
       <button type="button" class="sc-btn" data-sc="usual" title="Put back your usual values and SKOV's numbers">Usual values</button>
       <button type="button" class="sc-btn primary" data-sc="apply" ${sc.busy?'disabled':''} title="Save Shed ${info.shed}'s card for this day — the Shed card filler fills it into PMTS and iLeader">${sc.busy==='apply'?'Saving…':applied&&!scEdited(k,info.shed)?'Apply again · next shed':'Apply · next shed'}</button></div>
@@ -467,7 +490,7 @@ function scCatchHtml(){
       <td><input class="sc-box sc-sm" inputmode="decimal" value="${escapeAttr(v.ammonia||'')}" placeholder="–" data-sc-f="ammonia" data-sc-at="${m.date}|${m.info.shed}" aria-label="Ammonia ${escapeAttr(m.date)}"></td>
       <td>${escapeHtml(v.clTank||'–')} · ${escapeHtml(v.clLine||'–')}</td><td>${v.envAM===v.envNoon&&v.envNoon===v.envPM?escapeHtml(v.envAM||'–')+' ×3':'mixed'}</td>
       <td class="sc-dues">${due?escapeHtml(due):'<span class="sc-mut">—</span>'}</td>
-      <td>${c.errs.length?`<button type="button" class="sc-chip bad" data-sc-open="${m.date}|${m.info.shed}" title="${escapeAttr(c.errs.join(' '))}">Open ›</button>`:'<span class="sc-chip am">Ready</span>'}</td></tr>`;}).join('');
+      <td><div class="sc-cst">${c.errs.length?`<button type="button" class="sc-chip bad" data-sc-open="${m.date}|${m.info.shed}" title="${escapeAttr(c.errs.join(' '))}">Open ›</button>`:'<span class="sc-chip am">Ready</span>'}<button type="button" class="sc-hb" data-sc-handday="${m.date}|${m.info.shed}" ${sc.busy?'disabled':''} title="Already entered in PMTS and iLeader by hand: take it off the list (Send skips it)">Done by hand</button></div></td></tr>`;}).join('');
   return `<div class="sc-cu"><div class="sc-cuh">${back}<div><h2>${days.length} day${days.length===1?'':'s'} not done</h2><span class="sc-help">Each day uses its own SKOV figures: that day's dead and culls, water midnight to midnight, its max/min experienced temp and max humidity.</span></div></div>
     <div class="sc-tabs" role="group" aria-label="Sheds">${tabs}</div>
     <div class="sc-tw"><table class="sc-t"><thead><tr><th>Day</th><th class="g">Dead</th><th class="g">Culls</th><th class="g">Water</th><th class="g">Max temp</th><th class="g">Min temp</th><th class="g">Humidity</th><th>Ammonia</th><th>Chlorine T · L</th><th>Environment</th><th>Due that day</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -507,6 +530,8 @@ document.addEventListener('click',e=>{
   const gs=e.target.closest('[data-sc-glshed]');if(gs){sc.shed=Number(gs.dataset.scGlshed);sc.glance=false;sc.err='';sc.bad=[];render();return;}
   const sh=e.target.closest('[data-sc-shed]');if(sh){sc.shed=Number(sh.dataset.scShed);sc.err='';sc.bad=[];render();return;}
   const sg=e.target.closest('[data-sc-seg]');if(sg){const [f,x]=sg.dataset.scSeg.split('|');const id=scId(sc.date,sc.shed);sc.draft[id]=sc.draft[id]||{};sc.draft[id][f]=x;render();return;}
+  const hb=e.target.closest('[data-sc-hand]');if(hb){scHand([scId(sc.date,sc.shed)],hb.dataset.scHand,hb.getAttribute('aria-pressed')!=='true');return;}
+  const hd=e.target.closest('[data-sc-handday]');if(hd){const [k,s2]=hd.dataset.scHandday.split('|');scHandMissed(k,Number(s2));return;}
   const cs=e.target.closest('[data-sc-cshed]');if(cs){sc.catchShed=Number(cs.dataset.scCshed);render();return;}
   const op=e.target.closest('[data-sc-open]');if(op){const [k,s]=op.dataset.scOpen.split('|');sc.date=k;sc.shed=Number(s);sc.catch=false;const info=scShedsOn(k).find(x=>x.shed===sc.shed);if(info){const c=scCheck(info,scValues(info,k),k);sc.err=c.errs.join(' ');sc.bad=c.bad;}render();window.scrollTo(0,0);return;}
   const b=e.target.closest('[data-sc]');if(!b)return;

@@ -33,7 +33,11 @@
 //   cardlist   { farm }                            manager · → { at, farmCode, defaults, start, cards:{ "YYYY-MM-DD|3": card }, marks, keyOn }
 //   cardkey    { farm, off? }                      manager · a new read-only key for the script (shown once) / off
 //   cards      { farm }  header X-Card-Key         the script · → { farmCode, cards, marks } (read only)
-//   cardmark   { farm, id, sys }  X-Card-Key       the script · notes "filled in PMTS / iLeader" for a card
+//   cardmark   { farm, id, sys, how?, diff? }  X-Card-Key   the script · notes "filled in PMTS / iLeader" for a card
+//              how (2026-12-15): 'saved' (the script saved it) · 'posted' (PMTS record already posted: never changed)
+//              · 'hand' (the record already had figures someone typed: not overwritten) · 'same' (already the card's
+//              figures); diff = what differs from the card, e.g. "dead 5 (card 7)"
+//   cardhand   { farm, ids:[id], sys:'pmts'|'ileader'|'both', on }   manager · "Done by hand" ticks (Send skips them)
 //
 // Send to the office computer (2026-12-15, boards RemoteRun + CardStandard; the user: 'activate the script in my farm
 // office computer, and do the mtech and ileader after I check everything from prodwise even if I'm far away').
@@ -587,7 +591,8 @@ async function handle(request, env, ctx) {
     if (action === 'cards') { trimCards(rec); return { s: 200, b: { at: rec.at || null, farmCode: rec.farmCode || '', cards: rec.cards, marks: rec.marks } }; }
     const id = String(b.id || ''), sys = b.sys === 'ileader' ? 'ileader' : b.sys === 'pmts' ? 'pmts' : '';
     if (!sys || !rec.cards[id]) return { s: 400, b: { error: 'No such card' } };
-    rec.marks[id] = { ...(rec.marks[id] || {}), [sys]: Date.now() };
+    const how = ['saved', 'posted', 'hand', 'same'].includes(b.how) ? b.how : 'saved';
+    rec.marks[id] = { ...(rec.marks[id] || {}), [sys]: Date.now(), [sys + 'How']: how, [sys + 'Diff']: clip(b.diff, 160) };
     await putJson(env.SKOV, cardsKey(farm), rec);
     return { s: 200, b: { ok: true, marks: rec.marks[id] } };
   }
@@ -665,6 +670,22 @@ async function handle(request, env, ctx) {
     const k = await getJson(env.SKOV, cardKeyKey(farm));
     trimCards(rec);
     return { s: 200, b: { at: rec.at || null, farmCode: rec.farmCode || '', defaults: rec.defaults || null, start: rec.start || null, cards: rec.cards, marks: rec.marks, keyOn: !!(k && k.hash), keyAt: k ? k.at : null } };
+  }
+  if (action === 'cardhand') {
+    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const syss = b.sys === 'both' ? ['pmts', 'ileader'] : b.sys === 'ileader' ? ['ileader'] : ['pmts'];
+    let n = 0;
+    for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 200).map(String)) {
+      if (!rec.cards[id]) continue;
+      const m = rec.marks[id] = rec.marks[id] || {};
+      for (const sy of syss) {
+        if (b.on) { m[sy] = Date.now(); m[sy + 'How'] = 'manual'; m[sy + 'Diff'] = ''; }
+        else if (m[sy + 'How'] === 'manual') { delete m[sy]; delete m[sy + 'How']; delete m[sy + 'Diff']; }
+      }
+      n++;
+    }
+    await putJson(env.SKOV, cardsKey(farm), rec);
+    return { s: 200, b: { ok: true, n, marks: rec.marks } };
   }
   if (action === 'runstatus') {
     const r = await getJson(env.SKOV, runKey(farm));
