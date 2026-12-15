@@ -975,6 +975,40 @@ console.log('42. Daily shed card (2026-12-12)');
   ok(av==='25|79|true','today: Max temp takes SKOV\'s average temp today when it sends one; humidity 78.8 → 79');
 }
 
+console.log('42b. Shed card: PMTS new standard + Send to the office computer (2026-12-15)');
+{
+  const c=run('shedcard std',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;const keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate,t:s.targetCurve}));const keepTS=globalThis.TaskStore;
+    const today=dateOnly(new Date()),tk=iso(today);
+    sh.forEach((s,i)=>{s.placementDate=addDays(today,-[42,42,40,40,30,30,1,1][i]);s.cleanoutDate=addDays(today,5);s.targetCurve={};});
+    sc.list={farmCode:'WKIRI01',start:tk,cards:{},marks:{},defaults:null};skov.now=null;skov.whist=null;sc.climate=null;
+    const i1=scShedsOn(tk).find(x=>x.shed===sh[0].id),v1=scValues(i1,tk);
+    const noNh3=scCheck(i1,Object.assign({},v1,{ammonia:''}),tk).errs.join(' '),withNh3=scCheck(i1,Object.assign({},v1,{ammonia:'12'}),tk).errs.join(' '),oldDay=scCheck(i1,Object.assign({},v1,{ammonia:''}),'2026-12-10').errs.join(' ');
+    const est=scEstFor(i1,tk),cl=scClean(i1,Object.assign({},v1,{litter:'Yes'})),clOld=scClean(i1,{mortality:'3'});
+    const jn='Hoe Sheds '+sh[0].id+'-'+sh[1].id;globalThis.TaskStore={get:()=>({loaded:true,data:{maintenance:[{name:jn}],tasks:[{name:jn,status:'done',date:tk,doneAt:new Date(today.getTime()+9*3600e3+600e3).toISOString()},{name:'Hoe Shed '+sh[4].id,status:'open',date:tk}]}})};
+    const hd1=scHoeDays(sh[0].id),hd3=scHoeDays(sh[2].id),hd5=scHoeDays(sh[4].id);
+    sc.date=tk;sc.shed=sh[0].id;const page=renderShedCardPage();sc.shed=sh[2].id;const page3=renderShedCardPage();
+    const id=k=>tk+'|'+sh[k].id;
+    sc.list.cards={[id(0)]:{date:tk,shed:String(sh[0].id),values:{}},[id(1)]:{date:tk,shed:String(sh[1].id),values:{}},[id(2)]:{date:tk,shed:String(sh[2].id),values:{}}};sc.list.marks={[id(0)]:{pmts:1,ileader:1},[id(1)]:{pmts:1}};
+    const ts=scToSend();
+    sc.run.office=null;sc.run.run=null;sc.run.skew=0;const off0=scOfficeHtml();
+    sc.run.office={pmts:{seen:Date.now()-60e3,state:'ready',busy:false,il:'unreach'}};
+    sc.run.run={id:'r',at:Date.now(),state:'waiting',phase:'ileader',ilWait:true,pm:[id(1),id(2)],il:[id(1),id(2)],res:{pmts:{[id(1)]:{ok:true},[id(2)]:{ok:false,why:'no ammonia reading'}},ileader:{}},stopReq:false};
+    const off1=scOfficeHtml();sc.run.run=null;const off2=scOfficeHtml();
+    const mh=typeof mrHoed==='function'?mrHoed(sh[0].id):null;
+    globalThis.TaskStore=keepTS;sc.run.office=null;sc.list=null;
+    sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.targetCurve=keep[i].t;});syncFarmName=keepFarm;
+    return {tk,noNh3,withNh3,oldDay,v1,est,cl,clOld,hd1,hd3,hd5,page,page3,ts,off0,off1,off2,mh,s1:sh[0].id,s2:sh[1].id,s3:sh[2].id};})()`);
+  ok(c&&/Ammonia: the reading is needed every day/.test(c.noNh3)&&!/Ammonia/.test(c.withNh3)&&!/Ammonia/.test(c.oldDay),'ammonia is required every day from 14 Dec (not before)');
+  ok(c&&c.v1.litter==='No'&&c.v1.freshLitter==='No'&&c.cl.litter==='Yes'&&c.cl.freshLitter==='No'&&c.clOld.litter==='No'&&c.clOld.freshLitter==='No','litter answers start on No; an old card sends No');
+  ok(c&&c.est&&c.v1.weight===c.est&&/sc-est/.test(c.page)&&/ProdWise\\'s estimate|ProdWise's estimate/.test(c.page),'weigh day with no weigh-in: the weight is ProdWise\'s estimate, tagged');
+  ok(c&&(c.tk in c.hd1)&&!(c.tk in c.hd3)&&!(c.tk in c.hd5),'hoeing from Routine: only done jobs, only the sheds they cover');
+  ok(c&&new RegExp('Shed '+c.s1+' hoed today').test(c.page)&&!/hoed today/.test(c.page3)&&!new RegExp('Shed '+c.s2+' hoed').test(c.page)&&/data-sc-seg="litter\|No"/.test(c.page)&&/data-sc-seg="freshLitter\|Yes"/.test(c.page)&&!/data-sc-hoed/.test(c.page),'card: Yes/No for both, the hint names only this shed, no Hoed tick');
+  ok(c&&c.ts.pm.join()===c.tk+'|'+c.s3&&c.ts.il.join()===c.tk+'|'+c.s2+','+c.tk+'|'+c.s3,'Send picks the cards not in PMTS / iLeader yet');
+  ok(c&&/Not set up/.test(c.off0)&&/This is the office computer/.test(c.off0)&&!/NaN|undefined/.test(c.off0),'office panel before set-up: how to turn it on');
+  ok(c&&/Online · checked in/.test(c.off1)&&/Can't reach it|Can&#39;t reach it/.test(c.off1)&&/data-sc="runstop"/.test(c.off1)&&/no ammonia reading/.test(c.off1)&&/sc-rc ok/.test(c.off1)&&/sc-rc q/.test(c.off1)&&!/NaN|undefined/.test(c.off1),'a run: per-shed chips, the stopped shed and why, iLeader waiting for Sophos, Stop');
+  ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
+}
+
 console.log('43. AI farm report: SKOV and shed cards (2026-12-12)');
 {
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','aireport.js'),'utf8'),ctx,{filename:'aireport.js'});passed++;}catch(e){failed++;console.log('  ✗ aireport.js:',e.message);}
@@ -1066,6 +1100,8 @@ console.log('46. Morning report, one card per topic (2026-12-13)');
   const hi=run('mr hi',`mrHi('Heat: 40° Thu 17 Dec, under 27° until 6 PM. Sheds 2, 3 and 4 are 3.4–5.1 days behind; mortality 3.85%, 2.90 kg, FCR 1.676. It&#39;s <b>ok</b> 12 birds.')`)||'';
   ok(/<b class="mr-hi hot">40°<\/b>/.test(hi)&&/<b class="mr-hi">27°<\/b>/.test(hi)&&/<b class="mr-hi">Thu 17 Dec<\/b>/.test(hi)&&/<b class="mr-hi">6 PM<\/b>/.test(hi)&&/<b class="mr-hi">Sheds 2, 3 and 4<\/b>/.test(hi)&&/<b class="mr-hi">3\.4–5\.1 days<\/b>/.test(hi)&&/<b class="mr-hi">3\.85%<\/b>/.test(hi)&&/<b class="mr-hi">FCR 1\.676<\/b>/.test(hi)&&/&#39;s <b>ok<\/b>/.test(hi),'AI lines: temps (40°+ in red), dates, times, sheds, days, %, kg and FCR in bold; HTML left alone');
   ok(c&&/data-mr-tab="overview"/.test(c.oHtml)&&/aria-selected="true" class="on" data-mr-tab="overview"/.test(c.oHtml)&&/>Yesterday</.test(c.oHtml)&&['Birds on hand','Today so far','Sheds now','Today and this week','Every shed right now','Crew and jobs','Weather'].every(t=>c.oHtml.includes(t))&&/>29 <small>dead \+ culls/.test(c.oHtml)&&new RegExp('Shed '+S.s2+' humid 90%').test(c.oHtml)&&/Thinning S5 · 8,000/.test(c.oHtml)&&/40° Heat/.test(c.oHtml)&&/Feed off 7:00/.test(c.oHtml)&&/overdue/.test(c.oHtml)&&/Heat coming\./.test(c.oHtml)&&(c.oHtml.match(/class="mo-sn"/g)||[]).length===8&&!/id="mr-farm"/.test(c.oHtml)&&!/NaN|undefined/.test(c.oHtml),'Overview tab first: now tiles (SKOV dead + culls today, humid shed), this week (thinning, heat, feed off), every shed, crew; no NaN');
+  const mh=run('mr hoed',`(()=>{const keep=globalThis.TaskStore,k=farmData.sheds[0].id,tk=iso(dateOnly(new Date()));globalThis.TaskStore={get:()=>({loaded:true,data:{maintenance:[],tasks:[{name:'Hoe Shed '+k,status:'done',date:tk}]}})};const h=mrHoed(k);globalThis.TaskStore=keep;return h.includes(tk);})()`);
+  ok(mh===true,'morning report: last hoed reads Routine');
   ok(c&&/Old overview\./.test(c.old)&&/Old note\./.test(c.old)&&/Old wx\./.test(c.old)&&/SUDDEN CHANGES/.test(c.ctxt)&&/LITTER RISK/.test(c.ctxt),'an older answer still fills the cards; Claude gets the changes and litter lists');
 }
 

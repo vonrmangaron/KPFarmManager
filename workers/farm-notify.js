@@ -277,6 +277,17 @@ async function aiLinkAlerts(env, farm, subs) {
   const msgs = Object.entries(subs).filter(([, s]) => s.role === 'manager').map(([id]) => ({ id, msg, urgent: true }));
   if (msgs.length) await deliver(env, farm, subs, msgs);
 }
+// SHED CARDS SENT TO THE OFFICE COMPUTER (2026-12-15): the farm-skov worker queues run news in KEYS runq:<farm>
+// (iLeader waiting for Sophos, done, paused, stopped at the office, office not checking in) → managers, quiet hours or not.
+async function runAlerts(env, farm, subs) {
+  let q = null; try { const v = await env.KEYS.get(`runq:${farm}`); q = v ? JSON.parse(v) : null; } catch (e) { q = null; }
+  if (!q || !q.length) return;
+  await env.KEYS.delete(`runq:${farm}`);
+  const ids = Object.entries(subs).filter(([, s]) => s.role === 'manager').map(([id]) => id);
+  const msgs = [];
+  q.slice(-3).forEach((m, i) => { const msg = { title: clip(m.title, 80), body: clip(m.body, 240), tag: 'shedrun-' + i, url: MGR_URL }; ids.forEach(id => msgs.push({ id, msg, urgent: true })); });
+  if (msgs.length) await deliver(env, farm, subs, msgs);
+}
 async function rememberFarm(env, farm) {
   const farms = (await getJson(env, 'farms')) || [];
   if (!farms.includes(farm)) { farms.push(farm); await putJson(env, 'farms', farms.slice(-50)); }
@@ -327,7 +338,7 @@ async function tick(env) {
     if (!Object.keys(subs).length) continue;
     const now = localNow(cfg.tz), quiet = isQuiet(cfg, now.min);
     if (cfg.foOn) await feedOffTick(env, farm, cfg, subs, now);
-    if (env.KEYS) await aiLinkAlerts(env, farm, subs);
+    if (env.KEYS) { await aiLinkAlerts(env, farm, subs); await runAlerts(env, farm, subs); }
     if (quiet) continue;
     // 1. what quiet hours held back
     const held = await getJson(env, `held:${farm}`);

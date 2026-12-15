@@ -14,7 +14,8 @@ function mrSk(id,k){try{return typeof scSkovFor==='function'?scSkovFor(id,k).v||
 function mrLive(s,k){try{return Math.max(0,liveAtStartOfDay(s,parseExcelDate(k)));}catch(e){return 0;}}
 function mrActive(){const t=mgrToday();return (farmData&&farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&dateOnly(s.placementDate)<=t&&!(s.cleanoutDate&&dateOnly(s.cleanoutDate)<t));}
 function mrWd(k){const d=parseExcelDate(k);return d?MR_WD[d.getDay()]:'';}
-function mrHoed(id){const h=farmData&&farmData.hoed&&farmData.hoed[String(id)];return Array.isArray(h)?h:[];}
+// Hoed days: Routine's hoeing jobs (2026-12-15, scHoeDays in shedcard.js) + the old "Hoed today" ticks kept in farmData.hoed
+function mrHoed(id){const h=farmData&&farmData.hoed&&farmData.hoed[String(id)],old=Array.isArray(h)?h:[];let r=[];try{r=typeof scHoeDays==='function'?Object.keys(scHoeDays(id)):[];}catch(e){}return [...new Set(old.concat(r))].sort();}
 function mrHoedDays(id){const t=iso(mgrToday()),l=mrHoed(id).filter(k=>k<=t).sort().pop();return l?mgrDays(parseExcelDate(l),mgrToday()):null;}
 
 // Sudden changes: yesterday vs the six days before
@@ -168,7 +169,7 @@ function mrHtml(st,d,R){
   const lWhy=look.map(x=>lAi[x.id]&&lAi[x.id].why?`<p class="mr-say sm"><b>Shed ${x.id}:</b> ${inl(lAi[x.id].why)}</p>`:'').join('');
   const c4=card({id:'litter',ic:mrIc(MR_I.litter,'#F3EDE4','#7A5A2E'),title:'Litter · what could be wetting it',ct:'you judge the litter',
     body:lt.length?`<div class="mr-tw"><table class="mr-t"><thead><tr><th scope="col">Shed</th><th scope="col">Max RH 3 days</th><th scope="col">Min temp</th><th scope="col">kg/m²</th><th scope="col">Water vs guide</th><th scope="col">Last hoed</th></tr></thead><tbody>${look.map(lRow).join('')}${ok.map(lRow).join('')}</tbody></table></div>`
-      +lWhy+(look.length?'':`<p class="mr-mut">Nothing pushing the litter wet in any shed.</p>`)+(anyHoed?'':`<p class="mr-note">Tick <b>Hoed today</b> on the daily shed card when you hoe, and this shows the days since.</p>`):'<p class="mr-mut">No sheds with birds.</p>'});
+      +lWhy+(look.length?'':`<p class="mr-mut">Nothing pushing the litter wet in any shed.</p>`)+(anyHoed?'':`<p class="mr-note">Tick a hoeing job (with "hoe" in its name) done in Routine, and this shows the days since.</p>`):'<p class="mr-mut">No sheds with birds.</p>'});
   // 5 each shed
   const sAi=st.sheds&&st.sheds.sheds?st.sheds.sheds:{},mS=mrAiMap(M.sheds,'shed');
   const c5=card({id:'sheds',ic:mrIc(MR_I.shed,'var(--surface-soft)','var(--ink)'),title:'Each shed',ct:'tap a shed to open it',

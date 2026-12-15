@@ -14,6 +14,10 @@
 //   • weigh days (7, 14, 21…) need a weight (the in-yard weigh-in is used when there is one), Assess days (21, 28…)
 //     need pad and hock counts out of 25, day 0 and 1 the 24Hr checks, day 1 and 2 the crop count
 // Cards are kept farm-wide by the worker for 21 days, so they stay right when two batches are open.
+// PMTS new standard (from Mon 14 Dec 2026, board CardStandard): Ammonia (ppm) is required every day; Litter maintenance
+// and Addition of fresh litter are Yes/No (start on No, the manager decides; a note says when Routine shows this shed was
+// hoed that day); weigh days always have a weight: the in-yard weigh-in, else ProdWise's estimate (amber "estimate" tag
+// until you type one). The old "Hoed today" tick went: Routine holds hoeing now (the morning report reads it too).
 
 const SC_CULL=['1 [Legs]','2 [Runts]','3 [Yolk Sac]','4 [Deformities]','5 [Injuries]','6 [Unthrifty]','7 [Disease]','8 [Non-Starters]','9 [Other]','1, 2 [Legs & Runts]','1, 2, 6 [Legs, Runts & Unthrifty]','1, 6 [Legs & Unthrifty]'];
 const SC_ENV=['Cool','Cool but OK','Optimal','Warm but OK','Warm'];
@@ -22,10 +26,30 @@ const SC_SKOV_F=[['mortality','Dead',''],['culled','Culls',''],['water','Water',
 // limits as PMTS takes them (the script checks the same)
 const SC_LIM={mortality:{int:1,min:0},culled:{int:1,min:0},water:{min:0},tempHigh:{min:0,max:50},tempLow:{min:0,max:50},humidity:{min:0,max:100},ammonia:{int:1,min:0},weight:{min:0,max:30},
   clTank:{min:0,max:10},clLine:{min:0,max:10},crop:{int:1,min:0,max:100},pad0:{int:1,min:0,max:25},pad1:{int:1,min:0,max:25},pad2:{int:1,min:0,max:25},hock0:{int:1,min:0,max:25},hock1:{int:1,min:0,max:25},hock2:{int:1,min:0,max:25}};
-const SC_LABEL={mortality:'Dead',culled:'Culls',water:'Water',tempHigh:'Max temp',tempLow:'Min temp',humidity:'Humidity',ammonia:'Ammonia',weight:'Weight',clTank:'Chlorine tank',clLine:'Chlorine line',crop:'Crop count',
+const SC_LABEL={mortality:'Dead',culled:'Culls',water:'Water',tempHigh:'Max temp',tempLow:'Min temp',humidity:'Humidity',ammonia:'Ammonia',weight:'Weight',litter:'Litter maintenance',freshLitter:'Fresh litter added',clTank:'Chlorine tank',clLine:'Chlorine line',crop:'Crop count',
   pad0:'Pad: no lesions',pad1:'Pad: grade 1',pad2:'Pad: grade 2',hock0:'Hock: no lesions',hock1:'Hock: grade 1',hock2:'Hock: grade 2',chk1:'Check time 1'};
 const scIsWeigh=a=>a>0&&a%7===0, scIsAssess=a=>a>=21&&(a-21)%7===0, scIs24h=a=>a===0||a===1, scIsCrop=a=>a===1||a===2, scIsFR=a=>a>=21;
 const scCropDef=a=>a===1?'90':a===2?'100':'';
+const SC_NH3_FROM='2026-12-14';   // ammonia required from this day (PMTS new standard)
+const scNh3Due=k=>String(k||'')>=SC_NH3_FROM;
+// ProdWise's weight estimate for the shed on that day (weigh days with no in-yard weigh-in)
+function scEstFor(info,k){const s=info&&info.ref;if(!s||typeof currentShedWeightEstimate!=='function')return '';try{const e=currentShedWeightEstimate(s,scDay(k));return e&&e.kg>0?Number(e.kg).toFixed(3):'';}catch(er){return '';}}
+// Sheds a Routine job covers: its shed setting, else "Shed 3" / "Sheds 1–4" in its name (as Routine works it out); none = all
+function scShedNums(src,name){
+  let t=String(src||'').trim();if(!t){const m=String(name||'').match(/sheds?\s*([\d\s,&+–-]+(?:and\s*\d+)?)/i);t=m?m[1]:'';}
+  const out=new Set();String(t).replace(/(\d+)\s*[-–]\s*(\d+)|(\d+)/g,(_,a,b,c)=>{if(c){const n=+c;if(n>=1&&n<=40)out.add(n);}else{const x=+a,y=+b;if(x>=1&&y<=40&&y>=x&&y-x<12)for(let n=x;n<=y;n++)out.add(n);}return _;});
+  return [...out];
+}
+// Hoeing done in Routine: done tasks with "hoe" in the name that cover this shed → { [day]: earliest done time or null }
+function scHoeDays(shed){
+  const ts=typeof window!=='undefined'&&window.TaskStore&&syncFarmName?TaskStore.get(syncFarmName):null;if(!ts||!ts.loaded||!ts.data)return {};
+  const d=ts.data,norm=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase(),jobs=(d.maintenance||[]).filter(m=>/hoe/i.test(m.name||'')),out={};
+  (d.tasks||[]).forEach(t=>{if(!t||t.status!=='done'||!t.date||!/hoe/i.test(t.name||''))return;
+    const job=jobs.find(m=>norm(m.name)===norm(t.name)),nums=scShedNums(job&&job.shed||t.shedNum||'',t.name);
+    if(nums.length&&!nums.includes(Number(shed)))return;
+    const at=t.doneAt?new Date(t.doneAt).getTime():null;if(!(t.date in out)||(at&&(!out[t.date]||at<out[t.date])))out[t.date]=at||out[t.date]||null;});
+  return out;
+}
 
 let sc={date:null,shed:null,list:null,listAt:0,listState:'idle',listErr:'',draft:{},busy:'',err:'',climate:null,climateAt:0,climateErr:'',catchShed:null,mkUsual:false,keyShown:'',keyBusy:'',codeDraft:null};
 
@@ -93,10 +117,10 @@ function scWeightFor(info){
 function scBase(info,dateKey,fresh){
   const id=scId(dateKey,info.shed),applied=!fresh&&sc.list&&sc.list.cards&&sc.list.cards[id];
   if(applied)return Object.assign({},applied.values);
-  const u=scUsual(),v={cullReason:u.cullReason,clTank:u.clTank,clLine:u.clLine,envAM:u.envAM,envNoon:u.envNoon,envPM:u.envPM,feed:u.feed,waterAv:u.waterAv};
+  const u=scUsual(),v={cullReason:u.cullReason,clTank:u.clTank,clLine:u.clLine,envAM:u.envAM,envNoon:u.envNoon,envPM:u.envPM,feed:u.feed,waterAv:u.waterAv,litter:'No',freshLitter:'No'};
   if(scIsFR(info.age)){v.frOpen1=u.frOpen1;v.frClose1=u.frClose1;}
   Object.assign(v,scSkovFor(info.shed,dateKey).v);
-  if(scIsWeigh(info.age)){const w=scWeightFor(info);if(w)v.weight=w;}
+  if(scIsWeigh(info.age)){const w=scWeightFor(info)||scEstFor(info,dateKey);if(w)v.weight=w;}
   if(scIsCrop(info.age))v.crop=scCropDef(info.age);
   return v;
 }
@@ -105,8 +129,9 @@ function scValues(info,dateKey){const id=scId(dateKey,info.shed);return Object.a
 function scEdited(dateKey,shed){const d=sc.draft[scId(dateKey,shed)];return !!d&&Object.keys(d).length>0;}
 
 // ── Checks (the same rules the script uses) ──
-function scCheck(info,v){
+function scCheck(info,v,k){
   const errs=[],bad=[];
+  if(scNh3Due(k)&&(v.ammonia==null||String(v.ammonia).trim()==='')){errs.push('Ammonia: the reading is needed every day (PMTS new standard).');bad.push('ammonia');}
   for(const [k,l] of Object.entries(SC_LIM)){
     const x=v[k];if(x==null||x==='')continue;
     if(!/^-?\d+(\.\d+)?$/.test(String(x))){errs.push(`${SC_LABEL[k]||k}: numbers only.`);bad.push(k);continue;}
@@ -134,6 +159,7 @@ function scClean(info,v){
   for(const [k,x] of Object.entries(v)){if(x==null||String(x).trim()==='')continue;o[k]=String(x).trim();}
   ['tempHigh','tempLow','humidity'].forEach(k=>{if(o[k]!=null&&isFinite(+o[k]))o[k]=String(Math.round(+o[k]));});   // whole numbers (21.5 → 22, 78.8 % → 79)
   if(!(parseInt(o.culled,10)>0))delete o.cullReason;
+  ['litter','freshLitter'].forEach(k=>{if(o[k]!=='Yes')o[k]='No';});
   if(!scIsFR(info.age)){['frOpen1','frClose1','frOpen2','frClose2','frNotes','noRange'].forEach(k=>delete o[k]);}
   if(o.noRange){['frOpen1','frClose1','frOpen2','frClose2'].forEach(k=>delete o[k]);if(!o.frNotes)o.frNotes='No ranging - max above 32°C';}
   return o;
@@ -198,7 +224,7 @@ async function scSave(cards,extra){
 function scCardFor(info,dateKey,v){return {date:dateKey,shed:info.shed,batch:info.batch,entity:info.entity,age:info.age,values:scClean(info,v),at:Date.now()};}
 async function scApply(){
   const k=sc.date,list=scShedsOn(k),info=list.find(x=>x.shed===sc.shed);if(!info)return;
-  const v=scValues(info,k),chk=scCheck(info,v);
+  const v=scValues(info,k),chk=scCheck(info,v,k);
   if(chk.errs.length){sc.err=chk.errs.join(' ');sc.bad=chk.bad;render();return;}
   sc.busy='apply';sc.err='';sc.bad=[];render();
   const extra={};
@@ -217,7 +243,7 @@ async function scApply(){
 async function scApplyMissed(onlyShed){
   const miss=scMissed().filter(m=>onlyShed==null||m.info.shed===onlyShed);
   const good=[],held=[];
-  miss.forEach(m=>{const v=scValues(m.info,m.date),c=scCheck(m.info,v);if(c.errs.length)held.push(m);else good.push(scCardFor(m.info,m.date,v));});
+  miss.forEach(m=>{const v=scValues(m.info,m.date),c=scCheck(m.info,v,m.date);if(c.errs.length)held.push(m);else good.push(scCardFor(m.info,m.date,v));});
   if(!good.length){showToast(held.length?'Each missed day still needs something — open it to finish.':'Nothing to apply.',!!held.length);return;}
   sc.busy='catch';render();
   const ok=await scSave(good);
@@ -225,6 +251,102 @@ async function scApplyMissed(onlyShed){
   if(ok){if(typeof pwActivity==='function')pwActivity('shedcard',`Shed cards applied for ${good.length} missed shed-day${good.length===1?'':'s'}`);
     showToast(`${good.length} missed card${good.length===1?'':'s'} applied.`+(held.length?` ${held.length} still need something.`:''));}
   render();
+}
+
+// ── Send to the office computer (2026-12-15, board RemoteRun) ──
+// The office computer's script (v7.7, "This is the office computer" on) checks the farm-skov worker every minute and
+// runs Fill all sheds in PMTS, then iLeader, when you tap Send. ProdWise only reads and writes the worker: nothing
+// connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
+sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
+const SC_RUN_LIVE=['queued','waiting','running','paused'];
+const scRunLive=r=>!!r&&SC_RUN_LIVE.includes(r.state);
+// What Send would send: applied cards of the last 7 days not in PMTS / iLeader yet
+function scToSend(){
+  const L=sc.list;if(!L||!L.cards)return {pm:[],il:[]};
+  const from=iso(addDays(dateOnly(new Date()),-7)),ids=Object.keys(L.cards).filter(id=>id.slice(0,10)>=from),m=id=>(L.marks||{})[id]||{};
+  const ord=(a,b)=>(a.slice(0,10)<b.slice(0,10)?-1:a.slice(0,10)>b.slice(0,10)?1:0)||Number(a.split('|')[1])-Number(b.split('|')[1]);
+  return {pm:ids.filter(id=>!m(id).pmts).sort(ord),il:ids.filter(id=>!m(id).ileader).sort(ord)};
+}
+async function scRunLoad(){
+  if(!skovFarm())return;
+  const r=await skovCall('runstatus');
+  if(r.status===200&&r.j){sc.run.office=r.j.office||null;sc.run.run=r.j.run||null;sc.run.at=Date.now();sc.run.err='';sc.run.skew=r.j.now?Date.now()-r.j.now:0;
+    // a shed ticked during the run: read the cards again so the shed list shows it
+    if(scRunLive(sc.run.run)||(sc.run.run&&sc.run.run.endAt&&Date.now()-sc.run.run.endAt<120e3))scLoad(true);}
+  else sc.run.err=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r);
+  scRunRender();
+}
+function scRunRender(){const el=document.getElementById('scOffice');if(el&&!scTyping())el.outerHTML=scOfficeHtml();}
+function scRunTick(){
+  clearTimeout(sc.run.timer);
+  if(typeof activeTab==='undefined'||activeTab!=='shedcard')return;
+  const live=scRunLive(sc.run.run);
+  if(!sc.run.at||Date.now()-sc.run.at>(live?18e3:55e3))scRunLoad();
+  sc.run.timer=setTimeout(scRunTick,live?20e3:60e3);
+}
+async function scRunSend(){
+  const t=scToSend();if(!t.pm.length&&!t.il.length){showToast('Nothing to send: every applied card is in PMTS and iLeader.');return;}
+  if(!sc.run.sure){sc.run.sure=true;scRunRender();return;}
+  sc.run.sure=false;sc.run.busy='send';scRunRender();
+  const r=await skovCall('runsend',{pm:t.pm,il:t.il});
+  sc.run.busy='';
+  if(r.status===200&&r.j&&r.j.run){sc.run.run=r.j.run;showToast('Sent to the office computer.');if(typeof pwActivity==='function')pwActivity('shedcard',`Shed cards sent to the office computer: PMTS ${t.pm.length}, iLeader ${t.il.length}`);}
+  else{showToast(r.j&&r.j.error||skovErrText(r),true);if(r.j&&r.j.run)sc.run.run=r.j.run;}
+  scRunRender();scRunTick();
+}
+async function scRunStop(){
+  sc.run.busy='stop';scRunRender();
+  const r=await skovCall('runstop',{});sc.run.busy='';
+  if(r.status===200&&r.j){sc.run.run=r.j.run;showToast(r.j.run&&r.j.run.state==='stopped'?'Stopped.':'The office computer stops after the shed it\'s on.');}else showToast(skovErrText(r),true);
+  scRunRender();
+}
+const scAgo=ms=>{const m=Math.max(0,Math.round(ms/60e3));return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`;};
+const scIdLabel=id=>{const [d,s]=id.split('|');return {d,s,day:scDay(d)?scDay(d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}):d};};
+function scOfficeHtml(){
+  const R=sc.run,o=R.office||{},p=o.pmts||null,il=o.ileader||null,run=R.run,now=Date.now()-(R.skew||0),live=scRunLive(run);
+  const seen=Math.max(p&&p.seen||0,il&&il.seen||0),online=seen&&now-seen<15*60e3;
+  const pill=!seen?`<span class="sc-chip gr" title="No office computer has checked in yet">Not set up</span>`
+    :online?`<span class="sc-chip ok" title="The office computer's script last checked in ${escapeAttr(scAgo(now-seen))}"><i class="sc-dot ok"></i>Online · checked in ${escapeHtml(scAgo(now-seen))}</span>`
+    :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
+  const t=scToSend(),n=new Set([...t.pm,...t.il]).size;
+  const sendBtn=live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||run.stopReq?'disabled':''} title="Stop after the shed it's on">${run.stopReq?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
+    :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length})`:'Every applied card is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${n} card${n===1?'':'s'}`:'Send to PMTS &amp; iLeader'}</button>`;
+  // the PMTS and iLeader tiles
+  const pState=!p?['gr','Not seen','The PMTS tab with script v7.7 hasn\'t checked in.']:p.state==='signedout'?['am','Signed out','PMTS has signed out. Sign in again over AnyDesk.']:p.busy?['am','Someone is using it','It waits until the PMTS tab has been left alone for 2 minutes.']:now-p.seen>15*60e3?['am','Not seen','The PMTS tab may be closed.']:['ok','Ready','Signed in · tab open'];
+  const iRaw=il&&il.state||p&&p.il||'',iState=iRaw==='unreach'||(run&&run.ilWait)?['am',"Can't reach it","Sophos is probably signed out. Sign it in over AnyDesk; iLeader carries on by itself."]:iRaw==='signedout'?['am','Signed out','iLeader has signed out. Sign in again over AnyDesk.']:iRaw==='ok'||il?['ok','Ready','Reachable from the office']:['gr','Not seen','No iLeader check yet'];
+  const tile=(k,s,cnt)=>`<div class="sc-ot"><span class="sc-k">${k}</span><b class="${s[0]}">${escapeHtml(s[1])}</b><em>${escapeHtml(s[2])}</em>${cnt||''}</div>`;
+  const last=run&&!live?`<div class="sc-ot"><span class="sc-k">Last run</span><b>${escapeHtml(scDay(iso(new Date(run.at)))?new Date(run.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'')} ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(run.state==='stopped'?`Stopped${run.stoppedBy==='office'?' at the office':''}`:'Done')}: ${escapeHtml(scRunSum(run))}</em></div>`
+    :live?`<div class="sc-ot"><span class="sc-k">This run</span><b>Sent ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(scRunSum(run))} so far</em></div>`
+    :`<div class="sc-ot"><span class="sc-k">To send</span><b>${n} card${n===1?'':'s'}</b><em>PMTS ${t.pm.length} · iLeader ${t.il.length} · last 7 days</em></div>`;
+  // this run: a row per system, a chip per shed
+  let prog='';
+  if(run){
+    const row=(sys,ids)=>{if(!ids.length)return '';const res=(run.res||{})[sys]||{},cur=live&&run.phase===sys&&run.state==='running'?ids.find(id=>!res[id]):null;
+      const chips=ids.map(id=>{const x=res[id],l=scIdLabel(id),wait=sys==='ileader'&&run.ilWait&&!x;
+        const c=x?(x.ok?'ok':'x'):id===cur?'now':wait?'q':'w';
+        return `<span class="sc-rc ${c}" title="Shed ${l.s} · ${escapeAttr(l.day)}${x?(x.ok?' · saved':' · stopped: '+escapeAttr(x.why||'')):wait?' · waiting for Sophos':id===cur?' · saving now':''}">${x?(x.ok?'✓':'!'):id===cur?'…':wait?'⏸':l.s}</span>`;}).join('');
+      const note=sys==='ileader'&&run.ilWait?'Waiting for Sophos':cur?`Saving Shed ${scIdLabel(cur).s}`:Object.keys(res).length>=ids.length?'Done':live&&run.phase!==sys&&sys==='ileader'?'After PMTS':'';
+      return `<tr><th scope="row">${sys==='pmts'?'PMTS':'iLeader'}</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;};
+    const days=[...new Set([...run.pm,...run.il].map(id=>id.slice(0,10)))].sort().map(d=>scIdLabel(d+'|0').day).join(', ');
+    const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':'Stopped';
+    const bad=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>!x.ok).map(([id,x])=>{const l=scIdLabel(id);return `<li><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> stopped: ${escapeHtml(x.why||'')}</li>`;}));
+    prog=`<div class="sc-oh2"><span class="sc-k">${live?'This run':'Last run'} · ${escapeHtml(days)} · sent ${escapeHtml(fmtClock(run.at))}</span><span class="sc-chip ${run.state==='done'?'ok':run.state==='paused'||run.ilWait?'am':'gr'}">${escapeHtml(stateTxt)}</span></div>
+      <div class="sc-tw"><table class="sc-rt"><tbody>${row('pmts',run.pm)}${row('ileader',run.il)}</tbody></table></div>
+      ${run.state==='paused'&&run.note?`<p class="sc-err">${escapeHtml(run.note)}</p>`:''}
+      ${bad.length?`<ul class="sc-obad">${bad.join('')}</ul><p class="sc-help">Fix it on the card, Apply, then tap Send again: it only sends what's still missing.</p>`:''}
+`;
+  }
+  const help=!seen?`<p class="sc-help">On the office computer: install Shed card filler v7.7, open PMTS, then in the Tampermonkey menu tick <b>This is the office computer</b>. Keep Chrome open on PMTS (and iLeader); it checks in every minute.</p>`:'';
+  return `<section class="sc-office" id="scOffice" aria-label="Office computer">
+    <div class="sc-oh">${scIcon('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',18)}<b>Office computer</b>${pill}<span class="sc-grow"></span>${sendBtn}</div>
+    ${R.err?`<p class="sc-help skv-err">${escapeHtml(R.err)}</p>`:''}${help}
+    ${seen?`<div class="sc-ots">${tile('PMTS',pState,t.pm.length&&!live?`<span class="sc-chip ok">${t.pm.length} to send</span>`:'')}${tile('iLeader',iState,t.il.length&&!live?`<span class="sc-chip ${iState[0]==='ok'?'ok':'am'}">${t.il.length} ${iState[0]==='ok'?'to send':'waiting'}</span>`:'')}${last}</div>`:''}
+    ${prog}
+  </section>`;
+}
+function scRunSum(run){
+  const part=(sys,ids)=>{if(!ids.length)return '';const res=(run.res||{})[sys]||{},ok=ids.filter(id=>res[id]&&res[id].ok).length;return `${sys==='pmts'?'PMTS':'iLeader'} ${ok} of ${ids.length} saved`;};
+  return [part('pmts',run.pm),part('ileader',run.il)].filter(Boolean).join(' · ')||'nothing';
 }
 
 // ── The page ──
@@ -253,7 +375,8 @@ function scPageInner(){
   const nav=list.map(x=>{const st=scStatus(sc.date,x),due=scDueNote(x.age);
     return `<button type="button" class="sc-shed${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed} · day ${x.age}${x.batch?' · batch '+escapeAttr(x.batch):''}"><b>Shed ${x.shed}</b><span class="sc-chip ${st.cls}">${st.label}</span><small>day ${x.age}${due?' · '+escapeHtml(due):''} · ${escapeHtml(st.sub)}</small></button>`;}).join('');
   const pills=list.map(x=>{const st=scStatus(sc.date,x);return `<button type="button" class="sc-pill${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed}">${x.shed}<small class="${st.cls}">${st.cls==='ok'?'done':'check'}</small></button>`;}).join('');
-  return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}${scCodeWarn()}
+  setTimeout(scRunTick,0);
+  return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}${scCodeWarn()}${scOfficeHtml()}
     <div class="sc-pills" role="group" aria-label="Sheds">${pills}</div>
     <div class="sc-grid"><nav class="sc-nav" aria-label="Sheds">${nav}<div class="sc-navnote">An empty shed (cleaned out, not placed) isn't listed.</div></nav>${scCardHtml(list.find(x=>x.shed===sc.shed))}</div></div>`;
 }
@@ -292,7 +415,8 @@ function scCardHtml(info){
   const due=[];if(scIsWeigh(a+1)||scIsAssess(a+1))due.push(`Tomorrow (day ${a+1}): ${[scIsWeigh(a+1)?'weigh day':'',scIsAssess(a+1)?'Assess':''].filter(Boolean).join(' and ')}.`);
   const sec=(title,chip,body,cls)=>`<div class="sc-sec${cls?' '+cls:''}"><div class="sc-sech"><span class="sc-k">${title}</span>${chip?`<span class="sc-chip ${cls&&cls.includes('due')?'am':'gr'}">${chip}</span>`:''}</div>${body}</div>`;
   let extra='';
-  if(scIsWeigh(a))extra+=sec('Weigh day','day '+a,`<div class="sc-f4"><div class="sc-fld"><label for="scWt">Weight (kg)</label>${scIn('weight',v.weight,{id:'scWt',ph:'type the weight'})}</div><p class="sc-help">${scWeightFor(info)?'From the in-yard weigh-in (shed scale).':'No in-yard weigh-in for this day in ProdWise — type it.'}</p></div>`,'due');
+  if(scIsWeigh(a)){const wi=scWeightFor(info),est=!wi&&v.weight&&v.weight===scEstFor(info,k);
+    extra+=sec('Weigh day','day '+a+' · weekly weight',`<div class="sc-f4"><div class="sc-fld"><label for="scWt">Weight (kg)${est?' <span class="sc-chip am sc-est" title="ProdWise\'s estimate for this day (no in-yard weigh-in). It\'s sent as it is unless you type the real weight.">estimate</span>':''}</label>${scIn('weight',v.weight,{id:'scWt',ph:'type the weight'})}</div><p class="sc-help">${wi?'From the in-yard weigh-in (shed scale).':est?'No in-yard weigh-in for day '+a+', so this is ProdWise\'s estimate. It\'s sent as it is unless you type the real weight.':'No in-yard weigh-in for this day in ProdWise — type it.'}</p></div>`,'due');}
   if(scIsAssess(a))extra+=sec('Assess · 25 birds','due',`<div class="sc-f6">${['pad0','pad1','pad2','hock0','hock1','hock2'].map(f=>`<div class="sc-fld"><label>${SC_LABEL[f]}</label>${scIn(f,v[f],{ph:'–'})}</div>`).join('')}</div>`,'due');
   if(scIs24h(a))extra+=sec('24Hr checks','due',`<div class="sc-f4">${[1,2,3,4,5,6,7,8].map(n=>`<div class="sc-fld"><label>Check ${n}</label>${scIn('chk'+n,v['chk'+n],{type:'time',label:'Check time '+n})}</div>`).join('')}</div>`,'due');
   if(scIsCrop(a))extra+=sec('Crop count','due',`<div class="sc-f4"><div class="sc-fld"><label>Crop count %</label>${scIn('crop',v.crop)}</div></div>`,'due');
@@ -306,7 +430,7 @@ function scCardHtml(info){
       <span class="sc-grow"></span><span class="sc-ent" title="PMTS record">${info.entity?`PMTS record <b>${escapeHtml(info.entity)}</b>`:`Batch <b>${escapeHtml(info.batch||'–')}</b>`}</span></div>
     ${sec('From SKOV',isToday?'today so far · last 24 h':'that day\'s figures',`<div class="sc-tiles">${tiles}</div>${!skov.now&&!skov.whist?`<p class="sc-help">${escapeHtml(skov.nowErr||'Reading SKOV…')}</p>`:''}${!isToday&&sc.climateErr?`<p class="sc-help">Temperatures for past days: ${escapeHtml(sc.climateErr)}</p>`:''}${isToday&&skov.now&&sc.nowForced&&!skov.busy&&sk.tempHigh==null&&sk.tempLow==null&&sk.humidity==null?`<p class="sc-help">SKOV sent no temperature or humidity for this shed${scNowHasClimate()?'':' (or any shed)'}. Type them in the boxes above.</p>`:''}`)}
     ${sec('You enter','usual values set · change only what\'s different',`<div class="sc-f4">
-      <div class="sc-fld"><label for="scAm">Ammonia (ppm)</label>${scIn('ammonia',v.ammonia,{id:'scAm',ph:'not taken'})}</div>
+      <div class="sc-fld"><label for="scAm">Ammonia (ppm)${scNh3Due(k)?' <em class="sc-req">every day</em>':''}</label>${scIn('ammonia',v.ammonia,{id:'scAm',ph:scNh3Due(k)?'type the reading':'not taken',title:'Ammonia (ppm): at bird head height when you first enter the shed in the morning. Required every day (PMTS new standard).'})}</div>
       <div class="sc-fld"><label for="scCt">Chlorine tank (&gt;5 ppm)</label>${scIn('clTank',v.clTank,{id:'scCt'})}</div>
       <div class="sc-fld"><label for="scCl">Chlorine line (&gt;2 ppm)</label>${scIn('clLine',v.clLine,{id:'scCl'})}</div>
       <div class="sc-fld"><label>Cull reason${parseInt(v.culled,10)>0?'':' <em>(only sent with culls)</em>'}</label>${scSel('cullReason',v.cullReason,SC_CULL,'Cull reason')}</div>
@@ -315,7 +439,9 @@ function scCardHtml(info){
       <div class="sc-fld"><label>Environment PM</label>${scSel('envPM',v.envPM,SC_ENV,'Environment PM')}</div>
       <div class="sc-fld sc-two"><div><label>Feed available</label>${scSeg('feed',v.feed,'Feed available')}</div><div><label>Water available</label>${scSeg('waterAv',v.waterAv,'Water available')}</div></div></div>`)}
     ${extra}
-    ${sec('Litter','',`<label class="sc-chk" title="Tick on the days you hoe this shed. Saved straight away for the morning report's litter check; not sent to PMTS or iLeader."><input type="checkbox" data-sc-hoed="${info.shed}|${k}" ${(farmData&&farmData.hoed&&Array.isArray(farmData.hoed[String(info.shed)])&&farmData.hoed[String(info.shed)].includes(k))?'checked':''}> Hoed ${isToday?'today':'this day'}</label>`)}
+    ${sec('Litter','PMTS · optional',(()=>{const hd=scHoeDays(info.shed),hk=k in hd,at=hd[k];
+      return `<div class="sc-lit"><span class="sc-litl">Litter maintenance</span>${scSeg('litter',v.litter||'No','Litter maintenance')}${hk?`<span class="sc-hint" title="From Routine: a hoeing job covering Shed ${info.shed} was ticked done. Only a note: you decide the answer.">${scIcon(SC_I.ok,14)}Shed ${info.shed} hoed ${isToday?'today':'that day'}${at?' · '+escapeHtml(fmtClock(at)):''}</span>`:''}</div>
+      <div class="sc-lit"><span class="sc-litl">Fresh litter added</span>${scSeg('freshLitter',v.freshLitter||'No','Fresh litter added')}</div>`;})())}
     ${due.length?`<p class="sc-tom">${scIcon(SC_I.clock)}${escapeHtml(due.join(' '))}</p>`:''}
     ${sc.err?`<p class="sc-err" role="alert">${escapeHtml(sc.err)}</p>`:''}
     <div class="sc-foot"><span class="sc-sent">${applied?`Applied ${escapeHtml(fmtClock(applied.at))} · PMTS <b class="${marks.pmts?'ok':''}">${marks.pmts?'filled':'not filled'}</b> · iLeader <b class="${marks.ileader?'ok':''}">${marks.ileader?'filled':'not filled'}</b>`:'Not applied yet'}</span>
@@ -334,7 +460,7 @@ function scCatchHtml(){
   const days=[...new Set(miss.map(m=>m.date))].sort();
   const tabs=sheds.map(s=>`<button type="button" class="sc-tab${s===sc.catchShed?' on':''}" data-sc-cshed="${s}" aria-pressed="${s===sc.catchShed}">Shed ${s} <i>${miss.filter(m=>m.info.shed===s).length}</i></button>`).join('');
   const rows=miss.filter(m=>m.info.shed===sc.catchShed).map(m=>{
-    const v=scValues(m.info,m.date),c=scCheck(m.info,v),due=scDueNote(m.info.age);
+    const v=scValues(m.info,m.date),c=scCheck(m.info,v,m.date),due=scDueNote(m.info.age);
     const cell=f=>`<td class="g">${v[f]!=null&&v[f]!==''?escapeHtml(v[f])+(f==='water'?' L':f.startsWith('temp')?' °C':f==='humidity'?' %':''):'<span class="sc-mut">–</span>'}</td>`;
     return `<tr class="${c.errs.length?'need':''}"><td><b>${escapeHtml(scDay(m.date).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}</b><small>day ${m.info.age}${m.info.batch?' · '+escapeHtml(m.info.batch):''}</small></td>
       ${['mortality','culled','water','tempHigh','tempLow','humidity'].map(cell).join('')}
@@ -346,7 +472,7 @@ function scCatchHtml(){
     <div class="sc-tabs" role="group" aria-label="Sheds">${tabs}</div>
     <div class="sc-tw"><table class="sc-t"><thead><tr><th>Day</th><th class="g">Dead</th><th class="g">Culls</th><th class="g">Water</th><th class="g">Max temp</th><th class="g">Min temp</th><th class="g">Humidity</th><th>Ammonia</th><th>Chlorine T · L</th><th>Environment</th><th>Due that day</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${sc.err?`<p class="sc-err" role="alert">${escapeHtml(sc.err)}</p>`:''}
-    <div class="sc-foot"><span class="sc-help">Green columns are SKOV's · a blank ammonia is sent as "not taken" · "Open ›" days need something more.</span>
+    <div class="sc-foot"><span class="sc-help">Green columns are SKOV's · ammonia is needed every day from 14 Dec · "Open ›" days need something more.</span>
       <button type="button" class="sc-btn" data-sc="catchone" ${sc.busy?'disabled':''} title="Apply this shed's ready days">Apply Shed ${sc.catchShed} only</button>
       <button type="button" class="sc-btn primary" data-sc="catchall" ${sc.busy?'disabled':''} title="Apply every ready missed day, every shed">${sc.busy==='catch'?'Saving…':`Apply all ${days.length} day${days.length===1?'':'s'} · all sheds`}</button></div>
     <p class="sc-help">Then in PMTS, All sheds goes oldest first: Shed ${sheds[0]} ${escapeHtml(scDay(days[0]).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}))} → … A day that already has a PMTS record is opened, never made again.</p></div>`;
@@ -376,12 +502,13 @@ document.addEventListener('input',e=>{
   const ap=card.querySelector('[data-sc="codeapply"]'),di=card.querySelector('[data-sc="codediscard"]');if(ap)ap.disabled=!dirty||!!sc.keyBusy;if(di)di.disabled=!dirty;
 });
 document.addEventListener('click',e=>{
+  if(sc.run&&sc.run.sure&&!(e.target.closest&&e.target.closest('[data-sc="runsend"]'))){sc.run.sure=false;scRunRender();}
   if(sc.glance&&e.target.classList&&e.target.classList.contains('sc-gl-ov')){sc.glance=false;render();return;}
   const gs=e.target.closest('[data-sc-glshed]');if(gs){sc.shed=Number(gs.dataset.scGlshed);sc.glance=false;sc.err='';sc.bad=[];render();return;}
   const sh=e.target.closest('[data-sc-shed]');if(sh){sc.shed=Number(sh.dataset.scShed);sc.err='';sc.bad=[];render();return;}
   const sg=e.target.closest('[data-sc-seg]');if(sg){const [f,x]=sg.dataset.scSeg.split('|');const id=scId(sc.date,sc.shed);sc.draft[id]=sc.draft[id]||{};sc.draft[id][f]=x;render();return;}
   const cs=e.target.closest('[data-sc-cshed]');if(cs){sc.catchShed=Number(cs.dataset.scCshed);render();return;}
-  const op=e.target.closest('[data-sc-open]');if(op){const [k,s]=op.dataset.scOpen.split('|');sc.date=k;sc.shed=Number(s);sc.catch=false;const info=scShedsOn(k).find(x=>x.shed===sc.shed);if(info){const c=scCheck(info,scValues(info,k));sc.err=c.errs.join(' ');sc.bad=c.bad;}render();window.scrollTo(0,0);return;}
+  const op=e.target.closest('[data-sc-open]');if(op){const [k,s]=op.dataset.scOpen.split('|');sc.date=k;sc.shed=Number(s);sc.catch=false;const info=scShedsOn(k).find(x=>x.shed===sc.shed);if(info){const c=scCheck(info,scValues(info,k),k);sc.err=c.errs.join(' ');sc.bad=c.bad;}render();window.scrollTo(0,0);return;}
   const b=e.target.closest('[data-sc]');if(!b)return;
   const a=b.dataset.sc;
   if(a==='mkusual')return;
@@ -389,6 +516,8 @@ document.addEventListener('click',e=>{
   if(a==='glanceoff'){sc.glance=false;render();return;}
   if(a==='prev'||a==='next'){const d=addDays(scDay(sc.date||scToday()),a==='prev'?-1:1);if(iso(d)<=scToday())sc.date=iso(d);sc.err='';sc.bad=[];render();return;}
   if(a==='apply'){scApply();return;}
+  if(a==='runsend'){scRunSend();return;}
+  if(a==='runstop'){scRunStop();return;}
   if(a==='usual'){const id=scId(sc.date,sc.shed),info=scShedsOn(sc.date).find(x=>x.shed===sc.shed);delete sc.draft[id];
     // an applied card: start again from the usual values and SKOV (every field written, so the applied values don't show through)
     if(info&&sc.list&&sc.list.cards&&sc.list.cards[id]){const f=scBase(info,sc.date,true),d={};Object.keys(Object.assign({},sc.list.cards[id].values,f)).forEach(k=>{d[k]=f[k]==null?'':f[k];});sc.draft[id]=d;}

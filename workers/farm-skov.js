@@ -35,6 +35,18 @@
 //   cards      { farm }  header X-Card-Key         the script · → { farmCode, cards, marks } (read only)
 //   cardmark   { farm, id, sys }  X-Card-Key       the script · notes "filled in PMTS / iLeader" for a card
 //
+// Send to the office computer (2026-12-15, boards RemoteRun + CardStandard; the user: 'activate the script in my farm
+// office computer, and do the mtech and ileader after I check everything from prodwise even if I'm far away').
+// The office computer's script (Shed card filler v7.7, "This is the office computer" on) asks every minute whether
+// there's a run for it. Nothing connects to the office: it only ever asks out, like it does for the cards.
+//   runsend    { farm, pm:[id], il:[id] }         manager · a run: these cards into PMTS (pm) and iLeader (il)
+//   runstatus  { farm }                           manager · → { office, run }
+//   runstop    { farm }                           manager · stop after the shed it's on (a run not started yet just ends)
+//   officepoll { farm, site, st }  X-Card-Key     the script · "I'm here" (written at most every 10 minutes, or when
+//              something changes: Cloudflare's free storage allows ~1,000 writes a day) → { run }
+//   runupdate  { farm, run, state?, phase?, note?, ilWait?, res? }  X-Card-Key   the script · progress, one shed at a time
+// Phone alerts (iLeader waiting, run done, paused, office not checking in) go in KEYS runq:<farm> for farm-notify.
+//
 // The login: the manager types it once in ProdWise › Settings › SKOV FarmOnline. It comes here over HTTPS, is tried
 // against FarmOnline, then saved encrypted with AES-256-GCM. The key is the SKOV_SECRET secret below, which never
 // leaves Cloudflare. The login is never sent back to any phone, never synced and never written to GitHub.
@@ -82,6 +94,9 @@ const WATER_KEEP_MS = 6 * 3600e3;
 const invKey = farm => `inv:${farm}`, whKey = farm => `wh:${farm}`, heatKey = (farm, shed) => `heat:${farm}:${shed}`;
 const climateKey = farm => `climate:${farm}`, cardsKey = farm => `cards:${farm}`, cardKeyKey = farm => `cardkey:${farm}`;
 const CARD_KEEP_DAYS = 21, CARD_MAX_BODY = 96 * 1024;
+const runKey = farm => `run:${farm}`, officeKey = farm => `office:${farm}`;
+const RUN_LIVE = ['queued', 'waiting', 'running', 'paused'];
+const OFFICE_WRITE_MS = 10 * 60e3;
 
 function corsHeaders(origin) {
   return {
@@ -427,6 +442,71 @@ async function cardRole(request, env, farm) {
   return !!(key && rec && rec.hash && rec.hash === await sha256(key));
 }
 
+// ---------- Send to the office computer ----------
+const runActive = r => !!r && RUN_LIVE.includes(r.state) && Date.now() - (r.upd || r.at) < 12 * 3600e3;
+async function runAlert(env, farm, title, body) {
+  const q = (await getJson(env.KEYS, `runq:${farm}`)) || [];
+  q.push({ at: Date.now(), title: clip(title, 80), body: clip(body, 240) });
+  await putJson(env.KEYS, `runq:${farm}`, q.slice(-10));
+}
+const sysName = s => s === 'ileader' ? 'iLeader' : 'PMTS';
+function runSummary(r) {
+  const part = s => { const ids = s === 'pmts' ? r.pm : r.il, res = (r.res || {})[s] || {}; if (!ids.length) return ''; const ok = ids.filter(id => res[id] && res[id].ok).length, bad = ids.filter(id => res[id] && !res[id].ok);
+    return `${sysName(s)} ${ok} of ${ids.length} saved${bad.length ? ` (${bad.map(id => 'Shed ' + id.split('|')[1] + ': ' + res[id].why).join('; ')})` : ''}`; };
+  return [part('pmts'), part('ileader')].filter(Boolean).join(' · ');
+}
+// the script's side
+async function runScript(action, env, farm, b) {
+  const now = Date.now();
+  if (action === 'officepoll') {
+    const site = b.site === 'ileader' ? 'ileader' : 'pmts', st = b.st && typeof b.st === 'object' ? b.st : {};
+    const o = (await getJson(env.SKOV, officeKey(farm))) || {};
+    const prev = o[site] || {}, next = { state: clip(st.state, 20), busy: !!st.busy, ver: clip(st.ver, 10), il: clip(st.il, 20) };
+    const changed = ['state', 'busy', 'ver', 'il'].some(k => (prev[k] || '') !== (next[k] || ''));
+    if (changed || !prev.seen || now - prev.seen > OFFICE_WRITE_MS) { o[site] = { ...next, seen: now }; await putJson(env.SKOV, officeKey(farm), o); }
+    const r = await getJson(env.SKOV, runKey(farm));
+    return { s: 200, b: { run: runActive(r) ? r : null } };
+  }
+  // runupdate
+  const r = await getJson(env.SKOV, runKey(farm));
+  if (!r || r.id !== String(b.run || '')) return { s: 400, b: { error: 'No such run' } };
+  const was = r.state, wasWait = !!r.ilWait;
+  if (b.res && typeof b.res === 'object') {
+    const sys = b.res.sys === 'ileader' ? 'ileader' : 'pmts', id = String(b.res.id || '');
+    if ((sys === 'pmts' ? r.pm : r.il).includes(id)) { r.res = r.res || { pmts: {}, ileader: {} }; r.res[sys][id] = { ok: !!b.res.ok, why: clip(b.res.why, 160), at: now }; }
+  }
+  if (b.phase === 'pmts' || b.phase === 'ileader') r.phase = b.phase;
+  if (typeof b.ilWait === 'boolean') r.ilWait = b.ilWait;
+  if (b.note != null) r.note = clip(b.note, 200);
+  if (b.state && ['waiting', 'running', 'paused', 'done', 'stopped'].includes(b.state)) { r.state = b.state; if (b.state === 'running' && !r.startedAt) r.startedAt = now; if (b.state === 'done' || b.state === 'stopped') r.endAt = now; }
+  if (b.by) r.stoppedBy = clip(b.by, 40);
+  r.upd = now;
+  await putJson(env.SKOV, runKey(farm), r);
+  if (r.ilWait && !wasWait) await runAlert(env, farm, 'iLeader is waiting for Sophos', `${runSummary(r) || 'PMTS done'}. iLeader can't be reached, so ${r.il.length} shed${r.il.length === 1 ? ' is' : 's are'} waiting. Sign Sophos in (AnyDesk) and it carries on by itself.`);
+  if (r.state !== was && r.state === 'done') await runAlert(env, farm, 'Shed cards sent', runSummary(r) + '.');
+  if (r.state !== was && r.state === 'paused') await runAlert(env, farm, 'Shed cards: the office computer needs you', `${r.note || 'It paused.'} ${runSummary(r)}`.trim());
+  if (r.state !== was && r.state === 'stopped' && r.stoppedBy === 'office') await runAlert(env, farm, 'Shed cards stopped at the office', `Someone pressed Stop on the office computer. ${runSummary(r)}`.trim());
+  return { s: 200, b: { ok: true, stop: !!r.stopReq } };
+}
+// the hourly check: a run nobody picked up
+async function runWatch(env) {
+  let cursor;
+  do {
+    const page = await env.SKOV.list({ prefix: 'run:', cursor });
+    for (const k of page.keys) {
+      try {
+        const farm = k.name.slice(4), r = await getJson(env.SKOV, k.name);
+        if (!r || !['queued', 'waiting'].includes(r.state) || r.alertedOff || Date.now() - r.at < 30 * 60e3) continue;
+        const o = (await getJson(env.SKOV, officeKey(farm))) || {}, seen = Math.max((o.pmts || {}).seen || 0, (o.ileader || {}).seen || 0);
+        if (Date.now() - seen < 30 * 60e3) continue;
+        r.alertedOff = Date.now(); await putJson(env.SKOV, k.name, r);
+        await runAlert(env, farm, "Office computer hasn't checked in", 'Your shed cards are waiting. The office computer may be asleep, or the PMTS tab is closed. Open it (AnyDesk) and they go.');
+      } catch (e) {}
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+}
+
 // ---------- What SKOV has (inventory) ----------
 const INV_GROUPS = [
   ['alarm', 'Alarms', /alarm|alert|fail|fault|error|warn/i],
@@ -497,6 +577,10 @@ async function handle(request, env, ctx) {
   const farm = slug(b.farm);
   if (!farm) return { s: 400, b: { error: 'No farm' } };
   // The Shed card filler script: its own read-only key, no phone sign-in
+  if (action === 'officepoll' || action === 'runupdate') {
+    if (!(await cardRole(request, env, farm))) return { s: 401, b: { error: 'The ProdWise key is wrong or was turned off. Make a new one in ProdWise › Settings › Shed card filler.', badKey: true } };
+    return await runScript(action, env, farm, b);
+  }
   if (action === 'cards' || action === 'cardmark') {
     if (!(await cardRole(request, env, farm))) return { s: 401, b: { error: 'The ProdWise key is wrong or was turned off. Make a new one in ProdWise › Settings › Shed card filler.', badKey: true } };
     const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
@@ -582,6 +666,30 @@ async function handle(request, env, ctx) {
     trimCards(rec);
     return { s: 200, b: { at: rec.at || null, farmCode: rec.farmCode || '', defaults: rec.defaults || null, start: rec.start || null, cards: rec.cards, marks: rec.marks, keyOn: !!(k && k.hash), keyAt: k ? k.at : null } };
   }
+  if (action === 'runstatus') {
+    const r = await getJson(env.SKOV, runKey(farm));
+    return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now() } };
+  }
+  if (action === 'runsend') {
+    const cur = await getJson(env.SKOV, runKey(farm));
+    if (runActive(cur)) return { s: 409, b: { error: 'A run is already going. Stop it first, or wait for it to finish.', run: cur } };
+    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const ok = id => !!rec.cards[id], pick = a => [...new Set((Array.isArray(a) ? a : []).map(String))].filter(ok).slice(0, 120)
+      .sort((x, y) => (x.slice(0, 10) < y.slice(0, 10) ? -1 : x.slice(0, 10) > y.slice(0, 10) ? 1 : 0) || Number(x.split('|')[1]) - Number(y.split('|')[1]));
+    const pm = pick(b.pm), il = pick(b.il);
+    if (!pm.length && !il.length) return { s: 400, b: { error: 'Nothing to send: apply the cards first.' } };
+    const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), upd: Date.now(), by: clip(b.name, 40), pm, il, state: 'queued', phase: pm.length ? 'pmts' : 'ileader', res: { pmts: {}, ileader: {} }, ilWait: false, stopReq: false, note: '' };
+    await putJson(env.SKOV, runKey(farm), r);
+    return { s: 200, b: { ok: true, run: r } };
+  }
+  if (action === 'runstop') {
+    const r = await getJson(env.SKOV, runKey(farm));
+    if (!runActive(r)) return { s: 200, b: { ok: true, run: r || null } };
+    r.stopReq = true; r.upd = Date.now();
+    if (r.state === 'queued' || r.state === 'waiting' || r.state === 'paused') { r.state = 'stopped'; r.endAt = Date.now(); r.stoppedBy = 'prodwise'; }
+    await putJson(env.SKOV, runKey(farm), r);
+    return { s: 200, b: { ok: true, run: r } };
+  }
   if (action === 'cardkey') {
     if (b.off) { await env.SKOV.delete(cardKeyKey(farm)); return { s: 200, b: { ok: true, keyOn: false } }; }
     const raw = crypto.getRandomValues(new Uint8Array(24));
@@ -610,5 +718,6 @@ export default {
       for (const k of page.keys) { try { await readFarm(env, k.name.slice(6)); } catch (e) {} }
       cursor = page.list_complete ? null : page.cursor;
     } while (cursor);
+    if (env.KEYS) { try { await runWatch(env); } catch (e) {} }
   },
 };
