@@ -55,6 +55,8 @@ if(t){const fin=['totalFeed','totalLiveWeight','fcr','cfcr','cfcrInd','pif','avg
   ok(near(t.fcr,t.totalFeed/t.totalLiveWeight,1e-9),'projection FCR = feed ÷ live weight');}
 const e=run('farmTotalsEarly','farmTotalsEarly()');
 if(e&&t)ok(e.totalFeed<=t.totalFeed,'early-finish range uses no more feed than the clean-out date');
+const bw=run('balanceWalker',`(()=>{let n=0,bad=0;const T=dateOnly(new Date());for(const ro of [true,false])[1,2,3,4].forEach(g=>{const w=balanceWalker(g,ro);for(let i=-25;i<=25;i++){const d=addDays(T,i),a=balanceOnEndOfDay(g,d,ro),b=w(d);n++;if(a!==b)bad++;}});return {n,bad};})()`);
+ok(bw&&bw.n===408&&bw.bad===0,'speed: one walk per forecast gives exactly the same silo balances (2026-12-15)');
 const fc=run('computeSiloForecast',`[1,2,3,4].map(g=>computeSiloForecast(g,{start:0,end:14},{realOnly:true}))`);
 if(fc)ok(fc.every(f=>f.rows.length===15&&f.rows.every(r=>r.safety>=0)),'silo forecast rows + safety stock');
 const al=run('computeFarmAlerts','computeFarmAlerts()');

@@ -829,7 +829,7 @@ function dashPairInfo(g, today){
   const pl = open.length && typeof projectedLeftoverForGroup === 'function' ? projectedLeftoverForGroup(g) : null;
   let runsOut = null;
   // runs out = the first day the silos hit zero before the pair's last clean-out (booked loads counted)
-  if (open.length && pl && pl.date && stock != null) { for (let dd = addDays(today, 1); dd <= dateOnly(pl.date); dd = addDays(dd, 1)) { const b = balanceOnEndOfDay(g, dd, true); if (b != null && b <= 0) { runsOut = dd; break; } } }
+  if (open.length && pl && pl.date && stock != null) { const balOn = balanceWalker(g, true); for (let dd = addDays(today, 1); dd <= dateOnly(pl.date); dd = addDays(dd, 1)) { const b = balOn(dd); if (b != null && b <= 0) { runsOut = dd; break; } } }
   const next = (farmLoads || []).filter(l => l.date && dateOnly(l.date) >= today && Number(l.splitKg && l.splitKg[g]) > 0).sort((x,y) => dateOnly(x.date) - dateOnly(y.date))[0] || null;
   return { g, sheds, open, closed, lo, live, avgW: wBirds ? wSum / wBirds : null, ages, outs, allOuts, stock, leftover: pl ? pl.balance : null, end: pl ? pl.date : null, runsOut, next,
     cap: 3 * (CONE_KG + MAX_RINGS * RING_KG) };   // each pair has 3 silos

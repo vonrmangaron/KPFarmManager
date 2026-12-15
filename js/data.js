@@ -166,6 +166,23 @@ function readingEndOfDayKg(group,reading,kgOn){
   const add=readingIncludesDayDelivery(reading,group)?0:(kgOn||deliveriesKgOnAll)(group,d);
   return base+add-groupDailyFeedOn(shedsForGroup(group),d);
 }
+// Speed (2026-12-15, the user asked Home to be faster): a silo forecast asked balanceOnEndOfDay for every day, and
+// each one walked again from the latest reading (15 days = 15 walks, each working out every shed's birds and feed for
+// every day in between). balanceWalker walks once and keeps each day's balance: the same additions in the same order,
+// so the numbers are identical. Made fresh for each forecast, so it never holds old data.
+function balanceWalker(group,realOnly){
+  const latest=latestReading(group);if(!latest)return ()=>null;
+  const kgOn=realOnly?deliveriesKgOn:deliveriesKgOnAll,sheds=shedsForGroup(group),latestDate=dateOnly(latest.date);
+  const anchor=readingEndOfDayKg(group,latest,kgOn),L=latestDate.getTime();
+  const fwd=[anchor],back=[anchor];let fD=latestDate,bD=latestDate;   // fwd[i] = end of latest + i days; back[i] = end of latest − i days
+  return D=>{
+    const t=dateOnly(D);const n=Math.round((t.getTime()-L)/864e5);
+    if(n===0)return anchor;
+    if(n>0){while(fwd.length<=n){fD=addDays(fD,1);fwd.push(fwd[fwd.length-1]+kgOn(group,fD)-groupDailyFeedOn(sheds,fD));}return fwd[n];}
+    while(back.length<=-n){back.push(back[back.length-1]-kgOn(group,bD)+groupDailyFeedOn(sheds,bD));bD=addDays(bD,-1);}
+    return back[-n];
+  };
+}
 function balanceOnEndOfDay(group,D,realOnly){
   const latest=latestReading(group);if(!latest)return null;
   const kgOn=realOnly?deliveriesKgOn:deliveriesKgOnAll;
@@ -438,11 +455,12 @@ function computeSiloForecastInner(group,range,realOnly){
       });
     }
   });
+  const balOn=balanceWalker(group,realOnly);
   for(let off=range.start;off<=range.end;off++){
     const d=addDays(today,off);const isPast=off<0;const isToday=off===0;
     const cons=groupDailyFeedOn(sheds,d);const del=realOnly?deliveriesKgOn(group,d):deliveriesKgOnAll(group,d);
     const deliveriesOnDay=allDeliveriesForGroup(group).filter(x=>iso(x.date)===iso(d)&&!(realOnly&&x.isTest));
-    const bal=balanceOnEndOfDay(group,d,realOnly);
+    const bal=balOn(d);
     const liveBirds=sheds.reduce((sum,s)=>sum+liveAtStartOfDay(s,d),0);
     const key=iso(d);
     const realPickups=realPickupsByDay[key]||0;const predPickups=predictedPickupsByDay[key]||0;
@@ -472,7 +490,7 @@ function computeSiloForecastInner(group,range,realOnly){
   let depletedDate=null;
   for(const r of rows){if(r.balance!==null&&r.consumption>0&&!r.isPast&&r.balance<=r.safety){depletedDate=r.date;break;}}
   const endBalance=rows.length?rows[rows.length-1].balance:null;
-  const totalStock=balanceOnEndOfDay(group,today,realOnly);
+  const totalStock=balOn(today);
   const shortfall=Math.max(0,totalConsumption-(totalStock||0)-totalDelivered);
   return {rows,totalStock,totalConsumption,totalDelivered,depletedDate,endBalance,shortfall};
 }
