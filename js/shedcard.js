@@ -312,9 +312,9 @@ async function scRunSend(){
   else{showToast(r.j&&r.j.error||skovErrText(r),true);if(r.j&&r.j.run)sc.run.run=r.j.run;}
   scRunRender();scRunTick();
 }
-async function scRunStop(){
+async function scRunStop(force){
   sc.run.busy='stop';scRunRender();
-  const r=await skovCall('runstop',{});sc.run.busy='';
+  const r=await skovCall('runstop',force?{force:true}:{});sc.run.busy='';
   if(r.status===200&&r.j){sc.run.run=r.j.run;showToast(r.j.run&&r.j.run.state==='stopped'?'Stopped.':'The office computer stops after the shed it\'s on.');}else showToast(skovErrText(r),true);
   scRunRender();
 }
@@ -327,7 +327,8 @@ function scOfficeHtml(){
     :online?`<span class="sc-chip ok" title="The office computer's script last checked in ${escapeAttr(scAgo(now-seen))}"><i class="sc-dot ok"></i>Online · checked in ${escapeHtml(scAgo(now-seen))}</span>`
     :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
   const t=scToSend(),n=new Set([...t.pm,...t.il]).size;
-  const sendBtn=live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||(run.stopReq&&run.state==='running')?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${run.stopReq&&run.state==='running'?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
+  const stuck=live&&run.stopReq&&run.state==='running'&&now-(run.upd||run.at)>60e3;
+  const sendBtn=stuck?`<button type="button" class="sc-btn" data-sc="runend" ${R.busy?'disabled':''} title="The office hasn't answered the Stop for over a minute: end this run here">End now</button>`:live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||(run.stopReq&&run.state==='running')?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${run.stopReq&&run.state==='running'?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
     :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length})`:'Every applied card is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${n} card${n===1?'':'s'}`:'Send to PMTS &amp; iLeader'}</button>`;
   // the PMTS and iLeader tiles
   let pState=!p?['gr','Not seen','The PMTS tab with script v7.7 hasn\'t checked in.']:p.state==='signedout'?['am','Signed out','PMTS has signed out. Sign in again over AnyDesk.']:p.busy?['am','Someone is using it','It waits until the PMTS tab has been left alone for 2 minutes.']:now-p.seen>15*60e3?['am','Not seen','The PMTS tab may be closed.']:['ok','Ready','Signed in · tab open'];
@@ -547,6 +548,7 @@ document.addEventListener('click',e=>{
   if(a==='apply'){scApply();return;}
   if(a==='runsend'){scRunSend();return;}
   if(a==='runstop'){scRunStop();return;}
+  if(a==='runend'){scRunStop(true);return;}
   if(a==='usual'){const id=scId(sc.date,sc.shed),info=scShedsOn(sc.date).find(x=>x.shed===sc.shed);delete sc.draft[id];
     // an applied card: start again from the usual values and SKOV (every field written, so the applied values don't show through)
     if(info&&sc.list&&sc.list.cards&&sc.list.cards[id]){const f=scBase(info,sc.date,true),d={};Object.keys(Object.assign({},sc.list.cards[id].values,f)).forEach(k=>{d[k]=f[k]==null?'':f[k];});sc.draft[id]=d;}

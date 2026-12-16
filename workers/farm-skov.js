@@ -710,7 +710,8 @@ async function handle(request, env, ctx) {
     const r = await getJson(env.SKOV, runKey(farm));
     if (!runActive(r)) return { s: 200, b: { ok: true, run: r || null } };
     r.stopReq = true; r.upd = Date.now();
-    if (r.state === 'queued' || r.state === 'waiting' || r.state === 'paused') { r.state = 'stopped'; r.endAt = Date.now(); r.stoppedBy = 'prodwise'; }
+    // force (2026-12-16): "End now" in ProdWise, when the office hasn't answered a Stop (it showed "Stopping…" forever)
+    if (r.state === 'queued' || r.state === 'waiting' || r.state === 'paused' || b.force) { r.state = 'stopped'; r.endAt = Date.now(); r.stoppedBy = 'prodwise'; }
     await putJson(env.SKOV, runKey(farm), r);
     return { s: 200, b: { ok: true, run: r } };
   }

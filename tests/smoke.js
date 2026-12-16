@@ -996,6 +996,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
     sc.run.office={pmts:{seen:Date.now()-60e3,state:'ready',busy:false,il:'unreach',ver:'7.8'}};
     sc.run.run={id:'r',at:Date.now(),state:'waiting',phase:'ileader',ilWait:true,pm:[id(1),id(2)],il:[id(1),id(2)],res:{pmts:{[id(1)]:{ok:true},[id(2)]:{ok:false,why:'no ammonia reading'}},ileader:{}},stopReq:false};
     const off1=scOfficeHtml();sc.run.run=null;const off2=scOfficeHtml();
+    sc.run.run={id:'rs',at:Date.now()-300e3,upd:Date.now()-120e3,state:'running',phase:'ileader',stopReq:true,pm:[],il:[id(1)],res:{pmts:{},ileader:{}}};const offS=scOfficeHtml();sc.run.run.upd=Date.now()-10e3;const offS2=scOfficeHtml();sc.run.run=null;
     sc.list.marks[id(0)]={pmts:1,pmtsHow:'posted',pmtsDiff:'dead 5 (card 7)'};sc.date=tk;sc.shed=sh[0].id;const pageP=renderShedCardPage();
     sc.list.marks[id(0)]={pmts:1,pmtsHow:'manual'};const pageM=renderShedCardPage();
     sc.list.start=iso(addDays(today,-2));sc.catch=true;const cuH=renderShedCardPage();sc.catch=false;
@@ -1003,7 +1004,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
     const mh=typeof mrHoed==='function'?mrHoed(sh[0].id):null;
     globalThis.TaskStore=keepTS;sc.run.office=null;sc.list=null;
     sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.targetCurve=keep[i].t;});syncFarmName=keepFarm;
-    return {tk,noNh3,withNh3,oldDay,v1,est,cl,clOld,hd1,hd3,hd5,page,page3,ts,off0,off1,off2,pageP,pageM,cuH,off3,mh,s1:sh[0].id,s2:sh[1].id,s3:sh[2].id};})()`);
+    return {tk,noNh3,withNh3,oldDay,v1,est,cl,clOld,hd1,hd3,hd5,page,page3,ts,off0,off1,off2,pageP,pageM,cuH,off3,offS,offS2,mh,s1:sh[0].id,s2:sh[1].id,s3:sh[2].id};})()`);
   ok(c&&/Ammonia: the reading is needed every day/.test(c.noNh3)&&!/Ammonia/.test(c.withNh3)&&!/Ammonia/.test(c.oldDay),'ammonia is required every day from 14 Dec (not before)');
   ok(c&&c.v1.litter==='No'&&c.v1.freshLitter==='No'&&c.cl.litter==='Yes'&&c.cl.freshLitter==='No'&&c.clOld.litter==='No'&&c.clOld.freshLitter==='No','litter answers start on No; an old card sends No');
   ok(c&&c.est&&c.v1.weight===c.est&&/sc-est/.test(c.page)&&/ProdWise\\'s estimate|ProdWise's estimate/.test(c.page),'weigh day with no weigh-in: the weight is ProdWise\'s estimate, tagged');
@@ -1018,6 +1019,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
   ok(c&&/script v7\.8 \(update to v8\.1\)/.test(c.off1),'office panel: shows the script version, older one flagged');
+  ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }
 
