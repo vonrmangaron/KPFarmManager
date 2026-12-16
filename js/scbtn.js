@@ -9,7 +9,11 @@ function scbState(){
     const k=scToday(),on=scShedsOn(k);if(!on.length)return null;
     if(!sc.list)return {k,on,total:on.length,done:null,first:on[0]};
     const todo=on.filter(i=>scStatus(k,i).cls!=='ok');
-    return {k,on,total:on.length,done:on.length-todo.length,first:todo[0]||on[0]};
+    // 2026-12-16 (the user: 'make sure it checks as well if it was sent to pmts and ileader'): how many of today's
+    // applied cards are in PMTS / iLeader (the script's tick or Done by hand), and how many differ from the card
+    const M=sc.list.marks||{},C=sc.list.cards||{},ids=on.map(i=>scId(k,i.shed)).filter(id=>C[id]);
+    const pm=ids.filter(id=>(M[id]||{}).pmts).length,il=ids.filter(id=>(M[id]||{}).ileader).length,diff=ids.filter(id=>(M[id]||{}).pmtsDiff||(M[id]||{}).ileaderDiff).length;
+    return {k,on,total:on.length,done:on.length-todo.length,first:todo[0]||on[0],pm,il,diff};
   }catch(e){return null;}
 }
 function scbPaint(){
@@ -19,7 +23,7 @@ function scbPaint(){
   b.classList.toggle('done',all);
   b.querySelector('.scb-n').textContent=s.done==null?'':all?'✓ '+s.total:left+(window.matchMedia('(max-width:760px)').matches?'':' to do');
   b.querySelector('.scb-n').hidden=s.done==null;
-  const t=`Today's daily shed cards${s.done==null?'':' · '+s.done+' of '+s.total+' done'} (press D from any page)`;
+  const t=`Today's daily shed cards${s.done==null?'':' · '+s.done+' of '+s.total+' checked'+(s.pm!=null?` · PMTS ${s.pm} of ${s.total} · iLeader ${s.il} of ${s.total}`:'')} (press D from any page)`;
   b.title=t;b.setAttribute('aria-label',t);
 }
 function scbOpen(){

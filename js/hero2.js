@@ -61,7 +61,9 @@ function hbInner(){
       <span>${b.next?esc(fmtShortNoYear(b.next)):''}${b.last&&(!b.next||iso(b.last)!==iso(b.next))?`${b.next?' · ':''}last ${esc(fmtShortNoYear(b.last))}`:''}</span></span></button>`:'';
   const kp=(d.kpi||[]).filter(k=>!/^Tasks/.test(k.k)).slice(0,4).map(k=>`<div class="hb-stat"><span>${esc(k.k.replace(' finish',''))}</span><b>${k.v}</b><em>${k.s||''}</em></div>`);
   let scs=null;try{scs=typeof scbState==='function'?scbState():null;}catch(e){}
-  if(scs&&scs.done!=null)kp.push(`<button type="button" class="hb-stat hb-statb" data-hb-cards title="Open today's daily shed cards (press D)"><span>Shed cards</span><b class="${scs.done===scs.total?'ok':'am'}">${scs.done===scs.total?'✓ '+scs.total:scs.done+' of '+scs.total}</b><em>${scs.done===scs.total?'all done today':'press D'}</em></button>`);
+  // Shed cards: checked in ProdWise, then in PMTS and iLeader (all done only when every card is in both)
+  if(scs&&scs.done!=null){const T=scs.total,chk=scs.done===T,sent=chk&&scs.pm===T&&scs.il===T,dif=scs.diff?` · ${scs.diff} differ${scs.diff===1?'s':''}`:'';
+    kp.push(`<button type="button" class="hb-stat hb-statb" data-hb-cards title="${escapeAttr(`Today's shed cards: ${scs.done} of ${T} checked · PMTS ${scs.pm} of ${T} · iLeader ${scs.il} of ${T}${scs.diff?` · ${scs.diff} differ from PMTS / iLeader`:''}. Open them (press D)`)}"><span>Shed cards</span><b class="${sent&&!scs.diff?'ok':'am'}">${!chk?scs.done+' of '+T:sent?'✓ '+T:T+' checked'}</b><em>${!chk?'press D':sent?'in PMTS &amp; iLeader'+dif:`PMTS ${scs.pm}/${T} · iLeader ${scs.il}/${T}${dif}`}</em></button>`);}
   return `<div class="hb-grain" aria-hidden="true"></div>
   <div class="hb-main">
     <div class="hb-l">

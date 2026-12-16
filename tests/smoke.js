@@ -1127,11 +1127,13 @@ console.log('47. Daily shed card button + D key (2026-12-13)');
     const k=scToday(),on=scShedsOn(k);sc.list=null;const s0=scbState();
     sc.list={cards:{[scId(k,on[0].shed)]:{date:k,shed:on[0].shed,values:{},at:Date.now()}},marks:{}};const s1=scbState();
     sc.list.cards={};on.forEach(i=>{sc.list.cards[scId(k,i.shed)]={date:k,shed:i.shed,values:{},at:Date.now()};});const s2=scbState();
+    sc.list.marks={[scId(k,on[0].shed)]:{pmts:1,ileader:1},[scId(k,on[1].shed)]:{pmts:1,pmtsHow:'hand',pmtsDiff:'dead 5 (card 7)'}};const s3=scbState();on.forEach(i=>{sc.list.marks[scId(k,i.shed)]={pmts:1,ileader:1};});const s4=scbState();
     sc.list={cards:{[scId(k,on[0].shed)]:{date:k,shed:on[0].shed,values:{},at:Date.now()}},marks:{}};
     let opened=null;try{sc.date=null;scbOpen();opened={tab:activeTab,shed:sc.shed,date:sc.date};}catch(e){opened={err:e.message};}
     sc.list=keepL;activeTab=keepT;sc.shed=keepS;sc.date=keepD;sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.closed=keep[i].cl;});syncFarmName=keepFarm;
-    return {n:on.length,s0:s0&&{t:s0.total,d:s0.done},s1:s1&&{t:s1.total,d:s1.done,f:s1.first.shed},s2:s2&&{d:s2.done},on1:on[1]&&on[1].shed,opened};})()`);
+    return {n:on.length,s0:s0&&{t:s0.total,d:s0.done},s1:s1&&{t:s1.total,d:s1.done,f:s1.first.shed},s2:s2&&{d:s2.done},s3:s3&&{pm:s3.pm,il:s3.il,df:s3.diff},s4:s4&&{pm:s4.pm,il:s4.il,df:s4.diff},on1:on[1]&&on[1].shed,opened};})()`);
   ok(b&&b.n>1&&b.s0.t===b.n&&b.s0.d===null&&b.s1.d===1&&b.s1.f===b.on1&&b.s2.d===b.n,'button count: today\'s sheds, done = applied cards, first not done picked');
+  ok(b&&b.s3.pm===2&&b.s3.il===1&&b.s3.df===1&&b.s4.pm===b.n&&b.s4.il===b.n&&b.s4.df===0,'briefing: counts cards in PMTS and iLeader, and ones that differ (2026-12-16)');
   ok(b&&b.opened&&b.opened.tab==='shedcard'&&b.opened.shed===b.on1&&b.opened.date===new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),'button / D opens today\'s card at the first shed not done');
 }
 

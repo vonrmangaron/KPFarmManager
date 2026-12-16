@@ -5,7 +5,7 @@
    - On new install, wipes all older caches so no stale assets linger.
 */
 
-const CACHE_NAME = 'prodwise-v420';
+const CACHE_NAME = 'prodwise-v421';
 const CORE_ASSETS = [
   './',
   './index.html',
