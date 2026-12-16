@@ -37,7 +37,8 @@
 //              how (2026-12-15): 'saved' (the script saved it) · 'posted' (PMTS record already posted: never changed)
 //              · 'hand' (the record already had figures someone typed: not overwritten) · 'same' (already the card's
 //              figures); diff = what differs from the card, e.g. "dead 5 (card 7)"
-//   cardhand   { farm, ids:[id], sys:'pmts'|'ileader'|'both', on }   manager · "Done by hand" ticks (Send skips them)
+//   cardhand   { farm, ids:[id], sys:'pmts'|'ileader'|'both', on, reset? }   manager · "Done by hand" ticks (Send skips them);
+//              reset clears any tick, the script's too (the record was deleted in PMTS / iLeader: send it again)
 //
 // Send to the office computer (2026-12-15, boards RemoteRun + CardStandard; the user: 'activate the script in my farm
 // office computer, and do the mtech and ileader after I check everything from prodwise even if I'm far away').
@@ -482,7 +483,9 @@ async function runScript(action, env, farm, b) {
   if (b.phase === 'pmts' || b.phase === 'ileader') r.phase = b.phase;
   if (typeof b.ilWait === 'boolean') r.ilWait = b.ilWait;
   if (b.note != null) r.note = clip(b.note, 200);
-  if (b.state && ['waiting', 'running', 'paused', 'done', 'stopped'].includes(b.state)) { r.state = b.state; if (b.state === 'running' && !r.startedAt) r.startedAt = now; if (b.state === 'done' || b.state === 'stopped') r.endAt = now; }
+  // Stop was tapped in ProdWise and the office then paused or waited: the run is over (2026-12-16: it showed "Stopping…" forever)
+  if (r.stopReq && (b.state === 'paused' || b.state === 'waiting' || b.state === 'queued')) { b.state = 'stopped'; if (!b.by) b.by = 'prodwise'; }
+  if (b.state && ['waiting', 'running', 'paused', 'done', 'stopped', 'queued'].includes(b.state)) { r.state = b.state; if (b.state === 'running' && !r.startedAt) r.startedAt = now; if (b.state === 'done' || b.state === 'stopped') r.endAt = now; }
   if (b.by) r.stoppedBy = clip(b.by, 40);
   r.upd = now;
   await putJson(env.SKOV, runKey(farm), r);
@@ -680,7 +683,7 @@ async function handle(request, env, ctx) {
       const m = rec.marks[id] = rec.marks[id] || {};
       for (const sy of syss) {
         if (b.on) { m[sy] = Date.now(); m[sy + 'How'] = 'manual'; m[sy + 'Diff'] = ''; }
-        else if (m[sy + 'How'] === 'manual') { delete m[sy]; delete m[sy + 'How']; delete m[sy + 'Diff']; }
+        else if (m[sy + 'How'] === 'manual' || b.reset) { delete m[sy]; delete m[sy + 'How']; delete m[sy + 'Diff']; }   // reset: the record was deleted there, send it again
       }
       n++;
     }

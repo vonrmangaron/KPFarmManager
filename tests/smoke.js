@@ -1013,6 +1013,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/Not set up/.test(c.off0)&&/This is the office computer/.test(c.off0)&&!/NaN|undefined/.test(c.off0),'office panel before set-up: how to turn it on');
   ok(c&&/Online · checked in/.test(c.off1)&&/Can't reach it|Can&#39;t reach it/.test(c.off1)&&/data-sc="runstop"/.test(c.off1)&&/no ammonia reading/.test(c.off1)&&/sc-rc ok/.test(c.off1)&&/sc-rc q/.test(c.off1)&&!/NaN|undefined/.test(c.off1),'a run: per-shed chips, the stopped shed and why, iLeader waiting for Sophos, Stop');
   ok(c&&/posted \(not changed\)/.test(c.pageP)&&/PMTS differs from this card:/.test(c.pageP)&&/dead 5 \(card 7\)/.test(c.pageP)&&/data-sc-hand="pmts"[^>]*disabled/.test(c.pageP)&&/data-sc-hand="ileader"/.test(c.pageP),'card: how it got into PMTS (posted, not changed) and what differs; Done by hand ticks');
+  ok(c&&/data-sc-reset="pmts"/.test(c.pageP)&&!/data-sc-reset="pmts"/.test(c.pageM),'a card the script ticked has Send again (record deleted there)');
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');

@@ -240,10 +240,10 @@ async function scApply(){
   render();
 }
 // "Done by hand": already entered in PMTS / iLeader by someone, so Send skips it (untick to send it again)
-async function scHand(ids,sys,on){
+async function scHand(ids,sys,on,reset){
   sc.busy='hand';render();
-  const r=await skovCall('cardhand',{ids,sys,on});sc.busy='';
-  if(r.status===200&&r.j&&r.j.ok){if(sc.list)sc.list.marks=r.j.marks||sc.list.marks;showToast(on?`Marked as done by hand in ${sys==='both'?'PMTS and iLeader':sys==='pmts'?'PMTS':'iLeader'}.`:'Unticked: Send will fill it again.');if(typeof pwActivity==='function')pwActivity('shedcard',`Shed card ${on?'marked':'unmarked'} done by hand (${sys}): ${ids.join(', ')}`);}
+  const r=await skovCall('cardhand',{ids,sys,on,reset:!!reset});sc.busy='';
+  if(r.status===200&&r.j&&r.j.ok){if(sc.list)sc.list.marks=r.j.marks||sc.list.marks;showToast(reset?`Cleared: Send fills ${sys==='pmts'?'PMTS':'iLeader'} again for this card.`:on?`Marked as done by hand in ${sys==='both'?'PMTS and iLeader':sys==='pmts'?'PMTS':'iLeader'}.`:'Unticked: Send will fill it again.');if(typeof pwActivity==='function')pwActivity('shedcard',`Shed card ${on?'marked':'unmarked'} done by hand (${sys}): ${ids.join(', ')}`);}
   else showToast(r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r),true);
   render();
 }
@@ -325,7 +325,7 @@ function scOfficeHtml(){
     :online?`<span class="sc-chip ok" title="The office computer's script last checked in ${escapeAttr(scAgo(now-seen))}"><i class="sc-dot ok"></i>Online · checked in ${escapeHtml(scAgo(now-seen))}</span>`
     :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
   const t=scToSend(),n=new Set([...t.pm,...t.il]).size;
-  const sendBtn=live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||run.stopReq?'disabled':''} title="Stop after the shed it's on">${run.stopReq?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
+  const sendBtn=live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||(run.stopReq&&run.state==='running')?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${run.stopReq&&run.state==='running'?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
     :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length})`:'Every applied card is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${n} card${n===1?'':'s'}`:'Send to PMTS &amp; iLeader'}</button>`;
   // the PMTS and iLeader tiles
   const pState=!p?['gr','Not seen','The PMTS tab with script v7.7 hasn\'t checked in.']:p.state==='signedout'?['am','Signed out','PMTS has signed out. Sign in again over AnyDesk.']:p.busy?['am','Someone is using it','It waits until the PMTS tab has been left alone for 2 minutes.']:now-p.seen>15*60e3?['am','Not seen','The PMTS tab may be closed.']:['ok','Ready','Signed in · tab open'];
@@ -344,7 +344,7 @@ function scOfficeHtml(){
       const note=sys==='ileader'&&run.ilWait?'Waiting for Sophos':cur?`Saving Shed ${scIdLabel(cur).s}`:Object.keys(res).length>=ids.length?'Done':live&&run.phase!==sys&&sys==='ileader'?'After PMTS':'';
       return `<tr><th scope="row">${sys==='pmts'?'PMTS':'iLeader'}</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;};
     const days=[...new Set([...run.pm,...run.il].map(id=>id.slice(0,10)))].sort().map(d=>scIdLabel(d+'|0').day).join(', ');
-    const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':'Stopped';
+    const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up (it checks every 20 seconds)':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':'Stopped';
     const notes=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>x.ok&&x.why).map(([id,x])=>{const l=scIdLabel(id),d=/differs/.test(x.why);return `<li class="${d?'d':''}"><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> ${escapeHtml(x.why)}</li>`;}));
     const bad=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>!x.ok).map(([id,x])=>{const l=scIdLabel(id);return `<li><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> stopped: ${escapeHtml(x.why||'')}</li>`;}));
     prog=`<div class="sc-oh2"><span class="sc-k">${live?'This run':'Last run'} · ${escapeHtml(days)} · sent ${escapeHtml(fmtClock(run.at))}</span><span class="sc-chip ${run.state==='done'?'ok':run.state==='paused'||run.ilWait?'am':'gr'}">${escapeHtml(stateTxt)}</span></div>
@@ -466,7 +466,7 @@ function scCardHtml(info){
     ${due.length?`<p class="sc-tom">${scIcon(SC_I.clock)}${escapeHtml(due.join(' '))}</p>`:''}
     ${sc.err?`<p class="sc-err" role="alert">${escapeHtml(sc.err)}</p>`:''}
     ${applied&&(marks.pmtsDiff||marks.ileaderDiff)?`<p class="sc-diff">${scIcon(SC_I.warn)}<span><b>${marks.pmtsDiff?'PMTS':'iLeader'} differs from this card:</b> ${escapeHtml(marks.pmtsDiff||marks.ileaderDiff)}. It wasn't changed${marks.pmtsHow==='posted'?' (posted records can\'t be)':''}; fix it there by hand if the card is right.</span></p>`:''}
-    ${applied?`<div class="sc-hand"><span class="sc-k">Done by hand</span>${['pmts','ileader'].map(sy=>{const on=marks[sy+'How']==='manual',lock=!!marks[sy]&&!on;return `<button type="button" class="sc-hb${on?' on':''}" data-sc-hand="${sy}" aria-pressed="${on}" ${lock||sc.busy?'disabled':''} title="${lock?`Already ${escapeAttr(scHow(marks,sy))} in ${sy==='pmts'?'PMTS':'iLeader'}`:on?'Untick: Send will fill it again':`Already entered in ${sy==='pmts'?'PMTS':'iLeader'} by hand: Send skips it`}">${on?'✓ ':''}${sy==='pmts'?'PMTS':'iLeader'}</button>`;}).join('')}</div>`:''}
+    ${applied?`<div class="sc-hand"><span class="sc-k">Done by hand</span>${['pmts','ileader'].map(sy=>{const on=marks[sy+'How']==='manual',lock=!!marks[sy]&&!on;return (lock?`<button type="button" class="sc-hb" data-sc-reset="${sy}" ${sc.busy?'disabled':''} title="Deleted in ${sy==='pmts'?'PMTS':'iLeader'}? Clear the tick so Send fills it again">${sy==='pmts'?'PMTS':'iLeader'}: send again</button>`:'')+`<button type="button" class="sc-hb${on?' on':''}" data-sc-hand="${sy}" aria-pressed="${on}" ${lock||sc.busy?'disabled':''} title="${lock?`Already ${escapeAttr(scHow(marks,sy))} in ${sy==='pmts'?'PMTS':'iLeader'}`:on?'Untick: Send will fill it again':`Already entered in ${sy==='pmts'?'PMTS':'iLeader'} by hand: Send skips it`}">${on?'✓ ':''}${sy==='pmts'?'PMTS':'iLeader'}</button>`;}).join('')}</div>`:''}
     <div class="sc-foot"><span class="sc-sent">${applied?`Applied ${escapeHtml(fmtClock(applied.at))} · PMTS <b class="${marks.pmts?'ok':''}">${marks.pmts?escapeHtml(scHow(marks,'pmts')):'not filled'}</b> · iLeader <b class="${marks.ileader?'ok':''}">${marks.ileader?escapeHtml(scHow(marks,'ileader')):'not filled'}</b>`:'Not applied yet'}</span>
       <label class="sc-chk sc-mk" title="Next time, start every card with these chlorine, environment, feed, water, cull reason and range values"><input type="checkbox" data-sc="mkusual" ${sc.mkUsual?'checked':''}> Make these my usual values</label>
       <button type="button" class="sc-btn" data-sc="usual" title="Put back your usual values and SKOV's numbers">Usual values</button>
@@ -530,6 +530,7 @@ document.addEventListener('click',e=>{
   const gs=e.target.closest('[data-sc-glshed]');if(gs){sc.shed=Number(gs.dataset.scGlshed);sc.glance=false;sc.err='';sc.bad=[];render();return;}
   const sh=e.target.closest('[data-sc-shed]');if(sh){sc.shed=Number(sh.dataset.scShed);sc.err='';sc.bad=[];render();return;}
   const sg=e.target.closest('[data-sc-seg]');if(sg){const [f,x]=sg.dataset.scSeg.split('|');const id=scId(sc.date,sc.shed);sc.draft[id]=sc.draft[id]||{};sc.draft[id][f]=x;render();return;}
+  const rs=e.target.closest('[data-sc-reset]');if(rs){scHand([scId(sc.date,sc.shed)],rs.dataset.scReset,false,true);return;}
   const hb=e.target.closest('[data-sc-hand]');if(hb){scHand([scId(sc.date,sc.shed)],hb.dataset.scHand,hb.getAttribute('aria-pressed')!=='true');return;}
   const hd=e.target.closest('[data-sc-handday]');if(hd){const [k,s2]=hd.dataset.scHandday.split('|');scHandMissed(k,Number(s2));return;}
   const cs=e.target.closest('[data-sc-cshed]');if(cs){sc.catchShed=Number(cs.dataset.scCshed);render();return;}
