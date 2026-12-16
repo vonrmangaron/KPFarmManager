@@ -174,7 +174,7 @@ function renderHomeView(){
   const rtLine=k=>rt&&rt[k]>0?`<button type="button" class="mk-today" data-tab="dashboard" data-rec-today title="From records only: dockets, silo readings and plant weights — tap for the workings"><span>Today</span><b>${rt[k].toFixed(3)}</b><span>from records</span></button>`:'';
   const mortPct=placed?mort/placed*100:0;
   const kpis=`<div class="mk-strip">
-      <div class="mk-tile hero k-green" title="Projected Cfcr2.45 at clean-out (FCR corrected to 2.45 kg)"><div class="mk-top"><span class="mgr-k">Cfcr2.45 · finish</span><span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 5-5 4 4 7-7"/></svg></span></div><b class="mk-v">${tv(rc)}</b>${rangeBar}
+      <div class="mk-tile hero k-green" title="Projected Cfcr2.45 at clean-out (FCR corrected to 2.45 kg). Min = the last birds go ${PROJ_EARLY_DAYS} days early · max = on the clean-out date."><div class="mk-top"><span class="mgr-k">Cfcr2.45 · finish</span><span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 5-5 4 4 7-7"/></svg></span></div><b class="mk-v">${tv(rc)}</b>${rangeBar}
         <span class="mk-s">${lkC!=null?`last batch ${escapeHtml(String(lr.batch||''))} · ${lkC.toFixed(3)} ${verdict}`:'FCR corrected to 2.45 kg'}</span>${ec&&Math.abs(ec.cfcr-t.cfcr)>=0.0005?`<span class="mk-s faint">Min = last birds ${PROJ_EARLY_DAYS} days early · max = on the clean-out date</span>`:''}${rtLine('cfcr')}</div>
       <div class="mk-tile k-blue" title="Projected FCR at clean-out"><div class="mk-top"><span class="mgr-k">FCR · finish</span><span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span></div><b class="mk-v">${tv(rf)}</b><span class="mk-s">feed ÷ live weight</span>${rtLine('fcr')}</div>
       <div class="mk-tile k-amber"><div class="mk-top"><span class="mgr-k">Birds on hand</span><span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2.5-1.8-4.3-4-4.8"/></svg></span></div><b class="mk-v">${live.toLocaleString('en-US')}</b><span class="mk-s">of ${placed.toLocaleString('en-US')} placed</span><div class="mk-foot"><span>Picked up</span><b>${picked.toLocaleString('en-US')}</b></div></div>
@@ -224,10 +224,10 @@ function renderHomeView(){
     ${typeof finBannerHtml==='function'?finBannerHtml():''}
     ${kpis}
     <div class="mgr-after">
-    ${feed}
-    ${mgrFeedUseHtml()}
+    ${typeof renderGrowthChartSvg==='function'?renderGrowthChartSvg({home:true}):''}
+    <div class="hm-pair">${feed}${shedsHtml}</div>
+    <div class="hm-pair">${mgrFeedUseHtml()}${flock}</div>
     ${typeof leftoverCardHtml==='function'?leftoverCardHtml():''}
-    <div class="mgr-row2">${shedsHtml}${flock}</div>
     ${offHtml}
     </div></div>
     <aside class="mgr-side" aria-label="Needs you, next 7 days and placement"><div class="mk-row">${needsHtml}${mgrWeekHtml()}</div>${mgrPlacementHtml()}</aside>

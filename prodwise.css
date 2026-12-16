@@ -8730,3 +8730,14 @@ body.theme-dark .fb-off{color:#D9C2F0}
 .ais-tw{overflow-x:auto}.ais-log{width:100%;border-collapse:collapse;font-size:13px}.ais-log td{padding:6px 8px 6px 0;border-top:1px solid var(--line);white-space:nowrap}
 .ais-log tr.blk td{background:rgba(229,72,59,.06)}.ais-allow{min-height:32px;padding:0 12px}
 @media (max-width:640px){.ais-row{flex-wrap:wrap}.ais-netlist{max-width:100%;justify-content:flex-start}}
+
+/* Home arrangement (2026-12-17, the user: 'arrange the cards, dont over stretch cards'): Growth vs Ross 308 moved here
+   from the Dashboard (wide and low), then Feed | Sheds and Feed use | Flock side by side; a card is only as tall as its
+   own content (no stretching to a taller neighbour). The Cfcr card's min/max note moved into its tooltip. */
+.hm-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.hm-pair>*{min-width:0}
+.mgr-home .hm-growth{margin:0}.mgr-home .hm-growth svg{max-height:none}
+.mgr-home .mk-tile .mk-s.faint{display:none}
+@media (max-width:1000px){.hm-pair{grid-template-columns:1fr}}
+.mgr-home .mk-row{align-items:start}
+.mgr-home .hm-growth svg text{font-size:12px}

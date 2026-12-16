@@ -1,7 +1,10 @@
 // ─────────────────────────────────────────────────────────────
 // Growth chart — ALW vs Ross 308 SVG
 // ─────────────────────────────────────────────────────────────
-function renderGrowthChartSvg() {
+// 2026-12-17 (the user: 'transfer that to homepage'): drawn on Home, wide and low so it fills the card (opts.home);
+// the scale now goes as high as the lines do, and the projection carries on from today's actual weight.
+function renderGrowthChartSvg(opts) {
+  opts = opts || {};
   if (!farmData) return '';
 
   const today = new Date();
@@ -17,12 +20,12 @@ function renderGrowthChartSvg() {
   const maxAge     = Math.min(56, Math.max(finalAge, currentAge + 4));
 
   // Chart geometry
-  const W = 1000, H = 340, PL = 52, PR = 24, PT = 18, PB = 44;
+  const W = opts.home ? 1200 : 1000, H = opts.home ? 290 : 340, PL = 52, PR = 24, PT = 18, PB = 44;
   const cW = W - PL - PR, cH = H - PT - PB;
 
   // Y axis: 0 → maxRoss * 1.05
   const maxRoss = rossWeightKg(Math.min(56, maxAge));
-  const yMax = Math.ceil(maxRoss * 1.1 * 10) / 10;
+  let yMax = Math.ceil(maxRoss * 1.1 * 10) / 10;
   const xScale = age => PL + (age / maxAge) * cW;
   const yScale = kg  => PT + cH - (kg / yMax) * cH;
 
@@ -65,9 +68,12 @@ function renderGrowthChartSvg() {
     return { A, b, k };
   })();
   if (farmFit) {
+    // carry on from today's actual weight: the farm curve's shape, scaled to meet the actual line at today
+    const lastA = actualPoints[actualPoints.length - 1], atToday = gompertzWeightAt(farmFit, currentAge);
+    const k = lastA && atToday > 0 ? lastA.kg / atToday : 1;
     for (let age = currentAge; age <= maxAge; age += 1) {
       const kg = gompertzWeightAt(farmFit, age);
-      if (kg) projPoints.push({ age, kg });
+      if (kg) projPoints.push({ age, kg: kg * k });
     }
   }
 
@@ -78,8 +84,8 @@ function renderGrowthChartSvg() {
     ? projPoints.map((p,i) => `${i===0?'M':'L'}${xScale(p.age).toFixed(1)},${yScale(p.kg).toFixed(1)}`).join(' ')
     : null;
 
-  // Y axis grid lines (4 lines)
-  const yTicks = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0].filter(v => v <= yMax);
+  // Y axis grid lines: every 0.5 kg up to the top of the scale (it stopped at 3.0 while the lines went higher)
+  const yTicks = []; for (let v = 0.5; v <= yMax + 1e-9; v += 0.5) yTicks.push(Math.round(v * 10) / 10);
   const gridLines = yTicks.map(v => {
     const y = yScale(v).toFixed(1);
     return `<line x1="${PL}" y1="${y}" x2="${W-PR}" y2="${y}" stroke="var(--line)" stroke-width="1"/>
@@ -117,7 +123,7 @@ function renderGrowthChartSvg() {
       <text x="${(tipX+6).toFixed(1)}" y="${(tipY+28).toFixed(1)}" font-size="12" font-weight="700" fill="var(--tooltip-ink)">${lastActual.kg.toFixed(3)} kg</text>`;
   })() : '';
 
-  return `<div class="dash-card db-card db-growth">
+  return `<div class="dash-card db-card db-growth${opts.home ? ' hm-growth' : ''}">
     <div class="dash-card-head">
       ${dbIcon('grow','green')}<h2 class="dash-card-title">Growth vs ${growthStd()==='ross'?'Ross 308':'free-range standard'}</h2>
       <div style="display:flex;gap:16px;align-items:center;font-size:11px;color:var(--muted)">
@@ -1216,8 +1222,7 @@ function renderDashboardView() {
   <!-- Per shed: today and the outlook to clean-out -->
   ${renderCleanoutDashCard()}
 
-  <!-- Trend -->
-  ${renderGrowthChartSvg()}
+  <!-- Trend: moved to Home (2026-12-17) -->
 
   </div>`;
 }
