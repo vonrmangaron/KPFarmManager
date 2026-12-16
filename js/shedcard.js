@@ -322,7 +322,8 @@ const scAgo=ms=>{const m=Math.max(0,Math.round(ms/60e3));return m<1?'just now':m
 const scIdLabel=id=>{const [d,s]=id.split('|');return {d,s,day:scDay(d)?scDay(d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}):d};};
 function scOfficeHtml(){
   const R=sc.run,o=R.office||{},p=o.pmts||null,il=o.ileader||null,run=R.run,now=Date.now()-(R.skew||0),live=scRunLive(run);
-  const seen=Math.max(p&&p.seen||0,il&&il.seen||0),online=seen&&now-seen<15*60e3;
+  // the office records "I'm here" once an hour (free-plan writes), so it counts as online for 75 minutes
+  const seen=Math.max(p&&p.seen||0,il&&il.seen||0),online=seen&&now-seen<75*60e3;
   const pill=!seen?`<span class="sc-chip gr" title="No office computer has checked in yet">Not set up</span>`
     :online?`<span class="sc-chip ok" title="The office computer's script last checked in ${escapeAttr(scAgo(now-seen))}"><i class="sc-dot ok"></i>Online · checked in ${escapeHtml(scAgo(now-seen))}</span>`
     :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
@@ -331,7 +332,7 @@ function scOfficeHtml(){
   const sendBtn=stuck?`<button type="button" class="sc-btn" data-sc="runend" ${R.busy?'disabled':''} title="The office hasn't answered the Stop for over a minute: end this run here">End now</button>`:live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||(run.stopReq&&run.state==='running')?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${run.stopReq&&run.state==='running'?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
     :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length})`:'Every applied card is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${n} card${n===1?'':'s'}`:'Send to PMTS &amp; iLeader'}</button>`;
   // the PMTS and iLeader tiles
-  let pState=!p?['gr','Not seen','The PMTS tab with script v7.7 hasn\'t checked in.']:p.state==='signedout'?['am','Signed out','PMTS has signed out. Sign in again over AnyDesk.']:p.busy?['am','Someone is using it','It waits until the PMTS tab has been left alone for 2 minutes.']:now-p.seen>15*60e3?['am','Not seen','The PMTS tab may be closed.']:['ok','Ready','Signed in · tab open'];
+  let pState=!p?['gr','Not seen','The PMTS tab with script v7.7 hasn\'t checked in.']:p.state==='signedout'?['am','Signed out','PMTS has signed out. Sign in again over AnyDesk.']:p.busy?['am','Someone is using it','It waits until the PMTS tab has been left alone for 2 minutes.']:now-p.seen>75*60e3?['am','Not seen','The PMTS tab may be closed.']:['ok','Ready','Signed in · tab open'];
   if(p&&p.ver){pState[2]+=` · script v${p.ver}`;if(scVerOld(p.ver)){pState[0]='am';pState[2]+=` (update to v${SC_SCRIPT_VER})`;}}
   const iRaw=il&&il.state||p&&p.il||'',iState=iRaw==='unreach'||(run&&run.ilWait)?['am',"Can't reach it","Sophos is probably signed out. Sign it in over AnyDesk; iLeader carries on by itself."]:iRaw==='signedout'?['am','Signed out','iLeader has signed out. Sign in again over AnyDesk.']:iRaw==='ok'||il?['ok','Ready','Reachable from the office']:['gr','Not seen','No iLeader check yet'];
   const tile=(k,s,cnt)=>`<div class="sc-ot"><span class="sc-k">${k}</span><b class="${s[0]}">${escapeHtml(s[1])}</b><em>${escapeHtml(s[2])}</em>${cnt||''}</div>`;

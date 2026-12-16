@@ -101,7 +101,9 @@ const climateKey = farm => `climate:${farm}`, cardsKey = farm => `cards:${farm}`
 const CARD_KEEP_DAYS = 21, CARD_MAX_BODY = 96 * 1024;
 const runKey = farm => `run:${farm}`, officeKey = farm => `office:${farm}`;
 const RUN_LIVE = ['queued', 'waiting', 'running', 'paused'];
-const OFFICE_WRITE_MS = 10 * 60e3;
+// 2026-12-17 (Cloudflare: 50% of the free 1,000 writes a day used): "I'm here" at most once an hour; "someone is
+// using PMTS" only matters (and is only written) while a run is waiting for the office
+const OFFICE_WRITE_MS = 60 * 60e3;
 
 function corsHeaders(origin) {
   return {
@@ -258,6 +260,8 @@ async function readFarm(env, farm) {
 // Where SKOV doesn't give the day's count, it's the batch total now minus the total at the end of the day before.
 async function saveDay(env, farm, now) {
   const h = (await getJson(env.SKOV, histKey(farm))) || { start: now.day, days: {} };
+  // at most once an hour (2026-12-17, free-plan writes); a new day is always written (it closes yesterday's row)
+  if (h.days[now.day] && h.at && now.at - h.at < 55 * 60e3) return;
   const y = prevDay(now.day), prev = h.days[y] || null, row = {};
   for (const [id, s] of Object.entries(now.sheds)) {
     const before = prev && prev[id];
@@ -465,12 +469,12 @@ async function runScript(action, env, farm, b) {
   const now = Date.now();
   if (action === 'officepoll') {
     const site = b.site === 'ileader' ? 'ileader' : 'pmts', st = b.st && typeof b.st === 'object' ? b.st : {};
+    const r = await getJson(env.SKOV, runKey(farm)), live = runActive(r);
     const o = (await getJson(env.SKOV, officeKey(farm))) || {};
-    const prev = o[site] || {}, next = { state: clip(st.state, 20), busy: !!st.busy, ver: clip(st.ver, 10), il: clip(st.il, 20) };
+    const prev = o[site] || {}, next = { state: clip(st.state, 20), busy: live ? !!st.busy : !!prev.busy, ver: clip(st.ver, 10), il: clip(st.il, 20) };
     const changed = ['state', 'busy', 'ver', 'il'].some(k => (prev[k] || '') !== (next[k] || ''));
     if (changed || !prev.seen || now - prev.seen > OFFICE_WRITE_MS) { o[site] = { ...next, seen: now }; await putJson(env.SKOV, officeKey(farm), o); }
-    const r = await getJson(env.SKOV, runKey(farm));
-    return { s: 200, b: { run: runActive(r) ? r : null } };
+    return { s: 200, b: { run: live ? r : null } };
   }
   // runupdate
   const r = await getJson(env.SKOV, runKey(farm));
@@ -504,8 +508,9 @@ async function runWatch(env) {
       try {
         const farm = k.name.slice(4), r = await getJson(env.SKOV, k.name);
         if (!r || !['queued', 'waiting'].includes(r.state) || r.alertedOff || Date.now() - r.at < 30 * 60e3) continue;
-        const o = (await getJson(env.SKOV, officeKey(farm))) || {}, seen = Math.max((o.pmts || {}).seen || 0, (o.ileader || {}).seen || 0);
-        if (Date.now() - seen < 30 * 60e3) continue;
+        // the office records "I'm here" once an hour; a waiting run's own updates also show it's alive
+        const o = (await getJson(env.SKOV, officeKey(farm))) || {}, seen = Math.max((o.pmts || {}).seen || 0, (o.ileader || {}).seen || 0, r.state === 'waiting' ? (r.upd || 0) : 0);
+        if (Date.now() - seen < 75 * 60e3) continue;
         r.alertedOff = Date.now(); await putJson(env.SKOV, k.name, r);
         await runAlert(env, farm, "Office computer hasn't checked in", 'Your shed cards are waiting. The office computer may be asleep, or the PMTS tab is closed. Open it (AnyDesk) and they go.');
       } catch (e) {}
