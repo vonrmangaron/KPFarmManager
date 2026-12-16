@@ -993,7 +993,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
     sc.list.cards={[id(0)]:{date:tk,shed:String(sh[0].id),values:{}},[id(1)]:{date:tk,shed:String(sh[1].id),values:{}},[id(2)]:{date:tk,shed:String(sh[2].id),values:{}}};sc.list.marks={[id(0)]:{pmts:1,ileader:1},[id(1)]:{pmts:1}};
     const ts=scToSend();
     sc.run.office=null;sc.run.run=null;sc.run.skew=0;const off0=scOfficeHtml();
-    sc.run.office={pmts:{seen:Date.now()-60e3,state:'ready',busy:false,il:'unreach'}};
+    sc.run.office={pmts:{seen:Date.now()-60e3,state:'ready',busy:false,il:'unreach',ver:'7.8'}};
     sc.run.run={id:'r',at:Date.now(),state:'waiting',phase:'ileader',ilWait:true,pm:[id(1),id(2)],il:[id(1),id(2)],res:{pmts:{[id(1)]:{ok:true},[id(2)]:{ok:false,why:'no ammonia reading'}},ileader:{}},stopReq:false};
     const off1=scOfficeHtml();sc.run.run=null;const off2=scOfficeHtml();
     sc.list.marks[id(0)]={pmts:1,pmtsHow:'posted',pmtsDiff:'dead 5 (card 7)'};sc.date=tk;sc.shed=sh[0].id;const pageP=renderShedCardPage();
@@ -1017,6 +1017,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
+  ok(c&&/script v7\.8 \(update to v7\.9\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }
 
