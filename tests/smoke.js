@@ -1019,7 +1019,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
-  ok(c&&/script v7\.8 \(update to v8\.5\)/.test(c.off1),'office panel: shows the script version, older one flagged');
+  ok(c&&/script v7\.8 \(update to v8\.7\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }
@@ -1176,9 +1176,9 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   ok(c&&c.st.length===0&&!/Week end stock/.test(c.html),'no week end stock is put in iLeader (the user: no need), even with a Sunday reading');
   ok(c&&c.pk.length===1&&c.pk[0].birds===7380&&c.pk[0].kg===14600&&c.pk[0].age===38,'pickups: only the kill sheet weight (no estimate, nothing ahead), with the age');
   ok(c&&c.send0===c.f.length+c.st.length+c.pk.length,'not checked yet: Send takes them all (the script skips what iLeader has)');
-  ok(c&&c.send1.length===c.send0-1&&c.d1.length===1&&c.d1[0][0]==='Silos','a docket already in iLeader is not sent again; its differences are listed');
-  ok(c&&/Differs from iLeader/.test(c.html)&&/data-mb-upd=/.test(c.html)&&/data-mb-silos="c"/.test(c.html)&&!/undefined|NaN/.test(c.html),'the lists: silos to fix before Send, Update iLeader for a record that differs');
-  ok(c&&c.send2.length===c.send1.length+1,'Update iLeader puts that record in the next Send');
+  ok(c&&c.send1.length===c.send0&&c.d1.length===1&&c.d1[0][0]==='Silos','a docket in iLeader that differs is sent to be changed to match ProdWise; its differences are listed');
+  ok(c&&/Differs from iLeader/.test(c.html)&&/Send changes iLeader to match ProdWise/.test(c.html)&&!/data-mb-upd=/.test(c.html)&&/data-mb-silos="c"/.test(c.html)&&!/undefined|NaN/.test(c.html),'the lists: silos to fix before Send; a record that differs is changed on Send (no button)');
+  ok(c&&c.send2.length===c.send1.length,'an update asked for earlier is still in the next Send');
   ok(c&&c.s6==='{"1":1,"2":3}'&&c.s9==='{"1":1,"2":3}','fixing the silos changes the load; a silo outside its sheds is refused');
   ok(c&&/Batch record/.test(c.row)&&/✓/.test(c.row),'the run shows a batch record row');
   // MB_SHOT=<file>: write the lists to a page for a screenshot (light, or dark with MB_DARK=1)

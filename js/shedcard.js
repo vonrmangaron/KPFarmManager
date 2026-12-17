@@ -275,7 +275,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='8.5';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='8.7';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 const scRunLive=r=>!!r&&SC_RUN_LIVE.includes(r.state);
 // What Send would send: applied cards of the last 7 days not in PMTS / iLeader yet

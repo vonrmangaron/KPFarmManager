@@ -74,9 +74,11 @@ function mbDiff(it,x){
   return o;
 }
 // What Send sends: items not in the batch record yet, plus the ones you asked to update
+// ProdWise is the record (the user: 'should always follows prodwise'): one that differs in iLeader is changed on Send
+const mbDiffers=it=>{const x=mbFind(it);return !!x&&mbDiff(it,x).length>0;};
 function mbToSend(){
   const items=mbItems(),checked=!!mb.seen;
-  return items.filter(it=>mb.upd[it.id]||(checked?mbFind(it)===null:true)).map(it=>it.id);
+  return items.filter(it=>mb.upd[it.id]||(checked?mbFind(it)===null||mbDiffers(it):true)).map(it=>it.id);
 }
 
 // Fix a load's silos before Send (the user: fix them here, it changes the load in ProdWise too). Only silos within the
@@ -111,21 +113,21 @@ function mbHtml(run){
     const x=mbFind(it),rr=res[it.id];
     if(inRun(it.id)&&rr)return rr.ok?`<span class="sc-chip ok" title="${escapeAttr(rr.why||'Saved in iLeader')}">✓ saved</span>`:`<span class="sc-chip am" title="${escapeAttr(rr.why||'')}">Stopped</span>`;
     if(inRun(it.id)&&live)return `<span class="sc-chip gr" title="In this run">In this run</span>`;
-    if(mb.upd[it.id])return `<span class="sc-chip am" title="On the next Send, this iLeader record is changed to match ProdWise">To update</span>`;
+    if(mb.upd[it.id]||mbDiffers(it))return `<span class="sc-chip am" title="iLeader differs: the next Send changes it to match ProdWise">To update</span>`;
     if(x===undefined)return `<span class="sc-chip gr" title="Send checks iLeader first: what's there already is never entered twice">Not checked</span>`;
     if(x===null)return `<span class="sc-chip am" title="Not in iLeader's batch record yet: Send puts it in">To send${it.k==='feed'&&it.type==='Delivery'&&it.date<iso(addDays(dateOnly(new Date()),-2))?' · missed':''}</span>`;
     return `<span class="sc-chip ok" title="In iLeader's batch record (record ${x.k})">✓ in iLeader</span>`;
   };
   const feed=items.filter(x=>x.k==='feed'&&x.type==='Delivery'),pick=items.filter(x=>x.k==='pick');
-  const recent=a=>{const todo=a.filter(it=>mbFind(it)!==undefined?mbFind(it)===null||mb.upd[it.id]||inRun(it.id):true);const done=a.filter(it=>!todo.includes(it)).slice(-3);return [...todo,...done].sort((x,y)=>x.date<y.date?-1:1);};
-  const fRows=recent(feed).map(it=>{const x=mbFind(it),open=!x&&!inRun(it.id);
+  const recent=a=>{const todo=a.filter(it=>mbFind(it)!==undefined?mbFind(it)===null||mb.upd[it.id]||mbDiffers(it)||inRun(it.id):true);const done=a.filter(it=>!todo.includes(it)).slice(-3);return [...todo,...done].sort((x,y)=>x.date<y.date?-1:1);};
+  const fRows=recent(feed).map(it=>{const x=mbFind(it),open=!inRun(it.id)&&(!x||mbDiffers(it));
     return `<tr><td>${escapeHtml(mbDay(it.date))}</td><td>${escapeHtml(it.docket)}</td><td>${escapeHtml(feedTypeLabel(Object.keys(MB_FT).find(k=>MB_FT[k]===it.ft)))}</td><td class="num">${it.kg.toLocaleString()} kg</td><td>${mbList(it.sheds)}</td>
       <td>${open?`<label class="mb-ed" title="The silos this load went into (iLeader gets these). Changes the load in ProdWise too."><input type="text" inputmode="numeric" value="${escapeAttr(mbList(it.silos))}" data-mb-silos="${escapeAttr(it.load)}" aria-label="Silos for docket ${escapeAttr(it.docket)}">${mbPen}</label>`:escapeHtml(mbList(it.silos))}</td><td>${st(it)}</td></tr>`;}).join('');
   const pRows=recent(pick).map(it=>`<tr><td>${escapeHtml(mbDay(it.date))}</td><td>${it.shed}</td><td class="num">${it.age}</td><td class="num">${it.birds.toLocaleString()}</td><td class="num">${it.kg.toLocaleString()} kg</td><td class="num">${(it.kg/it.birds).toFixed(3)} kg</td><td>${st(it)}</td></tr>`).join('');
   // records that differ from ProdWise (ProdWise is right; changed only when you tap Update)
-  const dif=items.map(it=>({it,x:mbFind(it)})).filter(o=>o.x&&!mb.upd[o.it.id]&&!inRun(o.it.id)).map(o=>({...o,d:mbDiff(o.it,o.x)})).filter(o=>o.d.length);
+  const dif=items.map(it=>({it,x:mbFind(it)})).filter(o=>o.x&&!inRun(o.it.id)).map(o=>({...o,d:mbDiff(o.it,o.x)})).filter(o=>o.d.length);
   const label=it=>it.k==='pick'?`Pickup · Shed ${it.shed} · ${mbDmy(it.date)}`:it.type==='Delivery'?`Docket ${escapeHtml(it.docket)}`:`Week end stock · Silo ${it.silos[0]} · ${mbDmy(it.date)}`;
-  const dRows=dif.map(o=>`<tr><td><b>${label(o.it)}</b></td><td>${o.d.map(([k,a])=>`${k} <span class="mb-dif">${escapeHtml(String(a))}</span>`).join(' · ')}</td><td>${o.d.map(([k,,b])=>`${k} ${escapeHtml(String(b))}`).join(' · ')}</td><td><button type="button" class="sc-btn sm" data-mb-upd="${escapeAttr(o.it.id)}" ${mb.busy?'disabled':''} title="On the next Send, change this iLeader record to match ProdWise">Update iLeader</button></td></tr>`).join('');
+  const dRows=dif.map(o=>`<tr><td><b>${label(o.it)}</b></td><td>${o.d.map(([k,a])=>`${k} <span class="mb-dif">${escapeHtml(String(a))}</span>`).join(' · ')}</td><td>${o.d.map(([k,,b])=>`${k} ${escapeHtml(String(b))}`).join(' · ')}</td></tr>`).join('');
   const sum=t=>`<span class="sc-chip gr">${t}</span>`;
   return `<div class="mb" id="mbLists">
     <div class="mb-h"><b>Feed loads → iLeader</b>${sum('only loads ticked Received')}</div>
@@ -133,9 +135,9 @@ function mbHtml(run){
     <p class="sc-help">Fix the silos here before Send (it changes the load in ProdWise too). What this list shows is what goes into iLeader.</p>`:`<p class="sc-help">No received loads this batch yet.</p>`}
     <div class="mb-h"><b>Pickups → iLeader</b>${sum('only kill-sheet weights')}</div>
     ${pRows?`<div class="sc-tw"><table class="mb-t"><thead><tr><th>Date</th><th>Shed</th><th class="num">Age</th><th class="num">Live birds</th><th class="num">Total weight</th><th class="num">Avg</th><th></th></tr></thead><tbody>${pRows}</tbody></table></div>`:`<p class="sc-help">No pickups with a kill sheet weight yet.</p>`}
-    ${dRows?`<div class="mb-h"><b>Differs from iLeader</b><span class="sc-chip am">${dif.length}</span><span class="sc-grow"></span>${dif.length>1?`<button type="button" class="sc-btn sm" data-mb-updall="1" ${mb.busy?'disabled':''} title="On the next Send, change all of these iLeader records to match ProdWise">Update all in iLeader</button>`:''}</div>
-    <div class="sc-tw"><table class="mb-t"><thead><tr><th>Record</th><th>iLeader has</th><th>ProdWise has</th><th></th></tr></thead><tbody>${dRows}</tbody></table></div>`:''}
-    ${checked?`<p class="sc-help">iLeader's batch record last checked ${escapeHtml(scAgo(Date.now()-(mb.seen.at||0)))}. A load is matched by its docket, a pickup by shed and date: nothing is entered twice.</p>`:`<p class="sc-help">Not checked yet: the next Send reads iLeader's batch record first, and only puts in what isn't there.</p>`}
+    ${dRows?`<div class="mb-h"><b>Differs from iLeader</b><span class="sc-chip am">${dif.length}</span><span class="sc-chip gr">Send changes iLeader to match ProdWise</span></div>
+    <div class="sc-tw"><table class="mb-t"><thead><tr><th>Record</th><th>iLeader has</th><th>ProdWise has</th></tr></thead><tbody>${dRows}</tbody></table></div>`:''}
+    ${checked?`<p class="sc-help">iLeader's batch record last checked ${escapeHtml(scAgo(Date.now()-(mb.seen.at||0)))}. A load is matched by its docket, a pickup by shed and date: nothing is entered twice, and what differs is changed to match ProdWise.</p>`:`<p class="sc-help">Not checked yet: the next Send reads iLeader's batch record first, and only puts in what isn't there.</p>`}
   </div>`;
 }
 
