@@ -1151,7 +1151,7 @@ console.log('48. Home hero v2: farm briefing (2026-12-13)');
   ok(h&&/class="hb-hero"/.test(h.html)&&/hb-rn">45</.test(h.html)&&/First out in 8 days/.test(h.html)&&/data-ph-report/.test(h.html)&&/data-bev-open/.test(h.html)&&/data-batch-info/.test(h.html)&&!/mgr-head|phs/.test(h.html)&&!/NaN|undefined/.test(h.html),'hero: batch ring (day 45), first clean-out countdown, report + Birds Eye View buttons; no farm scene; no NaN');
 }
 
-console.log('49. iLeader Master Batch Record: received loads, Sunday stock, kill-sheet pickups (2026-12-17)');
+console.log('49. iLeader Master Batch Record: received loads and kill-sheet pickups (2026-12-17)');
 {
   const c=run('mbr',`(()=>{const keepL=farmLoads,keepS=JSON.parse(JSON.stringify(siloData)),sh=farmData.sheds,keepP=sh.map(s=>({p:s.placementDate,k:s.pickups}));
     const today=dateOnly(new Date()),d=n=>addDays(today,-n);let sun=today;while(sun.getDay()!==0)sun=addDays(sun,-1);const sunK=iso(sun);
@@ -1173,7 +1173,7 @@ console.log('49. iLeader Master Batch Record: received loads, Sunday stock, kill
     return {f,st,pk,send0,send1,d1,html,send2,s6,s9,row,sunK};})()`);
   ok(c&&c.f.length===2&&c.f[0].docket==='190800002'&&c.f[0].sheds.join()==='1,2,3,4'&&c.f[0].silos.join()==='1,2,6'&&c.f[0].ft==='FINISHER'&&c.f[0].kg===58540,'a received load: one record, its sheds and silos (farm-wide numbers), the docket weight');
   ok(c&&!c.f.some(x=>x.ft==='GROWER'),'a load not received is never sent');
-  ok(c&&c.st.length===1&&c.st[0].date===c.sunK&&c.st[0].silos[0]===1&&c.st[0].kg>0&&c.st[0].ft==='FINISHER','week end stock: a record per silo read on Sunday, with the feed in it (no reading or unknown feed: none)');
+  ok(c&&c.st.length===0&&!/Week end stock/.test(c.html),'no week end stock is put in iLeader (the user: no need), even with a Sunday reading');
   ok(c&&c.pk.length===1&&c.pk[0].birds===7380&&c.pk[0].kg===14600&&c.pk[0].age===38,'pickups: only the kill sheet weight (no estimate, nothing ahead), with the age');
   ok(c&&c.send0===c.f.length+c.st.length+c.pk.length,'not checked yet: Send takes them all (the script skips what iLeader has)');
   ok(c&&c.send1.length===c.send0-1&&c.d1.length===1&&c.d1[0][0]==='Silos','a docket already in iLeader is not sent again; its differences are listed');
