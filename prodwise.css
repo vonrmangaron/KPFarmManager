@@ -8741,3 +8741,18 @@ body.theme-dark .fb-off{color:#D9C2F0}
 @media (max-width:1000px){.hm-pair{grid-template-columns:1fr}}
 .mgr-home .mk-row{align-items:start}
 .mgr-home .hm-growth svg text{font-size:12px}
+
+/* iLeader batch record lists in the office panel (2026-12-17, js/mbr.js) */
+.mb{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px}
+.mb-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mb-h b{font-size:14px;font-weight:700}
+.mb-t{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.mb-t th{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 8px 8px 0;white-space:nowrap}
+.mb-t td{padding:8px 8px 8px 0;border-top:1px solid var(--line);vertical-align:middle}
+.mb-t .num{text-align:right;padding-right:24px}
+.mb-ed{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
+.mb-ed input{width:72px;border:0;background:transparent;font-family:inherit;font-weight:700;font-size:13px;color:var(--ink);padding:0;outline:none}
+.mb-ed:focus-within{border-color:#F0A21A;box-shadow:0 0 0 2px rgba(240,162,26,.25)}
+.mb-dif{color:#B3261E;font-weight:700}
+body.theme-dark .mb-dif{color:#FF9B8F}
+.mb-warn{color:#7A4E00}body.theme-dark .mb-warn{color:#FFD58A}
+.sc-btn.sm{padding:0 12px;font-size:13px}

@@ -942,6 +942,7 @@ console.log('41. Automatic farm-wide scale correction (2026-12-11)');
 console.log('42. Daily shed card (2026-12-12)');
 {
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','shedcard.js'),'utf8'),ctx,{filename:'shedcard.js'});passed++;}catch(e){failed++;console.log('  ✗ shedcard.js:',e.message);}
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','mbr.js'),'utf8'),ctx,{filename:'mbr.js'});passed++;}catch(e){failed++;console.log('  ✗ mbr.js:',e.message);}
   const c=run('shedcard',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;const keep=sh.map(s=>({p:s.placementDate,c:s.cleanoutDate,t:s.targetCurve}));
     const today=dateOnly(new Date()),tk=iso(today);
     sh.forEach((s,i)=>{s.placementDate=addDays(today,-[42,42,40,40,30,30,1,1][i]);s.cleanoutDate=addDays(today,i===6||i===7?40:5);});
@@ -1018,7 +1019,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
-  ok(c&&/script v7\.8 \(update to v8\.2\)/.test(c.off1),'office panel: shows the script version, older one flagged');
+  ok(c&&/script v7\.8 \(update to v8\.4\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }
@@ -1148,6 +1149,40 @@ console.log('48. Home hero v2: farm briefing (2026-12-13)');
     return {head,html};})()`);
   ok(h&&/^It's a good ranging day/.test(h.head)&&/41° Sat\.$/.test(h.head)&&!/57 days/.test(h.head),'headline: greeting dropped, two sentences');
   ok(h&&/class="hb-hero"/.test(h.html)&&/hb-rn">45</.test(h.html)&&/First out in 8 days/.test(h.html)&&/data-ph-report/.test(h.html)&&/data-bev-open/.test(h.html)&&/data-batch-info/.test(h.html)&&!/mgr-head|phs/.test(h.html)&&!/NaN|undefined/.test(h.html),'hero: batch ring (day 45), first clean-out countdown, report + Birds Eye View buttons; no farm scene; no NaN');
+}
+
+console.log('49. iLeader Master Batch Record: received loads, Sunday stock, kill-sheet pickups (2026-12-17)');
+{
+  const c=run('mbr',`(()=>{const keepL=farmLoads,keepS=JSON.parse(JSON.stringify(siloData)),sh=farmData.sheds,keepP=sh.map(s=>({p:s.placementDate,k:s.pickups}));
+    const today=dateOnly(new Date()),d=n=>addDays(today,-n);let sun=today;while(sun.getDay()!==0)sun=addDays(sun,-1);const sunK=iso(sun);
+    sh.forEach(s=>{s.placementDate=addDays(today,-40);s.pickups=[];});
+    farmLoads=[{id:'a',date:addDays(sun,-1),feedType:'finisher',docket:'190800002',actualKg:58540,received:true,splitKg:{1:30000,2:30000},siloFor:{1:[2,1],2:3}},
+      {id:'b',date:d(2),feedType:'grower',docket:'',actualKg:null,received:false,splitKg:{3:60000},siloFor:{3:1}},
+      {id:'c',date:d(1),feedType:'withdrawal',docket:'190800003',actualKg:60100,received:true,splitKg:{4:60000},siloFor:{4:2}}];
+    sh[4].pickups=[{date:d(2),birds:7380,totalWeightKg:14600},{date:d(1),birds:8000,totalWeightKg:19600,weightEstimated:true},{date:addDays(today,3),birds:8000,totalWeightKg:20000}];
+    siloData[1].readings=[{date:sunK,silo1Rings:5,silo2Rings:null,silo3Rings:0}];
+    const items=mbItems(),f=items.filter(x=>x.type==='Delivery'),st=items.filter(x=>x.type==='Week End Stock'),pk=items.filter(x=>x.k==='pick');
+    mb.seen=null;mb.upd={};const send0=mbToSend().length;
+    mb.seen={batch:'',at:Date.now(),feed:[{k:1,type:'Delivery',docket:'190800002',sheds:[1,2,3,4],silos:[1,2],date:f[0].date,ft:'FINISHER',kg:58540}],pick:[]};
+    const send1=mbToSend(),d1=mbDiff(f[0],mb.seen.feed[0]);
+    sc.run.office={pmts:{seen:Date.now(),state:'ready'}};const html=mbHtml(null);
+    mb.upd={[f[0].id]:1};const send2=mbToSend();
+    mbSetSilos('a','1, 6');const s6=JSON.stringify(farmLoads[0].siloFor);mbSetSilos('a','9');const s9=JSON.stringify(farmLoads[0].siloFor);
+    const row=mbRunRow({mb:[f[0].id,pk[0].id],res:{mbr:{[f[0].id]:{ok:true}}},state:'running',phase:'mbr'});
+    farmLoads=keepL;siloData=keepS;sh.forEach((s,i)=>{s.placementDate=keepP[i].p;s.pickups=keepP[i].k;});mb.seen=null;mb.upd={};sc.run.office=null;
+    return {f,st,pk,send0,send1,d1,html,send2,s6,s9,row,sunK};})()`);
+  ok(c&&c.f.length===2&&c.f[0].docket==='190800002'&&c.f[0].sheds.join()==='1,2,3,4'&&c.f[0].silos.join()==='1,2,6'&&c.f[0].ft==='FINISHER'&&c.f[0].kg===58540,'a received load: one record, its sheds and silos (farm-wide numbers), the docket weight');
+  ok(c&&!c.f.some(x=>x.ft==='GROWER'),'a load not received is never sent');
+  ok(c&&c.st.length===1&&c.st[0].date===c.sunK&&c.st[0].silos[0]===1&&c.st[0].kg>0&&c.st[0].ft==='FINISHER','week end stock: a record per silo read on Sunday, with the feed in it (no reading or unknown feed: none)');
+  ok(c&&c.pk.length===1&&c.pk[0].birds===7380&&c.pk[0].kg===14600&&c.pk[0].age===38,'pickups: only the kill sheet weight (no estimate, nothing ahead), with the age');
+  ok(c&&c.send0===c.f.length+c.st.length+c.pk.length,'not checked yet: Send takes them all (the script skips what iLeader has)');
+  ok(c&&c.send1.length===c.send0-1&&c.d1.length===1&&c.d1[0][0]==='Silos','a docket already in iLeader is not sent again; its differences are listed');
+  ok(c&&/Differs from iLeader/.test(c.html)&&/data-mb-upd=/.test(c.html)&&/data-mb-silos="c"/.test(c.html)&&!/undefined|NaN/.test(c.html),'the lists: silos to fix before Send, Update iLeader for a record that differs');
+  ok(c&&c.send2.length===c.send1.length+1,'Update iLeader puts that record in the next Send');
+  ok(c&&c.s6==='{"1":1,"2":3}'&&c.s9==='{"1":1,"2":3}','fixing the silos changes the load; a silo outside its sheds is refused');
+  ok(c&&/Batch record/.test(c.row)&&/✓/.test(c.row),'the run shows a batch record row');
+  // MB_SHOT=<file>: write the lists to a page for a screenshot (light, or dark with MB_DARK=1)
+  if(process.env.MB_SHOT&&c)fs.writeFileSync(process.env.MB_SHOT,`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:24px;width:980px}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${c.html}<table class="sc-rt"><tbody>${c.row}</tbody></table></section></body></html>`);
 }
 
 Promise.all(pending).then(()=>{

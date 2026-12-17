@@ -44,7 +44,11 @@
 // office computer, and do the mtech and ileader after I check everything from prodwise even if I'm far away').
 // The office computer's script (Shed card filler v7.7, "This is the office computer" on) asks every minute whether
 // there's a run for it. Nothing connects to the office: it only ever asks out, like it does for the cards.
-//   runsend    { farm, pm:[id], il:[id] }         manager · a run: these cards into PMTS (pm) and iLeader (il)
+//   runsend    { farm, pm:[id], il:[id], mb:[id] } manager · a run: these cards into PMTS (pm) and iLeader (il), and
+//              iLeader Master Batch Record items (mb: received loads, kill-sheet pickups, week end stock; 2026-12-17)
+//   mbsave     { farm, batch, items:[…] }          manager · the batch record items ProdWise would put in iLeader
+//   mbupd      { farm, ids:[id], on }              manager · "Update iLeader": change that record to match ProdWise
+//   mblist / mbseen / mbdone                       script  · read the items; what the batch record holds; update done
 //   runstatus  { farm }                           manager · → { office, run }
 //   runstop    { farm }                           manager · stop after the shed it's on (a run not started yet just ends)
 //   officepoll { farm, site, st }  X-Card-Key     the script · "I'm here" (written at most every 10 minutes, or when
@@ -99,7 +103,7 @@ const WATER_KEEP_MS = 6 * 3600e3;
 const invKey = farm => `inv:${farm}`, whKey = farm => `wh:${farm}`, heatKey = (farm, shed) => `heat:${farm}:${shed}`;
 const climateKey = farm => `climate:${farm}`, cardsKey = farm => `cards:${farm}`, cardKeyKey = farm => `cardkey:${farm}`;
 const CARD_KEEP_DAYS = 21, CARD_MAX_BODY = 96 * 1024;
-const runKey = farm => `run:${farm}`, officeKey = farm => `office:${farm}`;
+const runKey = farm => `run:${farm}`, officeKey = farm => `office:${farm}`, mbKey = farm => `mb:${farm}`;
 const RUN_LIVE = ['queued', 'waiting', 'running', 'paused'];
 // 2026-12-17 (Cloudflare: 50% of the free 1,000 writes a day used): "I'm here" at most once an hour; "someone is
 // using PMTS" only matters (and is only written) while a run is waiting for the office
@@ -445,6 +449,26 @@ function trimCards(rec) {
   for (const id of Object.keys(rec.cards)) if (id.slice(0, 10) < cut) { delete rec.cards[id]; delete rec.marks[id]; }
   for (const id of Object.keys(rec.marks)) if (!rec.cards[id]) delete rec.marks[id];
 }
+// ---------- iLeader Master Batch Record items (2026-12-17) ----------
+// feed: a received load (Delivery) or a silo's Sunday reading (Week End Stock); pick: a pickup with the kill sheet's weight
+const MB_TYPES = ['Delivery', 'Week End Stock'], MB_FT = ['STARTER CC', 'GROWER', 'FINISHER', 'WITHDRAWAL'];
+const ints = (a, max) => [...new Set((Array.isArray(a) ? a : []).map(Number).filter(n => Number.isInteger(n) && n > 0 && n <= max))].sort((x, y) => x - y).slice(0, 16);
+function cleanMb(x) {
+  if (!x || !/^[LPS][A-Za-z0-9_-]{1,40}$/.test(String(x.id || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))) return null;
+  if (x.k === 'pick') {
+    const shed = Number(x.shed), birds = Number(x.birds), kg = Number(x.kg);
+    if (!(shed > 0 && shed < 100 && birds > 0 && kg > 0)) return null;
+    return { id: x.id, k: 'pick', date: x.date, shed, birds: Math.round(birds), kg: Math.round(kg), age: Number.isFinite(Number(x.age)) ? Math.round(Number(x.age)) : null };
+  }
+  const kg = Number(x.kg), sheds = ints(x.sheds, 99), silos = ints(x.silos, 999);
+  if (!MB_TYPES.includes(x.type) || !MB_FT.includes(x.ft) || !(kg > 0) || !sheds.length || !silos.length) return null;
+  return { id: x.id, k: 'feed', type: x.type, date: x.date, docket: clip(String(x.docket || '').replace(/\s/g, ''), 20), ft: x.ft, kg: Math.round(kg), sheds, silos };
+}
+function cleanSeen(b) {
+  const f = (Array.isArray(b.feed) ? b.feed : []).slice(0, 400).map(x => ({ k: num(x.k), type: clip(x.type, 30), sheds: ints(x.sheds, 99), silos: ints(x.silos, 999), docket: clip(x.docket, 20), date: clip(x.date, 10), ft: clip(x.ft, 20), kg: num(x.kg) }));
+  const p = (Array.isArray(b.pick) ? b.pick : []).slice(0, 400).map(x => ({ k: num(x.k), shed: num(x.shed), date: clip(x.date, 10), birds: num(x.birds), kg: num(x.kg), age: num(x.age) }));
+  return { batch: clip(b.batch, 20), feed: f, pick: p, signed: !!b.signed };
+}
 async function cardRole(request, env, farm) {
   const key = request.headers.get('X-Card-Key') || '';
   const rec = await getJson(env.SKOV, cardKeyKey(farm));
@@ -462,7 +486,9 @@ const sysName = s => s === 'ileader' ? 'iLeader' : 'PMTS';
 function runSummary(r) {
   const part = s => { const ids = s === 'pmts' ? r.pm : r.il, res = (r.res || {})[s] || {}; if (!ids.length) return ''; const ok = ids.filter(id => res[id] && res[id].ok).length, bad = ids.filter(id => res[id] && !res[id].ok);
     return `${sysName(s)} ${ok} of ${ids.length} saved${bad.length ? ` (${bad.map(id => 'Shed ' + id.split('|')[1] + ': ' + res[id].why).join('; ')})` : ''}`; };
-  return [part('pmts'), part('ileader')].filter(Boolean).join(' · ');
+  const mb = r.mb || [], mres = (r.res || {}).mbr || {};
+  const mbPart = mb.length ? `iLeader batch record ${mb.filter(id => mres[id] && mres[id].ok).length} of ${mb.length} saved${mb.some(id => mres[id] && !mres[id].ok) ? ` (${mb.filter(id => mres[id] && !mres[id].ok).map(id => mres[id].why).join('; ')})` : ''}` : '';
+  return [part('pmts'), part('ileader'), mbPart].filter(Boolean).join(' · ');
 }
 // the script's side
 async function runScript(action, env, farm, b) {
@@ -476,15 +502,27 @@ async function runScript(action, env, farm, b) {
     if (changed || !prev.seen || now - prev.seen > OFFICE_WRITE_MS) { o[site] = { ...next, seen: now }; await putJson(env.SKOV, officeKey(farm), o); }
     return { s: 200, b: { run: live ? r : null } };
   }
+  if (action === 'mblist' || action === 'mbseen' || action === 'mbdone') {
+    const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
+    if (action === 'mblist') return { s: 200, b: { batch: rec.batch || '', items: Object.values(rec.items || {}), upd: rec.upd || {}, seen: rec.seen || null } };
+    if (action === 'mbseen') {
+      const seen = cleanSeen(b), old = rec.seen ? JSON.stringify({ ...rec.seen, at: 0 }) : '';
+      if (old === JSON.stringify({ ...seen, at: 0 })) return { s: 200, b: { ok: true, same: true } };   // free-plan writes
+      rec.seen = { ...seen, at: now }; await putJson(env.SKOV, mbKey(farm), rec); return { s: 200, b: { ok: true } };
+    }
+    const id = String(b.id || '');
+    if (rec.upd && rec.upd[id]) { delete rec.upd[id]; await putJson(env.SKOV, mbKey(farm), rec); }
+    return { s: 200, b: { ok: true } };
+  }
   // runupdate
   const r = await getJson(env.SKOV, runKey(farm));
   if (!r || r.id !== String(b.run || '')) return { s: 400, b: { error: 'No such run' } };
   const was = r.state, wasWait = !!r.ilWait;
   if (b.res && typeof b.res === 'object') {
-    const sys = b.res.sys === 'ileader' ? 'ileader' : 'pmts', id = String(b.res.id || '');
-    if ((sys === 'pmts' ? r.pm : r.il).includes(id)) { r.res = r.res || { pmts: {}, ileader: {} }; r.res[sys][id] = { ok: !!b.res.ok, why: clip(b.res.why, 160), at: now }; }
+    const sys = b.res.sys === 'ileader' ? 'ileader' : b.res.sys === 'mbr' ? 'mbr' : 'pmts', id = String(b.res.id || '');
+    if ((sys === 'pmts' ? r.pm : sys === 'mbr' ? (r.mb || []) : r.il).includes(id)) { r.res = r.res || { pmts: {}, ileader: {} }; r.res[sys] = r.res[sys] || {}; r.res[sys][id] = { ok: !!b.res.ok, why: clip(b.res.why, 160), at: now }; }
   }
-  if (b.phase === 'pmts' || b.phase === 'ileader') r.phase = b.phase;
+  if (b.phase === 'pmts' || b.phase === 'ileader' || b.phase === 'mbr') r.phase = b.phase;
   if (typeof b.ilWait === 'boolean') r.ilWait = b.ilWait;
   if (b.note != null) r.note = clip(b.note, 200);
   // Stop was tapped in ProdWise and the office then paused or waited: the run is over (2026-12-16: it showed "Stopping…" forever)
@@ -493,8 +531,9 @@ async function runScript(action, env, farm, b) {
   if (b.by) r.stoppedBy = clip(b.by, 40);
   r.upd = now;
   await putJson(env.SKOV, runKey(farm), r);
-  if (r.ilWait && !wasWait) await runAlert(env, farm, 'iLeader is waiting for Sophos', `${runSummary(r) || 'PMTS done'}. iLeader can't be reached, so ${r.il.length} shed${r.il.length === 1 ? ' is' : 's are'} waiting. Sign Sophos in (AnyDesk) and it carries on by itself.`);
+  if (r.ilWait && !wasWait) await runAlert(env, farm, 'iLeader is waiting for Sophos', `${runSummary(r) || 'PMTS done'}. iLeader can't be reached, so ${r.il.length ? `${r.il.length} shed${r.il.length === 1 ? ' is' : 's are'}` : 'the batch record is'} waiting. Sign Sophos in (AnyDesk) and it carries on by itself.`);
   if (r.state !== was && r.state === 'done') await runAlert(env, farm, 'Shed cards sent', runSummary(r) + '.');
+  if (r.state !== was && r.state === 'waiting' && was === 'running') await runAlert(env, farm, 'Shed cards: waiting at the office', `${r.note || 'It is waiting.'} ${runSummary(r)}`.trim());
   if (r.state !== was && r.state === 'paused') await runAlert(env, farm, 'Shed cards: the office computer needs you', `${r.note || 'It paused.'} ${runSummary(r)}`.trim());
   if (r.state !== was && r.state === 'stopped' && r.stoppedBy === 'office') await runAlert(env, farm, 'Shed cards stopped at the office', `Someone pressed Stop on the office computer. ${runSummary(r)}`.trim());
   return { s: 200, b: { ok: true, stop: !!r.stopReq } };
@@ -589,7 +628,7 @@ async function handle(request, env, ctx) {
   const farm = slug(b.farm);
   if (!farm) return { s: 400, b: { error: 'No farm' } };
   // The Shed card filler script: its own read-only key, no phone sign-in
-  if (action === 'officepoll' || action === 'runupdate') {
+  if (action === 'officepoll' || action === 'runupdate' || action === 'mblist' || action === 'mbseen' || action === 'mbdone') {
     if (!(await cardRole(request, env, farm))) return { s: 401, b: { error: 'The ProdWise key is wrong or was turned off. Make a new one in ProdWise › Settings › Shed card filler.', badKey: true } };
     return await runScript(action, env, farm, b);
   }
@@ -601,6 +640,7 @@ async function handle(request, env, ctx) {
     if (!sys || !rec.cards[id]) return { s: 400, b: { error: 'No such card' } };
     const how = ['saved', 'posted', 'hand', 'same'].includes(b.how) ? b.how : 'saved';
     rec.marks[id] = { ...(rec.marks[id] || {}), [sys]: Date.now(), [sys + 'How']: how, [sys + 'Diff']: clip(b.diff, 160) };
+    delete rec.marks[id][sys + 'Redo'];
     await putJson(env.SKOV, cardsKey(farm), rec);
     return { s: 200, b: { ok: true, marks: rec.marks[id] } };
   }
@@ -661,8 +701,13 @@ async function handle(request, env, ctx) {
       const x = cleanCard(c); if (!x) continue;
       const id = x.date + '|' + x.shed;
       const old = rec.cards[id];
-      // a changed card has to be filled again
-      if (old && JSON.stringify(old.values) !== JSON.stringify(x.values)) delete rec.marks[id];
+      // a changed card has to be filled again; where it was already in PMTS / iLeader, the script may overwrite
+      // that record this time (redo) instead of leaving it as 'already had figures' (2026-12-17)
+      if (old && JSON.stringify(old.values) !== JSON.stringify(x.values)) {
+        const m = rec.marks[id] || {}, redo = {};
+        ['pmts', 'ileader'].forEach(sy => { if (m[sy] || m[sy + 'Redo']) redo[sy + 'Redo'] = 1; });
+        if (Object.keys(redo).length) rec.marks[id] = redo; else delete rec.marks[id];
+      }
       rec.cards[id] = x; n++;
     }
     for (const id of (Array.isArray(b.remove) ? b.remove : []).slice(0, 200)) { delete rec.cards[String(id)]; delete rec.marks[String(id)]; }
@@ -687,8 +732,8 @@ async function handle(request, env, ctx) {
       if (!rec.cards[id]) continue;
       const m = rec.marks[id] = rec.marks[id] || {};
       for (const sy of syss) {
-        if (b.on) { m[sy] = Date.now(); m[sy + 'How'] = 'manual'; m[sy + 'Diff'] = ''; }
-        else if (m[sy + 'How'] === 'manual' || b.reset) { delete m[sy]; delete m[sy + 'How']; delete m[sy + 'Diff']; }   // reset: the record was deleted there, send it again
+        if (b.on) { m[sy] = Date.now(); m[sy + 'How'] = 'manual'; m[sy + 'Diff'] = ''; delete m[sy + 'Redo']; }
+        else if (m[sy + 'How'] === 'manual' || b.reset) { delete m[sy]; delete m[sy + 'How']; delete m[sy + 'Diff']; if (b.reset) m[sy + 'Redo'] = 1; }   // reset: the record was deleted (or is wrong) there, send it again
       }
       n++;
     }
@@ -696,8 +741,25 @@ async function handle(request, env, ctx) {
     return { s: 200, b: { ok: true, n, marks: rec.marks } };
   }
   if (action === 'runstatus') {
-    const r = await getJson(env.SKOV, runKey(farm));
-    return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now() } };
+    const r = await getJson(env.SKOV, runKey(farm)), mb = await getJson(env.SKOV, mbKey(farm));
+    return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now(), mb: mb ? { batch: mb.batch || '', seen: mb.seen || null, upd: mb.upd || {}, at: mb.at || null } : null } };
+  }
+  if (action === 'mbsave') {
+    const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
+    const items = {};
+    for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, 300)) { const c = cleanMb(x); if (c) items[c.id] = c; }
+    rec.items = items; rec.batch = clip(b.batch, 20); rec.at = Date.now();
+    for (const id of Object.keys(rec.upd || {})) if (!items[id]) delete rec.upd[id];
+    if (rec.seen && rec.seen.batch && rec.seen.batch !== rec.batch) rec.seen = null;   // a new batch: a new batch record
+    await putJson(env.SKOV, mbKey(farm), rec);
+    return { s: 200, b: { ok: true, n: Object.keys(items).length } };
+  }
+  if (action === 'mbupd') {
+    const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
+    rec.upd = rec.upd || {};
+    for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 300).map(String)) { if (!rec.items[id]) continue; if (b.on) rec.upd[id] = Date.now(); else delete rec.upd[id]; }
+    await putJson(env.SKOV, mbKey(farm), rec);
+    return { s: 200, b: { ok: true, upd: rec.upd } };
   }
   if (action === 'runsend') {
     const cur = await getJson(env.SKOV, runKey(farm));
@@ -706,8 +768,10 @@ async function handle(request, env, ctx) {
     const ok = id => !!rec.cards[id], pick = a => [...new Set((Array.isArray(a) ? a : []).map(String))].filter(ok).slice(0, 120)
       .sort((x, y) => (x.slice(0, 10) < y.slice(0, 10) ? -1 : x.slice(0, 10) > y.slice(0, 10) ? 1 : 0) || Number(x.split('|')[1]) - Number(y.split('|')[1]));
     const pm = pick(b.pm), il = pick(b.il);
-    if (!pm.length && !il.length) return { s: 400, b: { error: 'Nothing to send: apply the cards first.' } };
-    const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), upd: Date.now(), by: clip(b.name, 40), pm, il, state: 'queued', phase: pm.length ? 'pmts' : 'ileader', res: { pmts: {}, ileader: {} }, ilWait: false, stopReq: false, note: '' };
+    const mbr = (await getJson(env.SKOV, mbKey(farm))) || { items: {} };
+    const mb = [...new Set((Array.isArray(b.mb) ? b.mb : []).map(String))].filter(id => !!(mbr.items || {})[id]).slice(0, 200);
+    if (!pm.length && !il.length && !mb.length) return { s: 400, b: { error: 'Nothing to send: apply the cards first.' } };
+    const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), upd: Date.now(), by: clip(b.name, 40), pm, il, mb, state: 'queued', phase: pm.length ? 'pmts' : il.length ? 'ileader' : 'mbr', res: { pmts: {}, ileader: {}, mbr: {} }, ilWait: false, stopReq: false, note: '' };
     await putJson(env.SKOV, runKey(farm), r);
     return { s: 200, b: { ok: true, run: r } };
   }

@@ -275,7 +275,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='8.2';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='8.4';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 const scRunLive=r=>!!r&&SC_RUN_LIVE.includes(r.state);
 // What Send would send: applied cards of the last 7 days not in PMTS / iLeader yet
@@ -289,6 +289,8 @@ async function scRunLoad(){
   if(!skovFarm())return;
   const r=await skovCall('runstatus');
   if(r.status===200&&r.j){sc.run.office=r.j.office||null;sc.run.run=r.j.run||null;sc.run.at=Date.now();sc.run.err='';sc.run.skew=r.j.now?Date.now()-r.j.now:0;
+    // the iLeader batch record: what it holds (the script reads it) and the records you asked to update; ProdWise's items go up when they change
+    if(typeof mb!=='undefined'){const m=r.j.mb;mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===String(currentBatchKey()||''))?m.seen:null;mb.upd=m&&m.upd||{};mb.at=Date.now();mbPublish();}
     // a shed ticked during the run: read the cards again so the shed list shows it
     if(scRunLive(sc.run.run)||(sc.run.run&&sc.run.run.endAt&&Date.now()-sc.run.run.endAt<120e3))scLoad(true);}
   else sc.run.err=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r);
@@ -303,12 +305,13 @@ function scRunTick(){
   sc.run.timer=setTimeout(scRunTick,live?20e3:60e3);
 }
 async function scRunSend(){
-  const t=scToSend();if(!t.pm.length&&!t.il.length){showToast('Nothing to send: every applied card is in PMTS and iLeader.');return;}
+  const t=scToSend(),mbs=typeof mbToSend==='function'?mbToSend():[];if(!t.pm.length&&!t.il.length&&!mbs.length){showToast('Nothing to send: every applied card, load and pickup is in PMTS and iLeader.');return;}
   if(!sc.run.sure){sc.run.sure=true;scRunRender();return;}
   sc.run.sure=false;sc.run.busy='send';scRunRender();
-  const r=await skovCall('runsend',{pm:t.pm,il:t.il});
+  if(mbs.length)await mbPublish(true);
+  const r=await skovCall('runsend',{pm:t.pm,il:t.il,mb:mbs});
   sc.run.busy='';
-  if(r.status===200&&r.j&&r.j.run){sc.run.run=r.j.run;showToast('Sent to the office computer.');if(typeof pwActivity==='function')pwActivity('shedcard',`Shed cards sent to the office computer: PMTS ${t.pm.length}, iLeader ${t.il.length}`);}
+  if(r.status===200&&r.j&&r.j.run){sc.run.run=r.j.run;showToast('Sent to the office computer.');if(typeof pwActivity==='function')pwActivity('shedcard',`Shed cards sent to the office computer: PMTS ${t.pm.length}, iLeader ${t.il.length}${mbs.length?`, batch record ${mbs.length}`:''}`);}
   else{showToast(r.j&&r.j.error||skovErrText(r),true);if(r.j&&r.j.run)sc.run.run=r.j.run;}
   scRunRender();scRunTick();
 }
@@ -327,10 +330,11 @@ function scOfficeHtml(){
   const pill=!seen?`<span class="sc-chip gr" title="No office computer has checked in yet">Not set up</span>`
     :online?`<span class="sc-chip ok" title="The office computer's script last checked in ${escapeAttr(scAgo(now-seen))}"><i class="sc-dot ok"></i>Online · checked in ${escapeHtml(scAgo(now-seen))}</span>`
     :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
-  const t=scToSend(),n=new Set([...t.pm,...t.il]).size;
+  const t=scToSend(),mbs=typeof mbToSend==='function'?mbToSend():[],nc=new Set([...t.pm,...t.il]).size,n=nc+mbs.length;
+  const what=[nc?`${nc} card${nc===1?'':'s'}`:'',mbs.length?`${mbs.length} batch record${mbs.length===1?'':'s'}`:''].filter(Boolean).join(' + ');
   const stuck=live&&run.stopReq&&run.state==='running'&&now-(run.upd||run.at)>60e3;
   const sendBtn=stuck?`<button type="button" class="sc-btn" data-sc="runend" ${R.busy?'disabled':''} title="The office hasn't answered the Stop for over a minute: end this run here">End now</button>`:live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||(run.stopReq&&run.state==='running')?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${run.stopReq&&run.state==='running'?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
-    :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length})`:'Every applied card is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${n} card${n===1?'':'s'}`:'Send to PMTS &amp; iLeader'}</button>`;
+    :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length} cards${mbs.length?`, ${mbs.length} batch record`:''})`:'Every applied card, load and pickup is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${what}`:'Send to PMTS &amp; iLeader'}</button>`;
   // the PMTS and iLeader tiles
   let pState=!p?['gr','Not seen','The PMTS tab with script v7.7 hasn\'t checked in.']:p.state==='signedout'?['am','Signed out','PMTS has signed out. Sign in again over AnyDesk.']:p.busy?['am','Someone is using it','It waits until the PMTS tab has been left alone for 2 minutes.']:now-p.seen>75*60e3?['am','Not seen','The PMTS tab may be closed.']:['ok','Ready','Signed in · tab open'];
   if(p&&p.ver){pState[2]+=` · script v${p.ver}`;if(scVerOld(p.ver)){pState[0]='am';pState[2]+=` (update to v${SC_SCRIPT_VER})`;}}
@@ -338,7 +342,7 @@ function scOfficeHtml(){
   const tile=(k,s,cnt)=>`<div class="sc-ot"><span class="sc-k">${k}</span><b class="${s[0]}">${escapeHtml(s[1])}</b><em>${escapeHtml(s[2])}</em>${cnt||''}</div>`;
   const last=run&&!live?`<div class="sc-ot"><span class="sc-k">Last run</span><b>${escapeHtml(scDay(iso(new Date(run.at)))?new Date(run.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'')} ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(run.state==='stopped'?`Stopped${run.stoppedBy==='office'?' at the office':''}`:'Done')}: ${escapeHtml(scRunSum(run))}</em></div>`
     :live?`<div class="sc-ot"><span class="sc-k">This run</span><b>Sent ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(scRunSum(run))} so far</em></div>`
-    :`<div class="sc-ot"><span class="sc-k">To send</span><b>${n} card${n===1?'':'s'}</b><em>PMTS ${t.pm.length} · iLeader ${t.il.length} · last 14 days</em></div>`;
+    :`<div class="sc-ot"><span class="sc-k">To send</span><b>${nc} card${nc===1?'':'s'}</b><em>PMTS ${t.pm.length} · iLeader ${t.il.length} · last 14 days${mbs.length?` · batch record ${mbs.length}`:''}</em></div>`;
   // this run: a row per system, a chip per shed
   let prog='';
   if(run){
@@ -348,12 +352,13 @@ function scOfficeHtml(){
         return `<span class="sc-rc ${c}" title="Shed ${l.s} · ${escapeAttr(l.day)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):wait?' · waiting for Sophos':id===cur?' · saving now':''}">${x?(x.ok?'✓':'!'):id===cur?'…':wait?'⏸':l.s}</span>`;}).join('');
       const note=sys==='ileader'&&run.ilWait?'Waiting for Sophos':cur?`Saving Shed ${scIdLabel(cur).s}`:Object.keys(res).length>=ids.length?'Done':live&&run.phase!==sys&&sys==='ileader'?'After PMTS':'';
       return `<tr><th scope="row">${sys==='pmts'?'PMTS':'iLeader'}</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;};
-    const days=[...new Set([...run.pm,...run.il].map(id=>id.slice(0,10)))].sort().map(d=>scIdLabel(d+'|0').day).join(', ');
+    const days=[...new Set([...run.pm,...run.il].map(id=>id.slice(0,10)))].sort().map(d=>scIdLabel(d+'|0').day).join(', ')||'batch record';
     const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up (it checks every 20 seconds)':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':'Stopped';
     const notes=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>x.ok&&x.why).map(([id,x])=>{const l=scIdLabel(id),d=/differs/.test(x.why);return `<li class="${d?'d':''}"><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> ${escapeHtml(x.why)}</li>`;}));
-    const bad=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>!x.ok).map(([id,x])=>{const l=scIdLabel(id);return `<li><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> stopped: ${escapeHtml(x.why||'')}</li>`;}));
+    const bad=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>!x.ok).map(([id,x])=>{const l=scIdLabel(id);return `<li><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> stopped: ${escapeHtml(x.why||'')}</li>`;}))
+      .concat(Object.entries((run.res||{}).mbr||{}).filter(([,x])=>!x.ok).map(([id,x])=>`<li><b>Batch record · ${escapeHtml(id[0]==='L'?'Docket '+id.slice(1):id[0]==='P'?'Pickup Shed '+id.split('_')[1]:'Stock Silo '+id.split('_')[1])}</b> stopped: ${escapeHtml(x.why||'')}</li>`));
     prog=`<div class="sc-oh2"><span class="sc-k">${live?'This run':'Last run'} · ${escapeHtml(days)} · sent ${escapeHtml(fmtClock(run.at))}</span><span class="sc-chip ${run.state==='done'?'ok':run.state==='paused'||run.ilWait?'am':'gr'}">${escapeHtml(stateTxt)}</span></div>
-      <div class="sc-tw"><table class="sc-rt"><tbody>${row('pmts',run.pm)}${row('ileader',run.il)}</tbody></table></div>
+      <div class="sc-tw"><table class="sc-rt"><tbody>${row('pmts',run.pm)}${row('ileader',run.il)}${typeof mbRunRow==='function'?mbRunRow(run):''}</tbody></table></div>
       ${run.state==='paused'&&run.note?`<p class="sc-err">${escapeHtml(run.note)}</p>`:''}
       ${notes.length?`<ul class="sc-onote">${notes.join('')}</ul>`:''}
       ${bad.length?`<ul class="sc-obad">${bad.join('')}</ul><p class="sc-help">Fix it on the card, Apply, then tap Send again: it only sends what's still missing.</p>`:''}
@@ -365,11 +370,13 @@ function scOfficeHtml(){
     ${R.err?`<p class="sc-help skv-err">${escapeHtml(R.err)}</p>`:''}${help}
     ${seen?`<div class="sc-ots">${tile('PMTS',pState,t.pm.length&&!live?`<span class="sc-chip ok">${t.pm.length} to send</span>`:'')}${tile('iLeader',iState,t.il.length&&!live?`<span class="sc-chip ${iState[0]==='ok'?'ok':'am'}">${t.il.length} ${iState[0]==='ok'?'to send':'waiting'}</span>`:'')}${last}</div>`:''}
     ${prog}
+    ${seen&&typeof mbHtml==='function'?mbHtml(run):''}
   </section>`;
 }
 function scRunSum(run){
   const part=(sys,ids)=>{if(!ids.length)return '';const res=(run.res||{})[sys]||{},ok=ids.filter(id=>res[id]&&res[id].ok).length;return `${sys==='pmts'?'PMTS':'iLeader'} ${ok} of ${ids.length} saved`;};
-  return [part('pmts',run.pm),part('ileader',run.il)].filter(Boolean).join(' · ')||'nothing';
+  const mres=(run.res||{}).mbr||{},mbn=(run.mb||[]).length,mbp=mbn?`batch record ${(run.mb||[]).filter(id=>mres[id]&&mres[id].ok).length} of ${mbn} saved`:'';
+  return [part('pmts',run.pm),part('ileader',run.il),mbp].filter(Boolean).join(' · ')||'nothing';
 }
 
 // ── The page ──
