@@ -7,7 +7,7 @@
 // a pickup by shed + date). Week end stock is not put in iLeader (the user, 2026-12-17).
 
 const MB_FT={starter:'STARTER CC',grower:'GROWER',finisher:'FINISHER',withdrawal:'WITHDRAWAL'};
-const mb={seen:null,upd:{},at:0,hash:'',busy:''};
+const mb={seen:null,upd:{},at:0,hash:'',busy:'',open:null};   // open: null = by itself (folded when all is in iLeader)
 
 const mbGroupSheds=g=>[2*g-1,2*g];
 const mbIdxList=v=>(Array.isArray(v)?v:[v]).map(Number).filter(n=>n>=1&&n<=3);
@@ -109,6 +109,12 @@ async function mbSetUpd(ids,on){
 const mbPen='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 function mbHtml(run){
   const items=mbItems(),checked=!!mb.seen,live=scRunLive(run),res=run&&(run.res||{}).mbr||{},inRun=id=>!!(run&&(run.mb||[]).includes(id));
+  // all in iLeader and matching, nothing running: one line, so the shed cards come first (the user, 2026-12-17)
+  const todo=mbToSend().length,busyRun=live&&(run.mb||[]).length>0,allIn=checked&&!todo&&!busyRun;
+  const shown=mb.open!=null?mb.open:!allIn;
+  const nF=items.filter(x=>x.k==='feed').length,nP=items.filter(x=>x.k==='pick').length;
+  const tog=`<button type="button" class="sc-btn sm" data-mb-toggle="1" aria-expanded="${shown}" title="${shown?'Fold the iLeader batch record lists':'Show the iLeader batch record lists'}">${shown?'Hide':'Show'}</button>`;
+  if(!shown)return `<div class="mb mb-min" id="mbLists">${allIn?`<span class="sc-chip ok">✓ iLeader batch record up to date</span>`:`<span class="sc-chip am">iLeader batch record: ${todo} to send</span>`}<span class="mb-sum">${nF} load${nF===1?'':'s'} · ${nP} pickup${nP===1?'':'s'}</span><span class="sc-grow"></span>${tog}</div>`;
   const st=it=>{
     const x=mbFind(it),rr=res[it.id];
     if(inRun(it.id)&&rr)return rr.ok?`<span class="sc-chip ok" title="${escapeAttr(rr.why||'Saved in iLeader')}">✓ saved</span>`:`<span class="sc-chip am" title="${escapeAttr(rr.why||'')}">Stopped</span>`;
@@ -130,7 +136,7 @@ function mbHtml(run){
   const dRows=dif.map(o=>`<tr><td><b>${label(o.it)}</b></td><td>${o.d.map(([k,a])=>`${k} <span class="mb-dif">${escapeHtml(String(a))}</span>`).join(' · ')}</td><td>${o.d.map(([k,,b])=>`${k} ${escapeHtml(String(b))}`).join(' · ')}</td></tr>`).join('');
   const sum=t=>`<span class="sc-chip gr">${t}</span>`;
   return `<div class="mb" id="mbLists">
-    <div class="mb-h"><b>Feed loads → iLeader</b>${sum('only loads ticked Received')}</div>
+    <div class="mb-h"><b>Feed loads → iLeader</b>${sum('only loads ticked Received')}<span class="sc-grow"></span>${tog}</div>
     ${fRows?`<div class="sc-tw"><table class="mb-t"><thead><tr><th>Date</th><th>Docket</th><th>Feed</th><th class="num">Amount</th><th>Sheds</th><th>Silos</th><th></th></tr></thead><tbody>${fRows}</tbody></table></div>
     <p class="sc-help">Fix the silos here before Send (it changes the load in ProdWise too). What this list shows is what goes into iLeader.</p>`:`<p class="sc-help">No received loads this batch yet.</p>`}
     <div class="mb-h"><b>Pickups → iLeader</b>${sum('only kill-sheet weights')}</div>
@@ -156,6 +162,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.mbSilos){mbSetSilos(t.dataset.mbSilos,t.value);}
 });
 document.addEventListener('click',e=>{
+  const tg=e.target.closest&&e.target.closest('[data-mb-toggle]');if(tg){mb.open=tg.getAttribute('aria-expanded')!=='true';scRunRender();return;}
   const u=e.target.closest&&e.target.closest('[data-mb-upd]');if(u){mbSetUpd([u.dataset.mbUpd],true);return;}
   const a=e.target.closest&&e.target.closest('[data-mb-updall]');
   if(a){const ids=mbItems().filter(it=>{const x=mbFind(it);return x&&mbDiff(it,x).length;}).map(it=>it.id);if(ids.length)mbSetUpd(ids,true);}

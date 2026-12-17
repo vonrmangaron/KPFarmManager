@@ -8756,3 +8756,5 @@ body.theme-dark .fb-off{color:#D9C2F0}
 body.theme-dark .mb-dif{color:#FF9B8F}
 .mb-warn{color:#7A4E00}body.theme-dark .mb-warn{color:#FFD58A}
 .sc-btn.sm{padding:0 12px;font-size:13px}
+.mb-min{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}
+.mb-sum{font-size:13px;color:var(--muted)}

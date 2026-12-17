@@ -1181,6 +1181,14 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   ok(c&&c.send2.length===c.send1.length,'an update asked for earlier is still in the next Send');
   ok(c&&c.s6==='{"1":1,"2":3}'&&c.s9==='{"1":1,"2":3}','fixing the silos changes the load; a silo outside its sheds is refused');
   ok(c&&/Batch record/.test(c.row)&&/✓/.test(c.row),'the run shows a batch record row');
+  const f2=run('mbr fold',`(()=>{const keepL=farmLoads;farmLoads=[{id:'a',date:addDays(dateOnly(new Date()),-3),feedType:'finisher',docket:'190800009',actualKg:58000,received:true,splitKg:{1:58000},siloFor:{1:1}}];
+    const all=mbItems(),it=all.find(x=>x.k==='feed');mb.seen={batch:'',at:Date.now(),feed:[{k:1,type:'Delivery',docket:it.docket,sheds:it.sheds,silos:it.silos,date:it.date,ft:it.ft,kg:it.kg}],pick:all.filter(x=>x.k==='pick').map((x,i)=>({k:i+1,shed:x.shed,date:x.date,birds:x.birds,kg:x.kg,age:x.age}))};mb.upd={};mb.open=null;
+    const folded=mbHtml(null);mb.open=true;const opened=mbHtml(null);mb.open=null;mb.seen.feed=[];const todo=mbHtml(null);
+    const live=mbHtml({state:'running',phase:'mbr',mb:[it.id],res:{mbr:{}}});
+    farmLoads=keepL;mb.seen=null;mb.open=null;return {folded,opened,todo,live};})()`);
+  ok(f2&&/mb-min/.test(f2.folded)&&/up to date/.test(f2.folded)&&!/Feed loads/.test(f2.folded)&&/data-mb-toggle/.test(f2.folded),'all in iLeader: the lists fold to one line (Show opens them)');
+  ok(f2&&/Feed loads/.test(f2.opened)&&/Hide/.test(f2.opened),'Show opens the lists, with Hide');
+  ok(f2&&/Feed loads/.test(f2.todo)&&!/mb-min/.test(f2.todo)&&/Feed loads/.test(f2.live),'something to send, or a run saving them: the lists open by themselves');
   // MB_SHOT=<file>: write the lists to a page for a screenshot (light, or dark with MB_DARK=1)
   if(process.env.MB_SHOT&&c)fs.writeFileSync(process.env.MB_SHOT,`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:24px;width:980px}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${c.html}<table class="sc-rt"><tbody>${c.row}</tbody></table></section></body></html>`);
 }
