@@ -153,15 +153,26 @@ function scCheck(info,v,k){
   if(scIsCrop(a)&&(v.crop==null||v.crop==='')){errs.push(`Day ${a}: the crop count is due.`);bad.push('crop');}
   return {errs,bad};
 }
+// The day's real outside max (°C, whole number) from Tasks' weather (Open-Meteo, 7 days back + forecast), or null
+let scWxAsked=false;
+function scDayMax(k){
+  try{const w=cwFrame&&cwFrame.contentWindow,r=w&&typeof w.__cwWxMax==='function'?w.__cwWxMax(k):null;
+    if(r&&r.max!=null&&isFinite(r.max))return Math.round(r.f?(r.max-32)*5/9:r.max);}catch(e){}
+  if(!scWxAsked&&typeof pwEnsureTasksFrame==='function'&&typeof syncFarmName!=='undefined'&&syncFarmName){scWxAsked=true;try{pwEnsureTasksFrame(()=>scRerender());}catch(e){}}
+  return null;
+}
+// The note sent on a no-ranging day (the user: 'No Ranging - Max above 32°C and show the actual today's max temp')
+function scNoRangeNote(k){const m=k?scDayMax(k):null,td=k===scToday();
+  return 'No ranging - max above 32°C'+(m!=null?` (${td?"today's ":''}max ${m}°C)`:'');}
 // The values sent: blanks dropped, no cull reason without culls, range times dropped on a no-ranging day
-function scClean(info,v){
+function scClean(info,v,dateKey){
   const o={};
   for(const [k,x] of Object.entries(v)){if(x==null||String(x).trim()==='')continue;o[k]=String(x).trim();}
   ['tempHigh','tempLow','humidity'].forEach(k=>{if(o[k]!=null&&isFinite(+o[k]))o[k]=String(Math.round(+o[k]));});   // whole numbers (21.5 → 22, 78.8 % → 79)
   if(!(parseInt(o.culled,10)>0))delete o.cullReason;
   ['litter','freshLitter'].forEach(k=>{if(o[k]!=='Yes')o[k]='No';});
   if(!scIsFR(info.age)){['frOpen1','frClose1','frOpen2','frClose2','frNotes','noRange'].forEach(k=>delete o[k]);}
-  if(o.noRange){['frOpen1','frClose1','frOpen2','frClose2'].forEach(k=>delete o[k]);if(!o.frNotes)o.frNotes='No ranging - max above 32°C';}
+  if(o.noRange){['frOpen1','frClose1','frOpen2','frClose2'].forEach(k=>delete o[k]);if(!o.frNotes)o.frNotes=scNoRangeNote(dateKey);}
   return o;
 }
 
@@ -221,7 +232,7 @@ async function scSave(cards,extra){
   }
   sc.err=skovErrText(r);return false;
 }
-function scCardFor(info,dateKey,v){return {date:dateKey,shed:info.shed,batch:info.batch,entity:info.entity,age:info.age,values:scClean(info,v),at:Date.now()};}
+function scCardFor(info,dateKey,v){return {date:dateKey,shed:info.shed,batch:info.batch,entity:info.entity,age:info.age,values:scClean(info,v,dateKey),at:Date.now()};}
 async function scApply(){
   const k=sc.date,list=scShedsOn(k),info=list.find(x=>x.shed===sc.shed);if(!info)return;
   const v=scValues(info,k),chk=scCheck(info,v,k);
@@ -275,7 +286,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='8.8';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='9.0';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 const scRunLive=r=>!!r&&SC_RUN_LIVE.includes(r.state);
 // What Send would send: applied cards of the last 7 days not in PMTS / iLeader yet
@@ -453,10 +464,10 @@ function scCardHtml(info){
   if(scIsAssess(a))extra+=sec('Assess · 25 birds','due',`<div class="sc-f6">${['pad0','pad1','pad2','hock0','hock1','hock2'].map(f=>`<div class="sc-fld"><label>${SC_LABEL[f]}</label>${scIn(f,v[f],{ph:'–'})}</div>`).join('')}</div>`,'due');
   if(scIs24h(a))extra+=sec('24Hr checks','due',`<div class="sc-f4">${[1,2,3,4,5,6,7,8].map(n=>`<div class="sc-fld"><label>Check ${n}</label>${scIn('chk'+n,v['chk'+n],{type:'time',label:'Check time '+n})}</div>`).join('')}</div>`,'due');
   if(scIsCrop(a))extra+=sec('Crop count','due',`<div class="sc-f4"><div class="sc-fld"><label>Crop count %</label>${scIn('crop',v.crop)}</div></div>`,'due');
-  if(scIsFR(a)){const nr=!!v.noRange;extra+=sec('Free range','from day 21',`<label class="sc-chk"><input type="checkbox" data-sc-cb="noRange" ${nr?'checked':''}> No ranging today (max above 32 °C)</label>
+  if(scIsFR(a)){const nr=!!v.noRange,mx=scDayMax(k);extra+=sec('Free range','from day 21',`<label class="sc-chk" title="Ticked: the range times are left out and the note says '${escapeAttr(scNoRangeNote(k))}'"><input type="checkbox" data-sc-cb="noRange" ${nr?'checked':''}> No ranging ${isToday?'today ':''}(max above 32 °C)${mx!=null?` · ${isToday?"today's":"that day's"} max <b>${mx} °C</b>`:''}</label>
     <div class="sc-f4"><div class="sc-fld"><label>Range open</label>${scIn('frOpen1',v.frOpen1,{type:'time',dis:nr,label:'Range open 1'})}</div><div class="sc-fld"><label>Range close</label>${scIn('frClose1',v.frClose1,{type:'time',dis:nr,label:'Range close 1'})}</div>
     <div class="sc-fld"><label>Open again</label>${scIn('frOpen2',v.frOpen2,{type:'time',dis:nr,label:'Range open 2'})}</div><div class="sc-fld"><label>Close again</label>${scIn('frClose2',v.frClose2,{type:'time',dis:nr,label:'Range close 2'})}</div>
-    <div class="sc-fld sc-wide"><label>Free range notes</label>${scIn('frNotes',v.frNotes,{label:'Free range notes'})}</div></div>`);}
+    <div class="sc-fld sc-wide"><label>Free range notes</label>${scIn('frNotes',v.frNotes,{label:'Free range notes',ph:nr?scNoRangeNote(k):''})}</div></div>`);}
   const marks=st.m||{};
   return `<section class="sc-card" aria-label="Shed ${info.shed} card">
     <div class="sc-ch"><h2>Shed ${info.shed}</h2><span class="sc-sub">day ${a} · ${escapeHtml(scDay(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}</span>

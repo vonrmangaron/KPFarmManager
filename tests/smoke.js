@@ -976,6 +976,8 @@ console.log('42. Daily shed card (2026-12-12)');
   ok(rt==='22|21|78','max/min temp and humidity go in as whole numbers (21.5 → 22, 21.3 → 21, 78.2 → 78)');
   const av=run('avg temp',`(()=>{const k=scToday(),keep=skov.now,id=farmData.sheds[0].id;skov.now={at:Date.now(),day:k,sheds:{[id]:{tMax:27.4,tAvg:24.6,hMax:78.8}}};const v=scSkovFor(id,k).v,a=scAvgNow(id);skov.now=keep;return v.tempHigh+'|'+v.humidity+'|'+a;})()`);
   ok(av==='25|79|true','today: Max temp takes SKOV\'s average temp today when it sends one; humidity 78.8 → 79');
+  const nr=run('no-range note',`(()=>{const keep=typeof cwFrame==='undefined'?undefined:cwFrame,y=iso(addDays(dateOnly(new Date()),-1));cwFrame={contentWindow:{__cwWxMax:k=>({max:k===y?33.4:34.6,f:false})}};const a=scClean({age:30},{noRange:'1',frOpen1:'06:00'},scToday()),b=scClean({age:30},{noRange:'1'},y),c=scClean({age:30},{noRange:'1',frNotes:'own note'},y);cwFrame={contentWindow:{}};const d=scClean({age:30},{noRange:'1'},y);cwFrame=keep;return [a.frNotes,b.frNotes,c.frNotes,d.frNotes,'frOpen1' in a].join('|');})()`);
+  ok(nr==="No ranging - max above 32°C (today's max 35°C)|No ranging - max above 32°C (max 33°C)|own note|No ranging - max above 32°C|false",'no-ranging note shows that day\'s real max from the weather (today\'s / that day\'s), keeps a typed note, plain without weather: '+nr);
 }
 
 console.log('42b. Shed card: PMTS new standard + Send to the office computer (2026-12-15)');
@@ -1019,7 +1021,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
-  ok(c&&/script v7\.8 \(update to v8\.8\)/.test(c.off1),'office panel: shows the script version, older one flagged');
+  ok(c&&/script v7\.8 \(update to v9\.0\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }

@@ -16771,6 +16771,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   // One History (2026-10-19): inside ProdWise, History is Production's page (saved copies + this log on one timeline)
   window.__cwHistory = ()=> history.slice();
   // Morning briefing on ProdWise Home (2026-10-25): a small summary of today's tasks, shed prep and weather.
+  // ProdWise's shed card: that day's outside max for the no-ranging note (7 days back + forecast)
+  window.__cwWxMax = key=>{ try{ const w = wxForDate(key); return w && w.max != null ? { max: w.max, f: settings.weatherUnit === 'fahrenheit' } : null; }catch(e){ return null; } };
   window.__cwBrief = ()=>{
     const today = dateKey(new Date());
     const day = tasks.filter(t=> t.date === today), over = tasks.filter(t=> t.status !== 'done' && t.date && t.date < today);
