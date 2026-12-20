@@ -100,6 +100,17 @@ const fp=run('feedPlan',`(()=>{const p=feedPlan();return p&&FEED_PLAN_TYPES.ever
 ok(fp===true,'feed plan numbers are finite');
 const fc2=run('carry',`(()=>{const p=feedPlan();return p.farm.withdrawal.ordered-p.pairs.reduce((s,g)=>s+p.rows[g].withdrawal.ordered,0);})()`);
 ok(fc2===20000,'carry-over counts as withdrawal in the farm total');
+const qs=run('quota slack',`(()=>{const keepL=farmLoads,keepP=farmData.sheds.map(x=>x.initialPopulation);farmLoads=farmLoads.filter(l=>l.feedType!=='finisher');
+  const at=n=>{farmData.sheds.forEach(x=>{if(x.placementDate)x.initialPopulation=n;});const p=feedPlan();return p.left.finisher+'/'+p.trucks.finisher.length;};
+  const a=at(52700),b=at(54000),c=at(52500);farmLoads=keepL;farmData.sheds.forEach((x,i)=>x.initialPopulation=keepP[i]);return [a,b,c,farmData.sheds.filter(x=>x.placementDate).length].join('|');})()`);
+const qp=run('quota past',`(()=>{const keepL=farmLoads;const D=iso(dateOnly(new Date()));farmLoads=farmLoads.filter(l=>l.feedType!=='finisher'&&l.feedType!=='withdrawal');
+  const mk=(t,sp)=>({id:'q'+Math.random(),date:D,feedType:t,plannedKg:60000,splitKg:sp});
+  for(let i=0;i<3;i++)farmLoads.push(mk('finisher',{1:60000,2:0,3:0,4:0}));
+  const p0=feedPlan(),a=p0.rows[1].finisher.still>0&&p0.left.finisher>0;
+  farmLoads.push(mk('withdrawal',{1:60000,2:0,3:0,4:0}));const p1=feedPlan(),b=p1.rows[1].finisher.still===0&&p1.rows[1].finisher.past===true&&p1.rows[2].finisher.still>0;
+  farmLoads=keepL;return a+'|'+b;})()`);
+ok(qp==='true|true','a pair with withdrawal booked asks for no more finisher; the other pairs still do: '+qp);
+ok(qs==='14/14|15/15|14/14|8','finisher: 8 × 52,700 birds (843 t, 3 t over 14 loads) → 14 loads, not 15; 8 × 54,000 (864 t) → 15: '+qs);
 
 console.log('6. Projection log');
 const pl=run('projection log',`(()=>{predState.projectionLog=[{d:'2026-01-01',feed:1,fcr:1.7,cfcr:1.6,alw:2.7,age:44,liv:95,m:'old',at:1}];

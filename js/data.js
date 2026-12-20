@@ -284,19 +284,27 @@ function feedPlan(){
   pairs.forEach(g=>{
     const placed=pairPlacedBirds(g);rows[g]={placed,unspecified:ord[g]['']};
     let fixedStill=0;
-    ['starter','grower','finisher'].forEach(t=>{const quota=placed*feedQuotaPerBird(t);const still=Math.max(0,quota-ord[g][t]);fixedStill+=still;rows[g][t]={quota,ordered:ord[g][t],still};});
+    // a pair that has a later type booked is past this one: nothing more of it to order (2702: every pair on
+    // withdrawal, finisher 1–5 t under the quota still asked for a 15th load; 2026-12-20). What's short goes to withdrawal.
+    ['starter','grower','finisher'].forEach((t,i)=>{const quota=placed*feedQuotaPerBird(t);const past=FEED_PLAN_TYPES.slice(i+1).some(x=>ord[g][x]>0);const still=past?0:Math.max(0,quota-ord[g][t]);fixedStill+=still;rows[g][t]={quota,ordered:ord[g][t],still,past};});
     // Withdrawal: the rest of what the birds need to clean-out
     const f=typeof feedToOrderForGroup==='function'?feedToOrderForGroup(g):null;
     const need=f?Math.max(0,f.expected-fixedStill):0;
     rows[g].withdrawal={quota:null,ordered:ord[g].withdrawal,still:need};
   });
-  const trucks={};FEED_PLAN_TYPES.forEach(t=>{const need={};pairs.forEach(g=>need[g]=rows[g][t].still);trucks[t]=packTrucks(need,predState.truckSplitMode);});
+  const trucks={},left={};FEED_PLAN_TYPES.forEach(t=>{const need={};pairs.forEach(g=>need[g]=rows[g][t].still);trucks[t]=packTrucks(need,predState.truckSplitMode);
+    // loads still to order: each pair rounded up to 15 t, the farm to whole trucks; for a quota type one truck
+    // fewer when that leaves the farm under QUOTA_SLACK_KG short (withdrawal makes it up)
+    let n=Math.ceil(pairs.reduce((s,g)=>s+Math.ceil(Math.max(0,need[g])/SPLIT_STEP_KG-1e-9)*SPLIT_STEP_KG,0)/TRUCK_KG-1e-9);
+    const raw=pairs.reduce((s,g)=>s+Math.max(0,need[g]),0);
+    if(t!=='withdrawal'&&n>0&&raw<=(n-1)*TRUCK_KG+QUOTA_SLACK_KG){n--;trucks[t]=trucks[t].slice(0,-1);}
+    left[t]=n;});
   // Farm totals per type; the carry-over from last batch is always withdrawal feed
   const carry=carryoverTotalKg();const farm={};
   FEED_PLAN_TYPES.forEach(t=>{farm[t]={ordered:pairs.reduce((s,g)=>s+rows[g][t].ordered,0)+(t==='withdrawal'?carry:0),quota:t==='withdrawal'?null:pairs.reduce((s,g)=>s+rows[g][t].quota,0),still:pairs.reduce((s,g)=>s+rows[g][t].still,0)};});
   // Next type due per pair: the first one with something still to order
   const next={};pairs.forEach(g=>{next[g]=FEED_PLAN_TYPES.find(t=>rows[g][t].still>=SPLIT_STEP_KG/2)||'withdrawal';});
-  return {pairs,rows,trucks,next,farm,carry};
+  return {pairs,rows,trucks,left,next,farm,carry};
 }
 // Pack per-pair needs (kg) into whole 60 t trucks; never below the need.
 // simple: full 60 to one pair, then 30/30, then one 15/15/15/15.

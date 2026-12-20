@@ -241,7 +241,7 @@ function aiReportMd(){
     const rows=fp.pairs.map(g=>[pairLabel(g),arN(fp.rows[g].placed),...types.map(t=>{const x=fp.rows[g][t];return `${arT(x.ordered)}${x.quota!=null?' of '+arT(x.quota):''}${x.still>0?' · still '+arT(x.still):' · done'}`;}),feedTypeLabel(fp.next[g])]);
     rows.push(['Farm','',...types.map(t=>{const x=fp.farm[t];return `${arT(x.ordered)}${x.quota!=null?' of '+arT(x.quota):''}${x.still>0?' · still '+arT(x.still):''}`;}),'']);
     out.push(arTable(['Pair','Birds placed','Starter','Grower','Finisher','Withdrawal (to clean-out)','Next type to order'],rows),'');
-    out.push(`Quota per bird placed: Starter ${feedQuotaPerBird('starter')} kg, Grower ${feedQuotaPerBird('grower')} kg, Finisher ${feedQuotaPerBird('finisher')} kg; it is a minimum and orders go in 60 t trucks. Withdrawal "still" is what the birds need to clean-out after the other types${fp.carry?`; the farm row includes ${arT(fp.carry)} carried over from last batch`:''}.`,'');
+    out.push(`Quota per bird placed: Starter ${feedQuotaPerBird('starter')} kg, Grower ${feedQuotaPerBird('grower')} kg, Finisher ${feedQuotaPerBird('finisher')} kg; orders go in 60 t trucks, and no extra truck is booked for a farm-wide shortfall under ${QUOTA_SLACK_KG/1000} t (withdrawal makes it up). Loads still to order: ${types.map(t=>`${feedTypeLabel(t)} ${fp.left[t]}`).join(', ')}. Withdrawal "still" is what the birds need to clean-out after the other types${fp.carry?`; the farm row includes ${arT(fp.carry)} carried over from last batch`:''}.`,'');
   });
 
   // 7. Tasks, crew, reports, prep

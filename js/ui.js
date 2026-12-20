@@ -1591,9 +1591,9 @@ function feedPlanHtml(){
   const tiles=FEED_PLAN_TYPES.map(t=>{
     // count trucks (planned 60 t each), not docket kg — dockets run a bit over 60 t
     const ordered=farmLoads.filter(l=>l.feedType===t).reduce((s2,l)=>s2+(Number(l.plannedKg)||0),0)/TRUCK_KG;
-    const left=Math.ceil(p.pairs.reduce((s,g)=>s+Math.ceil(Math.max(0,p.rows[g][t].still)/SPLIT_STEP_KG-1e-9)*SPLIT_STEP_KG,0)/TRUCK_KG-1e-9);
+    const left=p.left[t];   // whole loads, with the small-shortfall allowance (data.js feedPlan)
     totOrd+=ordered;totLeft+=left;
-    return `<div class="fp-tile ${left>0?'due':'ok'}"><span class="fp-t">${FEED_PLAN_LABEL[t]}</span><span class="fp-n">${n(ordered+left)}</span><span class="fp-s">${n(ordered)} ordered</span><span class="fp-l">${left>0?`${left} to order`:'✓ done'}</span></div>`;}).join('');
+    return `<div class="fp-tile ${left>0?'due':'ok'}"><span class="fp-t">${FEED_PLAN_LABEL[t]}</span><span class="fp-n">${n(ordered+left)}</span><span class="fp-s">${n(ordered)} ordered</span><span class="fp-l"${t!=='withdrawal'&&left===0&&p.farm[t].still>0?` title="${Math.round(p.farm[t].still/100)/10} t under the quota: not worth a load, withdrawal makes it up"`:''}>${left>0?`${left} to order`:'✓ done'}</span></div>`;}).join('');
   return `<div class="feed-plan">
     <div class="fp-head"><span class="fp-title">Loads for this batch</span><span class="fp-tot">${n(totOrd+totLeft)} loads · ${n(totOrd)} ordered · <b>${totLeft} to order</b></span></div>
     <div class="fp-tiles">${tiles}</div>
