@@ -1,5 +1,5 @@
 // Plumo: feed off the morning of the catch (2026-10-26, mockup XTdGwJQUBDg5fo6Mg67tFL). Farm manager only.
-// The kill sheet date is the pickup date; birds are caught the evening before, so the feed comes off at 7:00 that
+// The kill sheet date is the pickup date; birds are caught the evening before, so the feed comes off at feedOffTime() (default 7:00) that
 // morning. Only a shed's LAST pickup (the final pickup, else its clean-out date) gives a feed-off day — thinning
 // pickups don't: the other birds stay and keep eating (2026-11-29). Sheds going out the same day share one day.
 //  • the day before: Plumo's heads-up (morning report, amber line on top of Production)
@@ -49,7 +49,7 @@ function foBannerHtml(){
       <div class="fo-act"><button type="button" class="fo-done" data-fo-done="${ev.date}">✓ Feed is off</button><button type="button" class="fo-later" data-fo-later>${escapeHtml(foLaterLabel())}</button></div>
     </section>`;}
   const tm=foTomorrow();
-  if(tm&&!tm.done)return `<div class="fo-pre" id="foBanner"><span class="fo-okface">${typeof rsFace==='function'?rsFace('calm'):''}</span><span><b>Feed off tomorrow morning · ${escapeHtml(foLabel(tm.sheds))}</b> — ${typeof plumoOn!=='function'||plumoOn()?'Plumo will remind you':'a reminder comes'} at ${escapeHtml(((typeof pnCfg!=='undefined'&&pnCfg&&pnCfg.foTime)||'07:00').replace(/^0/,''))}. Kill sheet ${escapeHtml(foDay(tm.kill))}.</span></div>`;
+  if(tm&&!tm.done)return `<div class="fo-pre" id="foBanner"><span class="fo-okface">${typeof rsFace==='function'?rsFace('calm'):''}</span><span><b>Feed off tomorrow morning · ${escapeHtml(foLabel(tm.sheds))}</b> — ${typeof plumoOn!=='function'||plumoOn()?'Plumo will remind you':'a reminder comes'} at ${escapeHtml(feedOffLabel())}. Kill sheet ${escapeHtml(foDay(tm.kill))}.</span></div>`;
   return '';
 }
 // On computers the feed-off alert sits in Plumo's hero on Home (2026-11-01) instead of a banner on every page;

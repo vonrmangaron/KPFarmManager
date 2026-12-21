@@ -873,6 +873,12 @@ function nextBatchStarterLoads(g,n){
 }
 // Feed alerts (bell, Home, brief, phone) warn this many days before a pair's silos run low (Settings › Alerts)
 function feedWarnDays(){const v=Number(predState.feedWarnDays);return Number.isInteger(v)&&v>=1&&v<=14?v:3;}
+// Feed off (2026-12-22): the silo goes off this time on the morning before a shed's LAST pickup (or its clean-out) —
+// never before a thinning pickup. Farm setting in the cloud file (Settings › Notifications), default 7:00; the feed
+// counted for that day is the share of the day before it (7:00 = 7/24, 9:00 = 9/24).
+function feedOffTime(){const t=String(predState.feedOffTime||'');const m=/^(\d{1,2}):(\d{2})$/.exec(t);return m&&+m[1]<24&&+m[2]<60?String(+m[1]).padStart(2,'0')+':'+m[2]:'07:00';}
+function feedOffFraction(){const [h,m]=feedOffTime().split(':').map(Number);return (h*60+m)/1440;}
+function feedOffLabel(){const [h,m]=feedOffTime().split(':').map(Number);return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''} ${h<12?'am':'pm'}`;}
 // Starter silo alerts start this many days before the pair's clean-out (Settings › Alerts, default 7)
 function starterAlertDays(){const v=Number(predState.starterAlertDays);return Number.isInteger(v)&&v>=1&&v<=21?v:7;}
 // Should the starter silo be on the alerts today? Inside the alert days before clean-out — or earlier when the silo

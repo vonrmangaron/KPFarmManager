@@ -15,9 +15,8 @@ function migrateCustomFeed(shed){
     shed.feedAdjustPct=Math.round(Math.max(50,Math.min(150,Number(shed.customFeedKg)/ross*100)));}
   shed.customFeedKg=null;
 }
-// Silo is switched off at 7am the day before clean-out (birds leave that
-// night, kill sheet is the clean-out date), so that day is 7/24 of a feed day.
-const FINAL_DAY_FEED_FRACTION=7/24;
+// The silo is switched off the morning before the last pickup / clean-out (birds leave that night, kill sheet is
+// the next day), so that day is feedOffFraction() of a feed day: 7:00 = 7/24 (time in Settings › Notifications).
 function shedFeedOn(shed,D){
   const kg=shedFeedOnRaw(shed,D);if(!FARM_LEARNING||!(kg>0)||hasManualFeedPct(shed))return kg;
   const cal=intakeCalibration();const cut=cal.cutoff&&cal.cutoff[Math.ceil(shed.id/2)];
@@ -43,9 +42,9 @@ function intakeWeightFactor(shed,D){
   return Math.max(INTAKE_WEIGHT_MIN,Math.min(INTAKE_WEIGHT_MAX,f.kg/ross/INTAKE_WEIGHT_REF));
 }
 function shedResultFeedOn(shed,D){const kg=shedFeedOn(shed,D);return kg>0&&!hasManualFeedPct(shed)?kg*intakeWeightFactor(shed,D):kg;}
-function shedFeedOnRaw(shed,D){const age=ageInDays(shed,D);const live=liveAtStartOfDay(shed,D);if(age<=0||live<=0)return 0;const kg=live*feedPerBirdKg(shed,age);const fin=finalPickupDate(shed);if(fin&&daysBetween(dateOnly(D),fin)===1)return kg*FINAL_DAY_FEED_FRACTION;return kg;}
+function shedFeedOnRaw(shed,D){const age=ageInDays(shed,D);const live=liveAtStartOfDay(shed,D);if(age<=0||live<=0)return 0;const kg=live*feedPerBirdKg(shed,age);const fin=finalPickupDate(shed);if(fin&&daysBetween(dateOnly(D),fin)===1)return kg*feedOffFraction();return kg;}
 // Day the last birds leave (kill-sheet date): a final pickup (logged, planned
-// or auto in projections), else the clean-out date. Silo goes off at 7am the day before.
+// or auto in projections), else the clean-out date. Silo goes off at feedOffTime() the day before.
 function finalPickupDate(shed){const f=computeEffectivePickups(shed).find(p=>p.isFinal&&p.date);if(f)return dateOnly(f.date);return shed.cleanoutDate?dateOnly(shed.cleanoutDate):null;}
 function hasManualFeedPct(shed){const p=Number(shed&&shed.feedAdjustPct);return Number.isFinite(p)&&p>0;}
 // ── Learned intake ──

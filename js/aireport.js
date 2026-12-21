@@ -187,7 +187,7 @@ function aiReportMd(){
     const byWeek={};coming.forEach(r=>{const k=iso(addDays(r[0],-((r[0].getDay()+6)%7)));byWeek[k]=(byWeek[k]||0)+(Number(String(r[2]).replace(/,/g,''))||0);});
     out.push(`"Est. avg weight" is the plant weight the app forecasts for that pickup (from each shed's growth curve; a final pickup includes the farm's final-catch uplift of ${Math.round((finalUpliftFactor()-1)*100)}%). "App forecast" pickups are not booked yet: the app spreads the birds to keep density under the farm limits until clean-out.`,'');
     if(Object.keys(byWeek).length)out.push('Birds going out per week (Mon start): '+Object.entries(byWeek).sort().map(([k,n])=>`${arD(new Date(k+'T12:00:00'))} ${arN(n)}`).join(' · ')+'.','');
-    try{const fo=typeof foEvents==='function'?foEvents(30):[];if(fo.length)out.push('**Feed off (the morning before each shed\'s last pickup)**','',arTable(['Feed off','Sheds','Catch / kill sheet','Birds','Done'],fo.map(e=>[arD(new Date(e.date+'T12:00:00'))+' 7:00 AM',e.sheds.map(n=>'Shed '+n).join(', '),arD(new Date(e.kill+'T12:00:00')),e.birds?arN(e.birds):'',e.done?'yes':'not yet'])),'');}catch(e){}
+    try{const fo=typeof foEvents==='function'?foEvents(30):[];if(fo.length)out.push('**Feed off (the morning before each shed\'s last pickup)**','',arTable(['Feed off','Sheds','Catch / kill sheet','Birds','Done'],fo.map(e=>[arD(new Date(e.date+'T12:00:00'))+' '+feedOffLabel(),e.sheds.map(n=>'Shed '+n).join(', '),arD(new Date(e.kill+'T12:00:00')),e.birds?arN(e.birds):'',e.done?'yes':'not yet'])),'');}catch(e){}
     out.push('**Done this batch (newest first)**','',arTable(['Date','Shed','Birds','Average weight','Age','Type'],done.map(r=>[arD(r[0]),...r.slice(1)])),'');
   });
 
@@ -318,7 +318,7 @@ function aiReportMd(){
     L.push(`- Silo reading accuracy: plan as if the silos hold ${Math.round(siloConfidence()*100)}% of what was read; safety stock ${siloSafetyDays()} day(s) of feed`);
     L.push(`- Deliveries usually arrive: ${deliveryTimingEarly()?'early morning (before the morning reading)':'during the day (after the morning reading)'}; a load ticked Received after a reading was saved counts as after it`);
     try{L.push(`- Feed warning: ${feedWarnDays()} days before a pair runs low`);}catch(e){}
-    L.push(`- Feed is turned off the day before each shed's last pickup (or clean-out), at 7:00 AM`);
+    L.push(`- Feed is turned off the day before each shed's last pickup (or clean-out), at ${feedOffLabel()} — never before a thinning pickup; that day's feed counts only until then`);
     try{L.push(`- Integrator feed quota per bird placed: Starter ${feedQuotaPerBird('starter')} kg, Grower ${feedQuotaPerBird('grower')} kg, Finisher ${feedQuotaPerBird('finisher')} kg (orders in 60 t trucks)`);}catch(e){}
     out.push(...L,'');
   });

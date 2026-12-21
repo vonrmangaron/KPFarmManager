@@ -1786,7 +1786,7 @@ function renderSiloForecastTable(forecast,group,opts){
     let balanceCls='';let balanceText='—';
     if(r.balance!==null){balanceText=fmtFeed(r.balance);balanceCls='fb-balance-'+(r.level||(r.isPast?'past':r.balance<=0?'empty':r.safety>0&&r.balance<r.safety*1.5?'low':'ok'));}
     const cells=[];
-    if(c.date)cells.push(`<td class="${dateCls}">${typeof comparePhone==='function'&&comparePhone()?fmtShortNoYear(r.date):fmtShort(r.date)}${readingBadge}${coHere?`<span class="fb-co" title="${escapeAttr(shList(coHere))} clean-out: the last birds leave (caught the night before), so the shed eats nothing today">Clean-out ${escapeHtml(shList(coHere).replace('Sheds ','S').replace('Shed ','S'))}</span>`:''}${offHere?`<span class="fb-off" title="${escapeAttr(shList(offHere))} clean-out tomorrow: feed off at 7:00 today">Feed off 7:00 ${escapeHtml(shList(offHere).replace('Sheds ','S').replace('Shed ','S'))}</span>`:''}</td>`);
+    if(c.date)cells.push(`<td class="${dateCls}">${typeof comparePhone==='function'&&comparePhone()?fmtShortNoYear(r.date):fmtShort(r.date)}${readingBadge}${coHere?`<span class="fb-co" title="${escapeAttr(shList(coHere))} clean-out: the last birds leave (caught the night before), so the shed eats nothing today">Clean-out ${escapeHtml(shList(coHere).replace('Sheds ','S').replace('Shed ','S'))}</span>`:''}${offHere?`<span class="fb-off" title="${escapeAttr(shList(offHere))} clean-out tomorrow: feed off at ${escapeAttr(feedOffLabel())} today">Feed off ${escapeHtml(feedOffLabel())} ${escapeHtml(shList(offHere).replace('Sheds ','S').replace('Shed ','S'))}</span>`:''}</td>`);
     if(c.age)cells.push(`<td class="num">${agesStr}</td>`);
     if(c.liveBirds){
       // Test pickups (session what-if) and planned pickups a test moved away

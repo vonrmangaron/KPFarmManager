@@ -17,7 +17,10 @@ async function pnLoad(force){
   try{
     pnMine=await FarmNotify.state();
     const [s,p]=await Promise.all([FarmNotify.settings(farm),FarmNotify.phones(farm)]);
-    pnCfg=Object.assign({foOn:true,foTime:'07:00',foRemindOn:true,foRemindTime:'11:00'},s.settings,{feedWarnDays:feedWarnDays()});pnDraft=Object.assign({},pnCfg);   /* fo*: older server without the feed-off alert */pnPhones=p.phones||[];
+    const sv=Object.assign({foOn:true,foTime:'07:00',foRemindOn:true,foRemindTime:'11:00'},s.settings);
+    // Feed off time is a farm setting (it also sets the feed counted that day); a time set here before 12-22 lives only on the server: take it over once
+    if(!predState.feedOffTime&&/^\d{1,2}:\d{2}$/.test(String(sv.foTime||''))&&sv.foTime!=='07:00'){predState.feedOffTime=sv.foTime;savePredState();schedulePush();if(typeof render==='function')setTimeout(render,0);}
+    pnCfg=Object.assign(sv,{feedWarnDays:feedWarnDays(),foTime:feedOffTime()});pnDraft=Object.assign({},pnCfg);   /* fo*: older server without the feed-off alert */pnPhones=p.phones||[];
     try{const r=await fetch(accAccessUrl());const j=r.ok?await r.json():null;pnMembers=(j&&j.data&&Array.isArray(j.data.members))?j.data.members.map(m=>m&&m.name).filter(Boolean):[];}catch(e){pnMembers=[];}
     pnLoadedFor=farm;
   }catch(e){pnErr=e.setup?'setup':(e.status===403?'signin':(navigator.onLine?'server':'offline'));}
@@ -74,7 +77,8 @@ function pnInner(){
      +(pnDraft.quietOn?`<div class="st2-row pn-qrow"><div class="pn-q"><span>From</span>${pnTime('quietFrom','Quiet from')}<span>to</span>${pnTime('quietTo','Quiet until')}<span class="st2-chip">Every day</span></div>${pnBar()}</div>`
        +stRow('Urgent reports override quiet hours','Sent to managers only.',pnSw('urgentBreak','Urgent reports override quiet hours')):''))
    +stSec('Plumo: feed-off alert',
-      stRow('Feed-off alert','The day before each pickup (kill sheet date), to managers. Sent even in quiet hours.',`${pnDraft.foOn?pnTime('foTime','Feed-off alert time'):''}${pnSw('foOn','Feed-off alert')}`)
+      stRow('Feed off time','The morning before a shed’s last pickup or clean-out (the day before the kill sheet) — not before thinning pickups, those birds keep eating. That day’s feed counts only until this time.',pnTime('foTime','Feed off time'))
+     +stRow('Feed-off alert',`To managers at ${escapeHtml(pnFmt(pnDraft.foTime))} on those mornings. Sent even in quiet hours.`,pnSw('foOn','Feed-off alert'))
      +(pnDraft.foOn?stRow('Reminder if not done','A second alert when nobody has tapped “Feed is off”.',`${pnDraft.foRemindOn?pnTime('foRemindTime','Feed-off reminder time'):''}${pnSw('foRemindOn','Feed-off reminder')}`):''))
    +stSec('Schedule',
       stRow('Daily summary','“Your day”: each person’s tasks for the day, sent every morning.',`${pnDraft.dayOn?pnTime('dayTime','Your day time'):''}${pnSw('dayOn','Your day')}`)
@@ -106,13 +110,15 @@ document.addEventListener('click',async e=>{
   if(t.hasAttribute('data-pn-apply')){
     const set={};pnChanges().forEach(k=>{set[k]=pnDraft[k];});
     // Days ahead is a farm setting in the cloud file, not on the notify server
+    // Feed off time is also a farm setting in the cloud file (feed counted that day); the server still gets it for the alert
+    if('foTime' in set){predState.feedOffTime=set.foTime;savePredState();schedulePush();if(typeof pwActivity==='function')pwActivity('settings','Feed off time '+feedOffLabel());setTimeout(()=>{if(typeof render==='function')render();},0);}
     if('feedWarnDays' in set){predState.feedWarnDays=set.feedWarnDays;delete set.feedWarnDays;savePredState();schedulePush();
       try{localStorage.removeItem('pw-notify-feed-'+farm);}catch(er){}   // re-check today with the new window
-      if(!Object.keys(set).length){pnCfg.feedWarnDays=pnDraft.feedWarnDays;if(typeof pwActivity==='function')pwActivity('settings','Feed warning days changed');showToast('Notifications applied.');pnRefresh();pnFeedCheck();return;}}
+      if(!Object.keys(set).length){pnCfg.feedWarnDays=pnDraft.feedWarnDays;pnCfg.foTime=feedOffTime();if(typeof pwActivity==='function')pwActivity('settings','Feed warning days changed');showToast('Notifications applied.');pnRefresh();pnFeedCheck();return;}}
     let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(er){}
     if(tz&&tz!==pnCfg.tz)set.tz=tz;
     t.disabled=true;t.textContent='Applying…';
-    try{const r=await FarmNotify.settings(farm,set);pnCfg=Object.assign({},r.settings,{feedWarnDays:feedWarnDays()});pnDraft=Object.assign({},pnCfg);if(typeof pwActivity==='function')pwActivity('settings','Notification settings changed');showToast('Notifications applied.');}
+    try{const r=await FarmNotify.settings(farm,set);pnCfg=Object.assign({},r.settings,{feedWarnDays:feedWarnDays(),foTime:feedOffTime()});pnDraft=Object.assign({},pnCfg);if(typeof pwActivity==='function')pwActivity('settings','Notification settings changed');showToast('Notifications applied.');}
     catch(er){showToast('Could not save. Check your connection.',true);}
     pnRefresh();return;
   }

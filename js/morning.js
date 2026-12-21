@@ -237,7 +237,7 @@ function mrOverviewHtml(st,d,M,ai,wxCard){
   (d.week||[]).forEach(w=>{byDay[iso(w.date)]=(w.ev||[]).map(e=>({c:e.k==='p'?'pick':e.k==='f'?'feed':e.k==='c'?'co':'', t:e.t}));});
   const add=(k,ev)=>{(byDay[k]=byDay[k]||[]).push(ev);};
   wx.forEach(w=>{if((w.alerts||[]).length)add(w.date,{c:'hot',t:`${w.maxT} ${String(w.alerts[0]).replace(/^\W+\s*/,'')}`});});
-  act.forEach(s=>{if(s.cleanoutDate){const k=iso(addDays(dateOnly(s.cleanoutDate),-1));add(k,{c:'off',t:`Feed off 7:00 S${s.id}`});}});
+  act.forEach(s=>{if(s.cleanoutDate){const k=iso(addDays(dateOnly(s.cleanoutDate),-1));add(k,{c:'off',t:`Feed off ${feedOffLabel()} S${s.id}`});}});
   infos.forEach(p=>{if(p.runsOut)add(iso(p.runsOut),{c:'bad',t:`${pairLabel(p.g)} silos run out`});});
   const cw=d.cw;if(cw&&(cw.today||[]).length){const open=(cw.today||[]).filter(x=>!x.done);if(open.length)(byDay[tk]=byDay[tk]||[]).unshift(...open.slice(0,4).map(x=>({c:'task',t:x.name})),...(open.length>4?[{c:'task',t:`+${open.length-4} more`}]:[]));}
   const keys=Object.keys(byDay).filter(k=>k>=tk&&k<=iso(addDays(t,7))&&byDay[k].length).sort();
