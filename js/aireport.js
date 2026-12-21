@@ -289,7 +289,7 @@ function aiReportMd(){
     out.push(arTable(['Shed','Birds out (this batch)','Next placement','Days empty'],rows),'');
   });
   safe('Forecast trend',()=>{
-    const log=(predState.projectionLog||[]).slice(-14);if(log.length<2)return;
+    const log=batchProjectionLog().slice(-14);if(log.length<2)return;
     out.push(H('How the forecast has moved (last 14 days)'),'',arTable(['Day','Cfcr2.45','FCR','Avg weight','Avg age','Livability','Total feed'],log.slice().reverse().map(x=>[x.d,x.cfcr!=null?x.cfcr.toFixed(3):'',x.fcr!=null?x.fcr.toFixed(3):'',x.alw!=null?x.alw.toFixed(3)+' kg':'',x.age!=null?x.age.toFixed(1):'',x.liv!=null?x.liv.toFixed(2)+'%':'',x.feed!=null?arT(x.feed):''])),'');
   });
 

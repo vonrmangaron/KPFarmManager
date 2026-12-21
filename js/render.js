@@ -2111,7 +2111,7 @@ function kpiRanges(t){
 }
 // Last week of the projection, so any change can be traced (data or model)
 function projectionLogHtml(){
-  const log=(predState.projectionLog||[]).slice(-7);if(log.length<2)return '';
+  const log=batchProjectionLog().slice(-7);if(log.length<2)return '';
   const rows=log.map((x,i)=>{const p=i?log[i-1]:null;const changed=p&&p.m!==x.m;
     return `<tr><td>${escapeHtml(fmtShortNoYear(dateOnly(x.d)))}</td><td class="num">${x.feed!=null?fmtFeed(x.feed,0):'—'}</td><td class="num">${x.fcr!=null?x.fcr.toFixed(3):'—'}</td><td class="num">${x.cfcr!=null?x.cfcr.toFixed(3):'—'}</td><td class="num">${x.alw!=null?x.alw.toFixed(2):'—'}</td><td>${changed?`<span class="pl-model" title="${escapeAttr(MODEL_NOTES[x.m]||'')}">model updated</span>`:''}</td></tr>`;}).join('');
   return `<div class="fk-plog"><div class="fk-plog-title">Projection by day</div><div class="fk-plog-wrap"><table><thead><tr><th>Day</th><th class="num">Feed</th><th class="num">FCR</th><th class="num">Cfcr2.45</th><th class="num">ALW</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><div class="fk-plog-note">Model: ${escapeHtml(MODEL_NOTES[MODEL_VERSION]||MODEL_VERSION)}</div></div>`;

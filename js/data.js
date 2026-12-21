@@ -250,11 +250,16 @@ function mergeCloudFarmHistory(p){
 // merged by day across devices.
 function normalizeSnap(x){if(!x||typeof x!=='object'||!/^\d{4}-\d{2}-\d{2}$/.test(String(x.d)))return null;
   const n=v=>Number.isFinite(Number(v))?Number(v):null;
-  return {d:String(x.d),feed:n(x.feed),fcr:n(x.fcr),cfcr:n(x.cfcr),alw:n(x.alw),age:n(x.age),liv:n(x.liv),m:String(x.m||''),at:n(x.at)||0};}
+  return {d:String(x.d),feed:n(x.feed),fcr:n(x.fcr),cfcr:n(x.cfcr),alw:n(x.alw),age:n(x.age),liv:n(x.liv),m:String(x.m||''),at:n(x.at)||0,...(x.b?{b:String(x.b)}:{})};}
+// This batch's part of the log (2026-12-21: 2702's log still held 2701's days from before its first placement):
+// only days from the batch's first placement on. No placement yet = the whole log.
+function projLogStart(){const ps=((farmData&&farmData.sheds)||[]).filter(s=>s.placementDate).map(s=>iso(dateOnly(s.placementDate))).sort();return ps[0]||'';}
+// Days saved since v439 carry their batch number (b); a day from another batch is never shown, even when the batches overlap.
+function batchProjectionLog(){const from=projLogStart(),b=String(predState.batchNumber||'');return (Array.isArray(predState.projectionLog)?predState.projectionLog:[]).filter(x=>x&&x.d&&(!from||x.d>=from)&&(!x.b||!b||x.b===b));}
 function recordProjectionSnapshot(t){
   if(!t||!t.hasData||!Number.isFinite(t.cfcr))return;
-  const d=iso(new Date());const log=Array.isArray(predState.projectionLog)?predState.projectionLog:[];
-  const snap={d,feed:Math.round(t.totalFeed),fcr:+t.fcr.toFixed(4),cfcr:+t.cfcr.toFixed(4),alw:+t.avgWeight.toFixed(4),age:+t.weightedAge.toFixed(2),liv:+t.livability.toFixed(2),m:MODEL_VERSION,at:Date.now()};
+  const d=iso(new Date());const log=batchProjectionLog();
+  const snap={d,feed:Math.round(t.totalFeed),fcr:+t.fcr.toFixed(4),cfcr:+t.cfcr.toFixed(4),alw:+t.avgWeight.toFixed(4),age:+t.weightedAge.toFixed(2),liv:+t.livability.toFixed(2),m:MODEL_VERSION,at:Date.now(),...(predState.batchNumber?{b:String(predState.batchNumber)}:{})};
   const i=log.findIndex(x=>x.d===d);const prev=i>=0?log[i]:null;
   if(prev&&prev.m===snap.m&&prev.feed===snap.feed&&prev.cfcr===snap.cfcr&&prev.alw===snap.alw)return;
   if(i>=0)log[i]=snap;else log.push(snap);

@@ -113,11 +113,16 @@ ok(qp==='true|true','a pair with withdrawal booked asks for no more finisher; th
 ok(qs==='14/14|15/15|14/14|8','finisher: 8 × 52,700 birds (843 t, 3 t over 14 loads) → 14 loads, not 15; 8 × 54,000 (864 t) → 15: '+qs);
 
 console.log('6. Projection log');
-const pl=run('projection log',`(()=>{predState.projectionLog=[{d:'2026-01-01',feed:1,fcr:1.7,cfcr:1.6,alw:2.7,age:44,liv:95,m:'old',at:1}];
-  recordProjectionSnapshot(computeFarmTotals());const n1=predState.projectionLog.length;recordProjectionSnapshot(computeFarmTotals());const n2=predState.projectionLog.length;
-  mergeProjectionLog([{d:'2026-01-01',feed:2,fcr:1.8,cfcr:1.7,alw:2.7,age:44,liv:95,m:'old',at:5}]);const merged=predState.projectionLog[0].feed;
-  return [n1,n2,merged,String(projectionLogHtml()).replace(/<[^>]+>/g,' ')];})()`);
-if(pl){ok(pl[0]===2,'snapshot added for today');ok(pl[1]===2,'one snapshot per day');ok(pl[2]===2,'newer snapshot wins on merge');ok(/model updated/.test(pl[3])&&!/NaN|undefined/.test(pl[3]),'log shows model change, no NaN');}
+const pl=run('projection log',`(()=>{const y=iso(addDays(T,-1)),pre=iso(addDays(T,-40));
+  predState.projectionLog=[{d:pre,feed:9,fcr:1.7,cfcr:1.6,alw:2.7,age:44,liv:95,m:'old',at:1},{d:y,feed:1,fcr:1.7,cfcr:1.6,alw:2.7,age:44,liv:95,m:'old',at:1}];
+  const shown=batchProjectionLog().map(x=>x.d).join(',');
+  recordProjectionSnapshot(computeFarmTotals());const n1=predState.projectionLog.length;const kept=predState.projectionLog.some(x=>x.d===pre);recordProjectionSnapshot(computeFarmTotals());const n2=predState.projectionLog.length;
+  mergeProjectionLog([{d:y,feed:2,fcr:1.8,cfcr:1.7,alw:2.7,age:44,liv:95,m:'old',at:5}]);const merged=predState.projectionLog[0].feed;
+  const tagged=predState.projectionLog.find(x=>x.d===iso(T));const other=(predState.projectionLog.push({d:iso(T),feed:5,fcr:1.7,cfcr:1.6,alw:2.7,age:44,liv:95,m:'x',at:9,b:'OTHER'}),batchProjectionLog().filter(x=>x.b==='OTHER').length);predState.projectionLog.pop();
+  return [n1,n2,merged,String(projectionLogHtml()).replace(/<[^>]+>/g,' '),shown===y,kept,tagged&&tagged.b,other];})()`);
+if(pl){ok(pl[0]===2,'snapshot added for today');ok(pl[1]===2,'one snapshot per day');ok(pl[2]===2,'newer snapshot wins on merge');ok(/model updated/.test(pl[3])&&!/NaN|undefined/.test(pl[3]),'log shows model change, no NaN');
+  ok(pl[4]&&!pl[5],"the forecast log keeps only this batch's days (from the first placement): last batch's days are hidden and dropped");
+  ok(pl[6]==='T1'&&pl[7]===0,"each forecast day carries its batch number; another batch's day is never shown: "+pl[6]+'/'+pl[7]);}
 
 console.log('7. Farm history merge');
 const m=run('merge',`(()=>{const R=(id,b,s)=>({id,batch:b,placed:100,picked:90,liveWeightKg:250,feedKg:400,avgAge:44,savedAt:s});
