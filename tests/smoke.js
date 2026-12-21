@@ -1032,7 +1032,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
-  ok(c&&/script v7\.8 \(update to v9\.1\)/.test(c.off1),'office panel: shows the script version, older one flagged');
+  ok(c&&/script v7\.8 \(update to v9\.2\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }
