@@ -81,6 +81,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(e.target.closest('#siloFromDash')){openSiloModal();return;}
     // Mobile nav extras
     if(e.target.closest('#siloBtnMob')){openSiloModal();return;}
+    if(e.target.closest('#reportBtnMob')){openReportForm();return;}
     if(e.target.closest('#feedBtnMob')){openLoadsModal();return;}
     if(e.target.closest('#moreBtnMob')){openMoreSheet();return;}
     if(e.target.closest('[data-more-close]')){closeMoreSheet();return;}

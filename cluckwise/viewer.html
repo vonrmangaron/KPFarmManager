@@ -564,12 +564,6 @@
   .join-error:empty{ min-height:0; margin:0; }
   .join-farm-ok{ background:var(--success-soft); color:var(--success); border-radius:10px; padding:10px 12px; font-size:13px; font-weight:700; margin:0 0 4px; }
   .join-leave{ color:var(--danger); }
-  .loc-seg{ display:flex; gap:4px; padding:4px; border-radius:10px; background:var(--surface-soft); border:1.5px solid var(--line); margin-bottom:8px; }
-  .loc-opt{ flex:1; padding:10px 8px; border:none; border-radius:10px; background:transparent; color:var(--muted); font-family:'Sora',sans-serif; font-weight:700; font-size:13.5px; cursor:pointer; }
-  .loc-opt.selected{ background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); }
-  .loc-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
-  .loc-chip{ padding:8px 12px; border-radius:999px; border:1.5px solid var(--line); background:var(--surface-soft); color:var(--ink); font-size:13px; font-weight:600; cursor:pointer; }
-  .loc-chip.selected{ border-color:var(--primary); background:var(--primary-soft); }
   .join-confirm-q{ font-family:'Sora',sans-serif; font-weight:700; font-size:15px; line-height:1.4; text-align:center; margin:4px 0 6px; }
   .join-confirm-sub{ text-align:center; margin:6px 0 4px; }
   .loading-overlay{
@@ -695,49 +689,6 @@
   .bp-empty .bp-empty-icon{ font-size:38px; display:block; margin-bottom:8px; }
   .report-fab:active{ transform:scale(0.96); }
   .report-fab-icon{ font-size:20px; line-height:1; }
-  .opt-tag{ font-weight:600; color:var(--muted); text-transform:none; letter-spacing:0; }
-  #submitHint.need{ color:var(--danger); font-weight:700; }
-
-  /* ---------- Photo capture ---------- */
-  .photo-capture{
-    position:relative; width:100%; aspect-ratio:4/3; max-height:260px;
-    border-radius:10px; border:2px dashed var(--line);
-    background:var(--surface-soft);
-    display:flex; align-items:center; justify-content:center;
-    cursor:pointer; overflow:hidden;
-    transition:border-color .15s ease;
-  }
-  .photo-capture:hover{ border-color:var(--primary); }
-  .photo-capture.has-photo{ border-style:solid; }
-  .photo-capture-empty{ text-align:center; color:var(--muted); padding:16px; }
-  .photo-capture-icon{ font-size:36px; margin-bottom:8px; }
-  .photo-capture-text{ font-size:13.5px; font-weight:600; }
-  .photo-preview{ width:100%; height:100%; object-fit:cover; }
-  .photo-retake{
-    position:absolute; bottom:10px; right:10px;
-    padding:8px 14px; border-radius:999px; border:none;
-    background:rgba(0,0,0,0.7); color:#fff; font-size:13px; font-weight:700; cursor:pointer;
-  }
-
-  /* ---------- Problem type grid ---------- */
-  .type-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .type-btn.type-other{ grid-column:1 / -1; }
-  #otherTypeInput{ margin-top:8px; }
-  .urg-seg .loc-opt.selected[data-urgent="1"]{ background:var(--danger); color:#fff; }
-  .type-btn{
-    display:flex; align-items:center; gap:8px;
-    padding:12px 12px; border-radius:10px;
-    border:1.5px solid var(--line); background:var(--surface-soft); color:var(--ink);
-    font-family:'Inter',sans-serif; font-size:13.5px; font-weight:600;
-    cursor:pointer; text-align:left;
-    transition:border-color .12s ease, background .12s ease, transform .1s ease;
-  }
-  .type-btn span{ font-size:18px; flex-shrink:0; }
-  .type-btn{ min-width:0; }
-  .type-btn .pt-l{ flex-shrink:1; min-width:0; font-size:16px; line-height:1.2; overflow-wrap:anywhere; }
-  .type-btn.selected{ border-color:var(--primary); background:var(--primary-soft); }
-  .type-btn:active{ transform:scale(0.98); }
-
   /* ---------- Standard tab bar: 50px row, colour-only active state, home-bar space on iPhone ---------- */
   @media (max-width:899px){
     .v-tabbar{ padding:0 2px; min-height:52px; }
@@ -896,6 +847,7 @@
   .mtt-fixed-tog{ margin:8px 0 0; padding:10px 2px; border:none; background:none; text-align:left; font-size:12.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); cursor:pointer; }
   .mtt-viewer{ position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; padding:16px; }
   .mtt-viewer img{ max-width:100%; max-height:100%; object-fit:contain; border-radius:10px; }
+  .mtt-viewer-n{ position:absolute; top:calc(22px + env(safe-area-inset-top)); left:16px; color:#fff; font:700 16px/24px 'Inter',sans-serif; }
   .mtt-viewer-x{ position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; width:44px; height:44px; border-radius:50%; border:none; background:rgba(255,255,255,.16); color:#fff; font-size:18px; cursor:pointer; }
   .iss-seg{ display:flex; gap:4px; padding:3px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--line); margin-bottom:12px; }
   .iss-seg button{ flex:1; height:40px; border:none; border-radius:10px; background:transparent; color:var(--muted); font-family:'Sora',sans-serif; font-weight:700; font-size:14px; cursor:pointer; }
@@ -1097,6 +1049,7 @@
 </script>
 <script src="../js/core.js"></script>
 <script src="../js/readings.js"></script>
+<script src="../js/reportform.js"></script>
 <script src="../js/farmkey.js"></script>
 <script src="../js/notify.js"></script>
 <script src="../js/plumo-face.js"></script>
@@ -1217,7 +1170,7 @@
   <div class="mtt-stats" id="mttStats"></div>
   <div class="mtt-list" id="mttList"></div>
 </main>
-<div class="mtt-viewer" id="mttPhotoView" hidden><img alt=""><button type="button" class="mtt-viewer-x" aria-label="Close">✕</button></div>
+<div class="mtt-viewer" id="mttPhotoView" hidden><img alt=""><span class="mtt-viewer-n" id="mttPhotoN"></span><button type="button" class="mtt-viewer-x" aria-label="Close">✕</button></div>
 
 <nav class="v-tabbar" id="vTabbar" aria-label="Main">
   <button type="button" class="active" data-tab="today"><svg class="vt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg><span id="navTodayLbl">Today</span></button>
@@ -1296,56 +1249,6 @@
   <div class="sheet-handle"></div>
   <div class="sheet-head"><h2 id="wxSheetTitle">Weather</h2><button id="closeWxSheet" aria-label="Close">✕</button></div>
   <div class="sheet-body" id="wxSheetBody"></div>
-</div>
-
-<!-- Report Problem Sheet -->
-<div class="sheet" id="reportProblemSheet">
-  <div class="sheet-handle"></div>
-  <div class="sheet-head"><h2 id="reportProblemTitle">Report Problem</h2><button id="closeReportProblem" aria-label="Close">✕</button></div>
-  <div class="sheet-body">
-    <span class="field-label" id="photoLabel">Photo</span>
-    <div class="photo-capture" id="photoCapture">
-      <input type="file" accept="image/*" capture="environment" id="photoInput" hidden>
-      <div class="photo-capture-empty" id="photoCaptureEmpty">
-        <div class="photo-capture-icon">📷</div>
-        <div class="photo-capture-text" id="photoCaptureText">Tap to take photo</div>
-      </div>
-      <img class="photo-preview" id="photoPreview" alt="" hidden>
-      <button class="photo-retake" id="photoRetake" type="button" hidden>Retake</button>
-    </div>
-
-    <span class="field-label" id="problemTypeLabel">What's the problem?</span>
-    <div class="type-grid" id="typeGrid" role="group" aria-labelledby="problemTypeLabel"></div>
-    <input type="text" id="otherTypeInput" maxlength="40" placeholder="Type the problem" aria-label="Type the problem" hidden>
-
-    <span class="field-label" id="urgLabel">How urgent?</span>
-    <div class="loc-seg urg-seg" role="radiogroup" aria-labelledby="urgLabel">
-      <button type="button" class="loc-opt selected" data-urgent="0" role="radio" aria-checked="true" id="urgNormalBtn">Can wait</button>
-      <button type="button" class="loc-opt" data-urgent="1" role="radio" aria-checked="false" id="urgUrgentBtn">🔴 Urgent — fix now</button>
-    </div>
-
-    <span class="field-label" id="shedLabel">Where is it?</span>
-    <div class="loc-seg" role="radiogroup" aria-labelledby="shedLabel">
-      <button type="button" class="loc-opt selected" data-loc="shed" role="radio" aria-checked="true" id="locShedBtn">In a shed</button>
-      <button type="button" class="loc-opt" data-loc="farm" role="radio" aria-checked="false" id="locFarmBtn">Around the farm</button>
-    </div>
-    <div id="locShedRow">
-      <input type="number" id="shedInput" inputmode="numeric" min="1" max="99" placeholder="Shed number, e.g. 3" aria-label="Shed number">
-    </div>
-    <div id="locFarmRow" hidden>
-      <div class="loc-chips" id="placeChips"></div>
-      <input type="text" id="placeInput" maxlength="40" placeholder="Or type the place, e.g. Pump house" aria-label="Place on the farm">
-    </div>
-
-    <span class="field-label"><span id="notesLabel">Where in the shed?</span> <span class="opt-tag" id="notesOptional">(optional)</span></span>
-    <textarea id="notesInput" rows="2" maxlength="200" placeholder="e.g. Back left corner, near feeder line 2"></textarea>
-
-    <span class="field-label" id="nameLabel">Your Name</span>
-    <input type="text" id="nameInput" maxlength="40" placeholder="Your name">
-
-    <button class="btn-primary" id="submitReportBtn" disabled>Submit Report</button>
-    <p class="field-note" id="submitHint" style="text-align:center;">Fill in the photo, problem and place to send.</p>
-  </div>
 </div>
 
 <script>
@@ -2217,16 +2120,9 @@
     $('#upcomingAuditsTitle').textContent = t('upcomingAudits');
     $('#overdueModalTitle').textContent = t('overdueTasks');
     $('#dismissOverdueTransfer').textContent = t('gotIt');
-    $('#reportProblemTitle').textContent = t('reportProblem');
     $('#reportFabLabel').textContent = t('report');
     $('#navTodayLbl').textContent = t('today'); $('#navGuideLbl').textContent = t('navGuide');
     $('#issuesTitle').textContent = t('issTitle'); $('#issMineBtn').textContent = t('issMine'); $('#issAllBtn').textContent = t('issAll'); $('#navBatchLbl').textContent = t('navBatch'); $('#navReportLbl').textContent = t('report'); $('#navMenuLbl').textContent = t('navMenu');
-    renderTypeGrid();
-    $('#notesInput').placeholder = t('notesPh');
-    $('#urgLabel').textContent = t('urgLabel'); $('#urgNormalBtn').textContent = t('urgNormal'); $('#urgUrgentBtn').textContent = '🔴 ' + t('urgUrgent');
-    $('#otherTypeInput').placeholder = t('otherPh'); $('#otherTypeInput').setAttribute('aria-label', t('otherPh'));
-    $('#notesOptional').textContent = t('optional');
-    $('#nameInput').placeholder = t('yourName');
     $('#footerText').textContent = t('footer');
     $('#loadErrTitle').textContent = t('loadErrTitle');
     $('#loadErrText').textContent = t('loadErrText');
@@ -2235,23 +2131,7 @@
     $('#overdueBtn').title = t('overdueTasks'); $('#overdueBtn').setAttribute('aria-label', t('overdueTasks'));
     $('#settingsBtn').title = t('settings'); $('#settingsBtn').setAttribute('aria-label', t('settings'));
     $('#appVersion').textContent = 'ProdWise Crew · ' + t('version') + ' ' + APP_VERSION;
-    updateSubmitState();
     $('#reportProblemBtn').title = t('report'); $('#reportProblemBtn').setAttribute('aria-label', t('report'));
-    $('#photoLabel').textContent = t('photo');
-    $('#problemTypeLabel').textContent = t('whatsTheProblem');
-    $('#shedLabel').textContent = t('locWhere');
-    $('#locShedBtn').textContent = t('locShed');
-    $('#locFarmBtn').textContent = t('locFarm');
-    $('#shedInput').placeholder = t('shedNumPh');
-    $('#placeInput').placeholder = t('placePh');
-    renderPlaceChips();
-    setReportLocMode(reportLocMode);
-    $('#notesLabel').textContent = t('whereInShed');
-    $('#nameLabel').textContent = t('yourName');
-    $('#submitReportBtn').textContent = t('submitReport');
-    $('#photoCaptureText').textContent = t('tapToPhoto');
-    $('#photoRetake').textContent = t('retake');
-    $('#submitHint').textContent = t('submitHint');
   }
   function loadLocalPrefs(){
     try{ settings = Object.assign({}, DEFAULT_SETTINGS, JSON.parse(localStorage.getItem('prodplan-viewer-prefs')||'{}')); }catch(e){}
@@ -2421,7 +2301,7 @@
         $('#joinFarmOk').textContent = t('joinFarmOk').replace('{f}', farm);
         $('#joinStep1').hidden = true; $('#joinStep2').hidden = false;
         const prev = loadMember();
-        $('#joinNameInput').value = (prev && prev.name) || ($('#nameInput') && $('#nameInput').value) || '';
+        $('#joinNameInput').value = (prev && prev.name) || '';
         setTimeout(()=> $('#joinNameInput').focus(), 60);
         return;
       }
@@ -2437,7 +2317,7 @@
       $('#joinFarmOk').textContent = t('joinFarmOk').replace('{f}', farm) + (access.password ? '' : ' · ' + t('joinNoPwYet'));
       $('#joinStep1').hidden = true; $('#joinStep2').hidden = false;
       const prev = loadMember();
-      $('#joinNameInput').value = (prev && prev.name) || ($('#nameInput') && $('#nameInput').value) || '';
+      $('#joinNameInput').value = (prev && prev.name) || '';
       setTimeout(()=> $('#joinNameInput').focus(), 60);
     }catch(e){
       console.warn('Join check failed', e);
@@ -2501,7 +2381,6 @@
       });
       saveMember({ farm, id, name, joinedAt });
       try{ localStorage.setItem('prodplan-viewer-gh-farmname', farm); }catch(e){}
-      if($('#nameInput') && !$('#nameInput').value) $('#nameInput').value = name;
       joinPending = null;
       $('#joinConfirm').hidden = true;
       hideJoin();
@@ -2600,8 +2479,7 @@
           feedOff: parsed.settings.feedOff && Array.isArray(parsed.settings.feedOff.days) ? parsed.settings.feedOff.days : [],
           guide: parsed.settings.guide || null
         };
-        syncedProblemTypes = Array.isArray(parsed.settings.problemTypes) ? parsed.settings.problemTypes : null;
-        renderTypeGrid();
+        syncedProblemTypes = Array.isArray(parsed.settings.reportTypes) ? parsed.settings.reportTypes : null;
         setTimeout(()=> refreshWeather(false), 0);
       }
       applySettings();
@@ -3122,31 +3000,9 @@
   }
 
   // ---------- Report Problem form ----------
-  let pendingPhotoFile = null;
-  let selectedType = null;
-  // "What's the problem?" choices: the manager's list (farm settings), else the original list.
-  // Original choices show in the worker's language; "Other" is always last.
-  var DEFAULT_PROBLEM_TYPES = [
-    {id:'feedSpill', name:'Feed Spill', k:'feedSpill'}, {id:'feederLine', name:'Feeder Line/Auger', k:'feederLine'},
-    {id:'waterLeak', name:'Water Leak', k:'waterLeak'}, {id:'fan', name:'Fan', k:'fan'}, {id:'popDoor', name:'Pop Door', k:'popDoor'},
-    {id:'silo', name:'Silo', k:'silo'}, {id:'safety', name:'Safety', k:'safety'}, {id:'lighting', name:'Lighting', k:'lighting'},
-    {id:'electricity', name:'Electricity', k:'electricity'}, {id:'biosecurity', name:'Biosecurity', k:'biosecurity'} ];
+  // The form itself is js/reportform.js (2026-12-23), shared with the manager's app. The problem list is the manager's
+  // (Maintenance › Problem types), else the form's own.
   var syncedProblemTypes = null;
-  function problemTypeLabel(p){ const tr = p.k ? t('pt_' + p.k) : ''; return (tr && tr !== 'pt_' + p.k) ? tr : p.name; }
-  function renderTypeGrid(){
-    const grid = document.getElementById('typeGrid'); if(!grid) return;
-    const list = (syncedProblemTypes || DEFAULT_PROBLEM_TYPES || []).filter(p=> p && String(p.name || '').trim());
-    const btn = (type, label, extra)=>{ const b = document.createElement('button'); b.type = 'button'; b.className = 'type-btn' + (extra || ''); b.dataset.type = type; if(selectedType === type) b.classList.add('selected'); const l = document.createElement('span'); l.className = 'pt-l'; l.textContent = label; b.appendChild(l); return b; };
-    grid.innerHTML = '';
-    list.forEach(p=> grid.appendChild(btn(String(p.name).trim(), problemTypeLabel(p))));
-    grid.appendChild(btn('Other', t('pt_other'), ' type-other'));
-    if(selectedType && selectedType !== 'Other' && !list.some(p=> String(p.name).trim() === selectedType)){ selectedType = null; if(typeof updateSubmitState === 'function') updateSubmitState(); }
-  }
-  let reportUrgent = false;
-  function setReportUrgent(on){
-    reportUrgent = !!on;
-    document.querySelectorAll('.urg-seg .loc-opt').forEach(b=>{ const sel = (b.dataset.urgent === '1') === reportUrgent; b.classList.toggle('selected', sel); b.setAttribute('aria-checked', String(sel)); });
-  }
 
   function generateReportCode(){
     let code = '';
@@ -3155,112 +3011,22 @@
     }
     return `${getFarmSlug()}-rpt-${code.toLowerCase()}`;
   }
-  // Where the problem is: a shed number, or a place elsewhere on the farm.
-  let reportLocMode = 'shed';
-  function reportPlaceLabel(r){ return r.shed ? `Shed ${r.shed}` : (r.location || 'Around the farm'); }
-  function setReportLocMode(mode){
-    reportLocMode = mode === 'farm' ? 'farm' : 'shed';
-    document.querySelectorAll('.loc-opt').forEach(b=>{ const on = b.dataset.loc === reportLocMode; b.classList.toggle('selected', on); b.setAttribute('aria-checked', String(on)); });
-    $('#locShedRow').hidden = reportLocMode !== 'shed';
-    $('#locFarmRow').hidden = reportLocMode !== 'farm';
-    const nl = $('#notesLabel'); if(nl) nl.textContent = reportLocMode === 'shed' ? t('whereInShed') : t('whereExactly');
-    updateSubmitState();
-  }
-  function renderPlaceChips(){
-    const box = $('#placeChips'); if(!box) return;
-    const cur = ($('#placeInput').value || '').trim();
-    const places = (TRANSLATIONS[settings.lang || 'en'] || TRANSLATIONS.en).places || TRANSLATIONS.en.places;
-    box.innerHTML = places.map(p=> `<button type="button" class="loc-chip${p === cur ? ' selected' : ''}" data-place="${escapeHtml(p)}" aria-pressed="${p === cur}">${escapeHtml(p)}</button>`).join('');
-  }
-  function updateSubmitState(){
-    const hasPhoto = !!pendingPhotoFile;
-    const hasType = !!selectedType && (selectedType !== 'Other' || ($('#otherTypeInput').value || '').trim().length > 0);
-    const hasShed = reportLocMode === 'shed' ? ($('#shedInput').value || '').trim().length > 0 : ($('#placeInput').value || '').trim().length > 0;
-    const hasName = ($('#nameInput').value || '').trim().length > 0;
-    const btn = $('#submitReportBtn');
-    const ready = hasPhoto && hasType && hasShed && hasName;
-    if(btn) btn.disabled = !ready;
-    // Say exactly what's still missing instead of a greyed-out button
-    const hint = $('#submitHint');
-    if(hint){
-      const miss = [[hasPhoto,'needPhoto'],[hasType, selectedType === 'Other' ? 'needOther' : 'needType'],[hasShed,'needPlace'],[hasName,'needName']].filter(x=> !x[0]).map(x=> t(x[1]));
-      hint.textContent = ready ? t('submitHint') : `${t('needPrefix')} ${miss.join(', ')}`;
-      hint.classList.toggle('need', !ready);
-    }
-  }
-  function resetReportForm(){
-    pendingPhotoFile = null;
-    selectedType = null;
-    const preview = $('#photoPreview');
-    if(preview){ preview.hidden = true; preview.removeAttribute('src'); }
-    $('#photoCaptureEmpty').hidden = false;
-    $('#photoRetake').hidden = true;
-    $('#photoCapture').classList.remove('has-photo');
-    $('#photoInput').value = '';
-    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('selected'));
-    $('#otherTypeInput').value = ''; $('#otherTypeInput').hidden = true;
-    setReportUrgent(false);
-    $('#shedInput').value = '';
-    $('#placeInput').value = '';
-    renderPlaceChips();
-    setReportLocMode('shed');
-    $('#notesInput').value = '';
-    // The worker's name: from joining the farm, else the last report
-    let lastName = '';
-    try{ lastName = localStorage.getItem('prodplan-viewer-reporter') || ''; }catch(e){}
-    const me = loadMember();
-    $('#nameInput').value = (me && me.name) || lastName;
-    updateSubmitState();
-  }
   function openReportProblem(){
     if(!ghPath){
       showToast(t('connectFirst'), true);
       return;
     }
-    resetReportForm();
-    openSheet('#reportProblemSheet');
-  }
-  function handlePhotoSelected(file){
-    if(!file) return;
-    pendingPhotoFile = file;
-    const url = URL.createObjectURL(file);
-    const preview = $('#photoPreview');
-    preview.src = url;
-    preview.hidden = false;
-    $('#photoCaptureEmpty').hidden = true;
-    $('#photoRetake').hidden = false;
-    $('#photoCapture').classList.add('has-photo');
-    updateSubmitState();
+    // The worker's name: from joining the farm, else the last report
+    let lastName = ''; try{ lastName = localStorage.getItem('prodplan-viewer-reporter') || ''; }catch(e){}
+    const me = loadMember();
+    PWReport.open({ who:'crew', lang: settings.lang || 'en', dark: document.body.classList.contains('theme-dark'), types: (syncedProblemTypes || PWReport.TYPES).filter(p=> p && String(p.name || '').trim()),
+      name: (me && me.name) || lastName, onPhoto: sendReportPhoto, onDrop: id=> photoStore('readwrite', st=> st.delete(id)).catch(()=>{}), onSave: submitReportProblem });
   }
   // ---------- Report photos (Cloudflare R2, via the photo worker) ----------
   // The photo is shrunk to a JPEG of ~150–300 KB, kept on the phone (IndexedDB)
   // until it's uploaded, and retried whenever reports are flushed. The report
   // carries the photo link from the start, so the manager sees it once it lands.
   function reportPhotoUrl(reportId){ return `${PHOTO_WORKER_URL}/photo/${getFarmSlug()}/${reportId}.jpg`; }
-  function shrinkPhoto(file){
-    return new Promise((resolve, reject)=>{
-      const img = new Image();
-      const src = URL.createObjectURL(file);
-      img.onload = ()=>{
-        URL.revokeObjectURL(src);
-        const encode = (maxSide, q)=> new Promise(res=>{
-          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-          const c = document.createElement('canvas');
-          c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          c.toBlob(b=> res(b), 'image/jpeg', q);
-        });
-        (async ()=>{
-          let blob = await encode(1280, 0.72);
-          if(blob && blob.size > 600 * 1024) blob = await encode(1024, 0.6);
-          if(blob && blob.size > 780 * 1024) blob = await encode(800, 0.5);
-          blob ? resolve(blob) : reject(new Error('could not shrink photo'));
-        })();
-      };
-      img.onerror = ()=>{ URL.revokeObjectURL(src); reject(new Error('could not read photo')); };
-      img.src = src;
-    });
-  }
   function photoDb(){
     return new Promise((resolve, reject)=>{
       const req = indexedDB.open('cluckwise-viewer-photos', 1);
@@ -3278,81 +3044,52 @@
       tx.onerror = ()=>{ db.close(); reject(tx.error); };
     });
   }
-  async function queueReportPhoto(reportId, url, file){
-    try{
-      const blob = await shrinkPhoto(file);
-      await photoStore('readwrite', st=> st.put({ id: reportId, url, blob }));
-    }catch(e){ console.warn('Photo not queued', e); }
-    flushReportPhotos();
+  // Sent the moment it is taken. True when the photo server has it; else it waits on this phone.
+  async function sendReportPhoto(id, blob){
+    const url = reportPhotoUrl(id);
+    try{ await photoStore('readwrite', st=> st.put({ id, url, blob })); }
+    catch(e){ // no storage on this phone (private window): send it now, once
+      try{ return (await fetch(url, { method:'PUT', headers:{ 'Content-Type':'image/jpeg' }, body: blob })).ok; }catch(e2){ return false; } }
+    await flushReportPhotos();
+    try{ return !(await photoStore('readonly', st=> st.get(id))); }catch(e){ return false; }
   }
-  let photoFlushInFlight = false;
+  let photoFlushInFlight = null;
   async function flushReportPhotos(){
-    if(photoFlushInFlight || !navigator.onLine || !window.indexedDB) return;
-    photoFlushInFlight = true;
+    if(!navigator.onLine || !window.indexedDB) return;
+    if(photoFlushInFlight) await photoFlushInFlight;   // a second photo taken while the first is on its way goes right after it
+    if(photoFlushInFlight) return photoFlushInFlight;
+    return photoFlushInFlight = flushPhotosNow().finally(()=>{ photoFlushInFlight = null; });
+  }
+  async function flushPhotosNow(){
     try{
       const items = await photoStore('readonly', st=> st.getAll()) || [];
       for(const it of items){
+        let done = false;
         try{
           const res = await fetch(it.url, { method:'PUT', headers:{ 'Content-Type':'image/jpeg' }, body: it.blob });
-          // 409 = already saved; 4xx other than 408/429 won't succeed on retry either
-          if(res.ok || res.status === 409 || (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429)){
-            await photoStore('readwrite', st=> st.delete(it.id));
-          }
-        }catch(e){ /* no signal or server down — keep it for next time */ }
+          // 409 = already saved. Other 4xx won't succeed on a retry either, except signed out (401: it goes once
+          // the phone joins again), slow (408) and busy (429). A 401 used to throw the photo away.
+          done = res.ok || res.status === 409 || (res.status >= 400 && res.status < 500 && ![401, 408, 429].includes(res.status));
+        }catch(e){ /* no signal or server down: keep it for next time, unless it landed and only the answer was lost */
+          try{ done = (await fetch(it.url, { method:'GET', cache:'no-store' })).ok; }catch(e2){} }
+        if(done) await photoStore('readwrite', st=> st.delete(it.id));
       }
     }catch(e){ console.warn('Photo upload failed', e); }
-    finally{ photoFlushInFlight = false; }
   }
 
-  async function submitReportProblem(){
-    if(!ghPath){ showToast(t('connectFirst'), true); return; }
-    const shed = reportLocMode === 'shed' ? ($('#shedInput').value || '').trim() : '';
-    const location = reportLocMode === 'farm' ? ($('#placeInput').value || '').trim().replace(/\s+/g, ' ') : '';
-    const notes = ($('#notesInput').value || '').trim();
-    const createdBy = ($('#nameInput').value || '').trim();
-    const otherText = ($('#otherTypeInput').value || '').trim().replace(/\s+/g, ' ');
-    const problemType = selectedType === 'Other' ? (otherText ? `Other — ${otherText}` : '') : selectedType;
-    const photoFile = pendingPhotoFile;
-
-    if(!(shed || location) || !createdBy || !problemType || !photoFile){
-      showToast(t('fillAllFields'), true);
-      return;
-    }
-    try{ localStorage.setItem('prodplan-viewer-reporter', createdBy); }catch(e){}
-
-    const report = {
-      id: 'rpt-' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now()+'-'+Math.random().toString(16).slice(2))),
-      code: generateReportCode(),
-      createdAt: new Date().toISOString(),
-      createdBy: createdBy,
-      shed: shed,
-      location: location,
-      problemType: problemType,
-      notes: notes,
-      photoUrls: [],
-      status: 'Open',
-      updatedAt: new Date().toISOString(),
-      resolvedAt: null,
-      managerNotes: '',
-      resolutionNotes: '',
-      urgent: reportUrgent
-    };
-
-    report.photoUrls = [reportPhotoUrl(report.id)];
-    queueReportPhoto(report.id, report.photoUrls[0], photoFile);
+  // d: what the form collected (js/reportform.js). Its photos are already on their way.
+  function submitReportProblem(d){
+    if(!ghPath) return { ok: false, error: t('connectFirst') };
+    try{ localStorage.setItem('prodplan-viewer-reporter', d.createdBy); }catch(e){}
+    const now = new Date().toISOString();
+    const report = { id: d.id, code: generateReportCode(), createdAt: now, createdBy: d.createdBy, shed: d.shed, location: d.location, problemType: d.problemType, notes: d.notes,
+      photoUrls: d.photoIds.map(reportPhotoUrl), status: 'Open', updatedAt: now, resolvedAt: null, managerNotes: '', resolutionNotes: '', urgent: d.urgent };
+    if(d.spot) report.spot = d.spot;
     reports.unshift(report);
     addPendingReport(report);
-    if(window.FarmNotify && ghFarmName) FarmNotify.send(ghFarmName, 'worker', [{ type:'report', urgent: !!report.urgent, id: report.id, title: problemType, shed: shed ? 'Shed ' + shed : location, by: createdBy }], createdBy);
-
-    closeOverlays();
-
+    if(window.FarmNotify && ghFarmName) FarmNotify.send(ghFarmName, 'worker', [{ type:'report', urgent: !!report.urgent, id: report.id, title: report.problemType, shed: report.shed ? 'Shed ' + report.shed : report.location, by: report.createdBy }], report.createdBy);
     flushPendingReports();
-
-    if(navigator.onLine){
-      showToast(t('reportSubmitted'));
-    } else {
-      showToast(t('reportSavedOffline'));
-    }
+    return { ok: true };
   }
 
   // ---------- Task rendering ----------
@@ -3413,7 +3150,7 @@
       const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.src = tPh[0];
       img.addEventListener('error', ()=> b.replaceWith(ic));
       b.appendChild(img);
-      b.addEventListener('click', (e)=>{ e.stopPropagation(); openMaintPhoto(tPh[0]); });
+      b.addEventListener('click', (e)=>{ e.stopPropagation(); openMaintPhoto(tPh); });
       ic.replaceWith(b);
     }
     card.querySelector('.task-name').textContent = tk.name;
@@ -4382,7 +4119,7 @@
       img.addEventListener('error', ()=>{ img.remove(); ph.classList.add('nophoto'); });
       ph.prepend(img);
       if(photos.length > 1){ const n = document.createElement('span'); n.className = 'mtt-ph-n'; n.textContent = photos.length; ph.appendChild(n); }
-      ph.addEventListener('click', ()=>{ if(!ph.classList.contains('nophoto')) openMaintPhoto(photos[0]); });
+      ph.addEventListener('click', ()=>{ if(!ph.classList.contains('nophoto')) openMaintPhoto(photos); });
     } else { ph.disabled = true; ph.setAttribute('aria-hidden', 'true'); }
     el.querySelector('.mtt-type').textContent = (r.urgent && !done ? '🔥 ' : '') + (String(r.problemType || '').replace(/^Other\s*—\s*/i, '').trim() || t('mcJob'));
     const place = [r.shed ? `${t('bpShed')} ${r.shed}` : '', r.location || ''].filter(Boolean).join(' · ');
@@ -4434,9 +4171,11 @@
     }
   }
   $('#mttBack').addEventListener('click', ()=> closeMaintPage());
-  function openMaintPhoto(url){ const v = $('#mttPhotoView'); v.querySelector('img').src = url; v.hidden = false; }
+  let mttPhotos = [], mttAt = 0;
+  function openMaintPhoto(urls){ mttPhotos = [].concat(urls); mttAt = 0; showMaintPhoto(); $('#mttPhotoView').hidden = false; }
+  function showMaintPhoto(){ $('#mttPhotoView').querySelector('img').src = mttPhotos[mttAt]; $('#mttPhotoN').textContent = mttPhotos.length > 1 ? `${mttAt + 1} / ${mttPhotos.length}` : ''; }
   function closeMaintPhoto(){ const v = $('#mttPhotoView'); if(v && !v.hidden){ v.hidden = true; v.querySelector('img').removeAttribute('src'); } }
-  $('#mttPhotoView').addEventListener('click', closeMaintPhoto);
+  $('#mttPhotoView').addEventListener('click', e=>{ if(e.target.tagName === 'IMG' && mttAt < mttPhotos.length - 1){ mttAt++; showMaintPhoto(); } else closeMaintPhoto(); });
   document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') closeMaintPhoto(); });
 
   // Feed off before the catch: the days come from the manager's Production (settings.feedOff)
@@ -4489,7 +4228,7 @@
   // ---------- Overlays / sheets ----------
   function openSheet(sel){ $(sel).classList.add('open'); $('#scrim').classList.add('show'); }
   function closeOverlays(){
-    ['#settingsSheet','#overdueTransferModal','#reportProblemSheet','#wxSheet','#issuesSheet'].forEach(sel=>{
+    ['#settingsSheet','#overdueTransferModal','#wxSheet','#issuesSheet'].forEach(sel=>{
       const el = $(sel); if(el) el.classList.remove('open');
     });
     $('#scrim').classList.remove('show');
@@ -4505,58 +4244,10 @@
 
   // ---------- Report Problem wiring ----------
   $('#reportProblemBtn').addEventListener('click', openReportProblem);
-  $('#closeReportProblem').addEventListener('click', closeOverlays);
   $('#closeWxSheet').addEventListener('click', closeOverlays);
   $('#dcPrev').addEventListener('click', ()=> shiftAgendaDay(-1));
   $('#dcNext').addEventListener('click', ()=> shiftAgendaDay(1));
   $('#dcToday').addEventListener('click', ()=> goAgendaDay(dateKey(new Date())));
-  $('#photoCapture').addEventListener('click', (e)=>{
-    if(e.target.closest('#photoRetake')) return;
-    if(pendingPhotoFile) return;
-    $('#photoInput').click();
-  });
-  $('#photoInput').addEventListener('change', (e)=>{
-    const file = e.target.files && e.target.files[0];
-    if(file) handlePhotoSelected(file);
-  });
-  $('#photoRetake').addEventListener('click', (e)=>{
-    e.stopPropagation();
-    pendingPhotoFile = null;
-    const preview = $('#photoPreview');
-    preview.hidden = true; preview.removeAttribute('src');
-    $('#photoCaptureEmpty').hidden = false;
-    $('#photoRetake').hidden = true;
-    $('#photoCapture').classList.remove('has-photo');
-    $('#photoInput').value = '';
-    updateSubmitState();
-  });
-  $('#typeGrid').addEventListener('click', (e)=>{
-    const btn = e.target.closest('.type-btn');
-    if(!btn) return;
-    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('selected'));
-    if(selectedType === btn.dataset.type){
-      selectedType = null;
-    } else {
-      selectedType = btn.dataset.type;
-      btn.classList.add('selected');
-    }
-    const oi = $('#otherTypeInput'); oi.hidden = selectedType !== 'Other';
-    if(!oi.hidden) oi.focus();
-    updateSubmitState();
-  });
-  $('#shedInput').addEventListener('input', updateSubmitState);
-  document.querySelectorAll('.loc-opt').forEach(b=> b.addEventListener('click', ()=>{ setReportLocMode(b.dataset.loc); (reportLocMode === 'shed' ? $('#shedInput') : $('#placeInput')).focus(); }));
-  $('#placeChips').addEventListener('click', (e)=>{
-    const c = e.target.closest('.loc-chip'); if(!c) return;
-    $('#placeInput').value = c.dataset.place;
-    renderPlaceChips(); updateSubmitState();
-  });
-  $('#placeInput').addEventListener('input', ()=>{ renderPlaceChips(); updateSubmitState(); });
-  $('#notesInput').addEventListener('input', updateSubmitState);
-  $('#otherTypeInput').addEventListener('input', updateSubmitState);
-  document.querySelectorAll('.urg-seg .loc-opt').forEach(b=> b.addEventListener('click', ()=> setReportUrgent(b.dataset.urgent === '1')));
-  $('#nameInput').addEventListener('input', updateSubmitState);
-  $('#submitReportBtn').addEventListener('click', submitReportProblem);
 
   // ---------- Settings wiring ----------
   $('#setFontSize').addEventListener('change', (e)=>{ settings.fontSize=e.target.value; applySettings(); saveLocalPrefs(); });

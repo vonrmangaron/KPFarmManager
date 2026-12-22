@@ -139,6 +139,22 @@ document.addEventListener('click',e=>{
   if(pwSection!=='tasks'||!e.target.closest)return;
   const b=e.target.closest('#pwRail [data-tab],#pwRail [data-pw-panel]');if(b)openProductionSection();
 },true);
+// ── Report a problem from ProdWise's bottom bar (2026-12-23, js/reportform.js) ──
+// The form opens at once, as the camera only opens during the tap; Tasks, loaded behind it, keeps the report and its photos.
+// On a pair's page its two sheds are offered first.
+function pwTasksReport(){try{const r=cwFrame&&cwFrame.contentWindow&&cwFrame.contentWindow.__cwReport;return r&&r.ready()?r:null;}catch(e){return null;}}
+function pwTasksReportReady(){
+  return new Promise(res=>{const now=pwTasksReport();if(now){res(now);return;}
+    pwEnsureTasksFrame();let n=0;const t=setInterval(()=>{const r=pwTasksReport();if(r||++n>150){clearInterval(t);res(r);}},200);});
+}
+function openReportForm(){
+  if(!syncFarmName){showToast('Connect to your farm first.',true);return;}
+  const via=k=>(...a)=>pwTasksReportReady().then(r=>r?r.opts()[k](...a):k==='onSave'?{ok:false,error:'Tasks could not load. Check the signal, then tap Send again.'}:false);
+  const g=/^g([1-4])$/.exec(activeTab||''),near=g&&typeof shedsForGroup==='function'?shedsForGroup(Number(g[1])).map(s=>s.id):[];
+  const r=pwTasksReport(),base=()=>({dark:document.body.classList.contains('theme-dark'),onPhoto:via('onPhoto'),onDrop:via('onDrop'),onSave:via('onSave')});
+  PWReport.open(Object.assign({who:'manager',lang:'en',name:'Manager'},r?r.opts():{},base(),{near,sheds:farmData&&farmData.sheds?farmData.sheds.map(s=>s.id):null}));
+  if(!r)pwTasksReportReady().then(x=>{if(x)PWReport.update(Object.assign({},x.opts(),base()));});
+}
 document.addEventListener('click',e=>{
   const w=e.target.closest('[data-ws]');
   if(w){e.preventDefault();w.dataset.ws==='tasks'?openTasksSection():openProductionSection();return;}

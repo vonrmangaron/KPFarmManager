@@ -384,9 +384,8 @@ function renderSidebarBatch() {
     <span class="cb-v">${batch ? 'Batch ' + escapeHtml(String(batch)) : 'No batch number'}<em>${age > 0 ? ` · Day ${age}` : ''}</em></span></span><svg class="cb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
 }
 
-// Mobile bottom nav: Home · Groups · [Silo reading] · Predict · More.
-// Silo reading is the most common on-the-spot task, so it gets the
-// raised centre button.
+// Mobile bottom nav: Home · Sheds · [Silos] · [Report] · Feed · More.
+// Silo reading and Report (2026-12-23) are the on-the-spot jobs, so they get the raised buttons.
 function mobileNavHtml() {
   const tab = (id, label, icon, active) => `<button class="mob-nav-btn${active?' active':''}" data-tab="${escapeAttr(id)}" type="button"${active?' aria-current="page"':''}>
       <span class="mob-nav-pill">${navIcon(icon)}</span>${escapeHtml(label)}
@@ -397,8 +396,11 @@ function mobileNavHtml() {
   return `<div class="mob-nav-inner">
     ${tab('home', 'Home', 'home', activeTab === 'home')}
     ${tab(inGroup ? activeTab : 'g1', 'Sheds', 'grid', inGroup)}
-    <button class="mob-nav-btn mob-nav-silo" id="siloBtnMob" type="button" aria-label="Record silo reading">
-      <span class="mob-nav-fab">${navIcon('silo')}</span>Silo reading
+    <button class="mob-nav-btn mob-nav-silo" id="siloBtnMob" type="button" aria-label="Record silo reading" title="Record silo reading">
+      <span class="mob-nav-fab">${navIcon('silo')}</span>Silos
+    </button>
+    <button class="mob-nav-btn mob-nav-report" id="reportBtnMob" type="button" aria-label="Report a problem" title="Report a problem: opens the camera">
+      <span class="mob-nav-fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Report
     </button>
     <button class="mob-nav-btn" id="feedBtnMob" type="button"><span class="mob-nav-pill">${navIcon('loads')}${summary.needsActual > 0 ? '<span class="mob-nav-dot" aria-hidden="true"></span>' : ''}</span>Feed</button>
     <button class="mob-nav-btn${['history','predictions','dashboard','farmsettings'].includes(activeTab) || activeTab === 'account' ? ' active' : ''}" id="moreBtnMob" type="button" aria-haspopup="dialog">
@@ -1278,7 +1280,8 @@ function render(){
     const sbNav=document.getElementById('sidebarNav');
     if(sbNav)sbNav.innerHTML=sidebarHtml();
     const mobNav=document.getElementById('mobileNav');
-    if(mobNav)mobNav.innerHTML=mobileNavHtml();
+    // only when it changed: a refresh in the middle of a tap used to replace the button and lose the tap (2026-12-23)
+    if(mobNav){const nh=mobileNavHtml();if(mobNav._html!==nh){mobNav.innerHTML=nh;mobNav._html=nh;}}
     if(moreSheetOpen)renderMoreSheet();
     renderSyncPill();
     renderSidebarBatch();

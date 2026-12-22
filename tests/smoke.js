@@ -1374,6 +1374,21 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   if(process.env.MB_SHOT&&c)fs.writeFileSync(process.env.MB_SHOT,`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:24px;width:980px}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${c.html}<table class="sc-rt"><tbody>${c.row}</tbody></table></section></body></html>`);
 }
 
+console.log('50. Report form (2026-12-23)');
+{ try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','reportform.js'),'utf8'),ctx,{filename:'reportform.js'});passed++;}catch(e){failed++;console.log('  ✗ reportform.js:',e.message);}
+  const r=run('reportform',`(()=>{const R=PWReport,at=(p,x,y,f)=>R.spotText(R.spotAt(p,x,y,f),'en'),shape=o=>Object.keys(o).sort().map(k=>typeof o[k]==='object'?k+'{'+shape(o[k])+'}':k).join();
+    return {spots:[at('feed',202,350),at('water',270,100,true),at('fan',306,289),at('fan',52,289,true),at('fan',212,452),at('pad',50,90),at('pop',300,260),at('range',350,400),at(null,258,455),at(null,100,455,true),at('heat',300,200),at(null,120,120),at('door',190,430)].join('|'),
+      langs:R.langs.map(l=>shape(R.words[l])),types:R.TYPES.every(t=>t.name&&(t.rt==='task'||t.rt==='repair')&&R.words.en.ty[t.id]),place:[R.savedPlace({shed:'3'}),R.savedPlace({loc:'silos2'}),R.savedPlace({loc:'allSheds'}),R.savedPlace({loc:'elsewhere'}),R.savedPlace({loc:'gen'})].join('|'),
+      map:R.mapHtml({shed:'4',spot:R.spotAt('fan',52,351,true)},{dark:true}),none:R.mapHtml({shed:'',location:'Office'})+R.mapHtml({shed:'3'})};})()`);
+  ok(r&&r.spots==='Feeder line 3, rear|Water line 5, front|Tunnel fan TF1|Tunnel fan TF1|Tunnel fan TF6|Left cool pads|Right pop doors, middle|Right range, rear|Control room|Control room|Heater H4|Inside, front left|Rear door','tapping the shed names the right part, mirrored sheds too: '+(r&&r.spots));
+  ok(r&&r.langs.length===4&&r.langs.every(x=>x===r.langs[0]),'every language has every word of the form');
+  ok(r&&r.types&&r.place==='|Silos 4 to 6|All sheds|Around the farm|Generator shed','problems and places are saved in English');
+  ok(r&&/TF3/.test(r.map)&&/#F0A21A/.test(r.map)&&!/undefined|NaN/.test(r.map)&&r.none==='','the report page draws the spot, and nothing when there is none');
+  const crew=fs.readFileSync(path.join(ROOT,'cluckwise','viewer.html'),'utf8'),tasksH=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8');
+  ok([crew,tasksH].every(h=>/js\/reportform\.js/.test(h)&&/\[401, 408, 429\]/.test(h)&&!/submitReportBtn|nrSaveBtn/.test(h)),'both apps use the one form, and a signed-out phone keeps its photos');
+  ok(['sw.js','cluckwise/sw.js'].every(f=>/js\/reportform\.js/.test(fs.readFileSync(path.join(ROOT,f),'utf8')))&&/reportform/.test(fs.readFileSync(path.join(ROOT,'js','tasksinline.js'),'utf8')),'the form is saved for use with no signal');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
