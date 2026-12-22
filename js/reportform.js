@@ -69,10 +69,11 @@
   // Sheds in a pair mirror each other: drawn as the panel shows it (control room on the right), flipped for even sheds.
   function layout(part, flip){
     const m = x=> flip ? 358 - x : x, o = (k, sp, x, y, w, h, t)=> ({ k, sp, x: m(x), y, w, h, t });
-    const line = (k, x0, c)=> Array.from({ length: c }, (_, i)=> ({ k, i: i + 1, x: x0 + i * 46 }));
+    // 4 feeder and 6 water lines (the user, 2026-12-23), each feeder line between two water lines
+    const line = (k, xs)=> xs.map((x, i)=> ({ k, i: i + 1, x }));
     const fan = (sp, x, y, t)=> o('fan', sp, x, y, x === 52 || x === 306 ? 32 : 27, 25, t), heat = (n, x, y, w)=> o('heat', { k:'heat', i:'H' + n }, x, y, w, 25, 'H' + n);
     const S = v=> flip ? (v === 'L' ? 'R' : 'L') : v;
-    return { m, part, F: line('feed', 110, 4), W: line('water', 87, 5), O: [
+    return { m, part, F: line('feed', [103, 145, 213, 255]), W: line('water', [82, 124, 166, 192, 234, 276]), O: [
       fan({ k:'stf' }, 98, 36, 'ST'), fan({ k:'sf', i:1 }, 224, 36, 'F1'), fan({ k:'sf', i:2 }, 52, 134, 'F2'), fan({ k:'sr', i:1 }, 52, 250, 'R1'), fan({ k:'str' }, 166, 450, 'ST'),
       ...[1,2,3,4,5].map(i=> fan({ k:'tf', i:'TF' + i }, 306, 289 + (i - 1) * 31, 'TF' + i)), fan({ k:'tf', i:'TF6' }, 212, 450, 'TF6'),
       ...[7,8,9].map((n, i)=> fan({ k:'tf', i:'TF' + n }, 138 - i * 28, 450, 'TF' + n)), ...[10,11,12,13].map((n, i)=> fan({ k:'tf', i:'TF' + n }, 52, 413 - i * 31, 'TF' + n)),
@@ -104,7 +105,7 @@
     g += R(179, 243, 215, 371, `fill="${c.floor}" stroke="${c.wall}" stroke-width="3"`) + R(Y.m(258), 451, 58, 41, `fill="${c.floor}" stroke="${c.wall}" stroke-width="3"`) + `<text x="${Y.m(258)}" y="455" font-size="12" fill="${c.tx}" ${FT}>${esc(w.control)}</text>`;
     g += tri.map(y=> [70, 288].map(x=> R(x, y, 7, 22, `rx="2" fill="${COL.pop}" opacity="${op('pop')}"`)).join('')).join('');
     const lines = a=> a.map(l=> { const on = sp && sp.k === l.k && sp.i === l.i;
-      return R(l.x, 243, on ? 10 : 5, 354, `rx="2.5" fill="${COL[l.k]}" opacity="${op(l.k)}"`) + (part === l.k ? `<g${tap ? ` class="rf-hit" tabindex="0" role="button" data-rf-at="${l.x},243"` : ''}><title>${esc(spotText({ k:l.k, i:l.i, d:'m' }, lang).replace(/,[^,]*$/, ''))}</title>${R(l.x, 78, 28, 26, `rx="13" fill="${COL[l.k]}"`)}<text x="${l.x}" y="83" font-size="14" fill="#fff" ${FT}>${l.i}</text></g>` : ''); }).join('');
+      return R(l.x, 243, on ? 10 : 5, 354, `rx="2.5" fill="${COL[l.k]}" opacity="${op(l.k)}"`) + (part === l.k ? `<g${tap ? ` class="rf-hit" tabindex="0" role="button" data-rf-at="${l.x},243"` : ''}><title>${esc(spotText({ k:l.k, i:l.i, d:'m' }, lang).replace(/,[^,]*$/, ''))}</title>${R(l.x, 78, 24, 26, `rx="12" fill="${COL[l.k]}"`)}<text x="${l.x}" y="83" font-size="14" fill="#fff" ${FT}>${l.i}</text></g>` : ''); }).join('');
     g += part === 'feed' ? lines(Y.W) + lines(Y.F) : lines(Y.F) + lines(Y.W);
     g += Y.O.map(b=> { const on = sp && sp.k === b.sp.k && sp.i === b.sp.i && sp.s === b.sp.s, want = part === b.k;
       return `<g opacity="${op(b.k)}"${tap && want ? ` class="rf-hit" tabindex="0" role="button" data-rf-at="${b.x},${b.y}"` : ''}><title>${esc(spotText(b.sp, lang))}</title>${R(b.x, b.y, b.w, b.h, `rx="5" fill="${on ? '#F0A21A' : COL[b.k]}"`)}${b.t && (want || !part) ? `<text x="${b.x}" y="${b.y + 4}" font-size="12" fill="${on ? '#16191B' : '#fff'}" ${FT}>${b.t}</text>` : ''}</g>`; }).join('');
