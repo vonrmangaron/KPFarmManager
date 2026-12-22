@@ -1829,7 +1829,9 @@ function confirmExact60(load){
 }
 // Un-ticked to fix a docket and ticked again within 30 minutes: the same truck, so its first Received time and the
 // reading's own answer come back (2026-12-22, see readingMustHoldDayLoad)
-const RETICK_MS=30*60000,untickedLoads={};
+const RETICK_MS=30*60000,UNTICK_KEY='prodwise_unticked_v1';
+const untickedLoads=(()=>{try{const v=JSON.parse(localStorage.getItem(UNTICK_KEY)||'null');return v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([,x])=>x&&Array.isArray(x.answers)&&Date.now()-x.at<RETICK_MS)):{};}catch(e){return {};}})();
+function saveUnticked(){try{localStorage.setItem(UNTICK_KEY,JSON.stringify(untickedLoads));}catch(e){}}   // kept if the app is closed in between
 function toggleLoadReceived(id){
   const load=farmLoads.find(l=>l.id===id);if(!load)return;
   const on=!loadReceived(load);
@@ -1856,9 +1858,9 @@ function toggleLoadReceived(id){
     [1,2,3,4].forEach(g=>{if(!(Number(load.splitKg&&load.splitKg[g])>0))return;const r=(siloData[g]&&siloData[g].readings||[]).find(x=>x.date===iso(load.date));if(r&&readingIsMorning(r)){untickedLoads[id].answers.push({g,date:r.date,was:r.deliveryIn});r.deliveryIn=false;touched=true;}});
     if(touched){saveSiloData();if(typeof scheduleRender==='function')scheduleRender(60);}
   }
-  saveFarmLoads();schedulePush();
+  saveUnticked();saveFarmLoads();schedulePush();
   renderLoadsModalBody();updateLoadsDot();
-  showToast(load.received?`Load on ${fmtShort(load.date)} marked received.`:`Load on ${fmtShort(load.date)} marked not received.`);
+  showToast(load.received?`Load on ${fmtShort(load.date)} marked received.`:`Load on ${fmtShort(load.date)} marked not received. To fix a docket or weight, just type over it: no need to un-tick.`);
 }
 function handleLoadDocketBlur(inp){
   const load=farmLoads.find(l=>l.id===inp.dataset.loadDocket);if(!load)return;

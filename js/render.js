@@ -737,6 +737,7 @@ function computeFarmAlerts() {
       if (age >= FEED_READING_STALE_DAYS) alerts.push({ kind: 'warn', msg: `<strong>${pairLabel(g)}</strong> — Read the silos. Last reading was ${age} days ago.`, tab: 'g'+g, feedGroup: g });
     });
     // Starter silo for the next batch must be empty by clean-out
+    [1,2,3,4].forEach(g => { const w = dayLoadAnswerDoubt(g); if (w) alerts.push({ kind: 'warn', loadAnswer: true, msg: `<strong>${pairLabel(g)}</strong> — Check today's silo reading. The app counts the ${fmtFeed(w.kg, 0)} load as ${w.isIn ? 'already in' : 'not in yet'}, but the rings fit better if it was ${w.isIn ? 'not in yet' : 'already in'}. If that's wrong, change it in Silo reading, Morning.`, tab: 'g'+g, feedGroup: g }); });
     [1,2,3,4].forEach(g => { starterAlerts(g).forEach(a => alerts.push(a)); });
   }
   // A truck whose day has passed but isn't ticked Received (2026-12-04). The silo forecast already counts

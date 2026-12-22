@@ -605,14 +605,34 @@ pending.push(Promise.all(pending.slice()).then(()=>{
     const t0=L.receivedAt;toggleLoadReceived(L.id);const off=rd.deliveryIn===false;toggleLoadReceived(L.id);
     const back=off&&L.received===true&&rd.deliveryIn===true&&L.receivedAt===t0;
     toggleLoadReceived(L.id);untickedLoads[L.id].at-=31*60000;toggleLoadReceived(L.id);const late=rd.deliveryIn===false&&L.receivedAt!==t0;
+    // 5. every way of correcting a received load leaves total feed and stock as they were
+    L.received=true;L.receivedAt=ago(8);L.actualKg=59840;
+    rd=set([{date:dd(-1),silo1Rings:null,silo2Rings:null,silo3Rings:0,time:'am',at:ago(24)}],{date:ti,silo1Rings:null,silo2Rings:0,silo3Rings:4,time:'am',at:ago(7)});
+    const cur=()=>farmLoads.find(l=>l.id==='T29b'),snap=()=>Math.round(computeFarmTotals().totalFeed)+'|'+Math.round(currentBalanceKg(g)),base=snap(),bad=[];
+    const chk=n=>{if(snap()!==base)bad.push(n+' '+snap()+' vs '+base);};
+    toggleLoadReceived('T29b');cur().docket='FIXED';toggleLoadReceived('T29b');chk('untick, docket, tick');
+    toggleLoadReceived('T29b');untickedLoads.T29b.at-=2*3600e3;toggleLoadReceived('T29b');chk('ticked again 2 h later');
+    saveLoad({...cur(),plannedKg:60000,docket:'ED'});chk('load editor');
+    toggleLoadReceived('T29b');saveLoad({...cur(),docket:'ED2'});toggleLoadReceived('T29b');chk('untick, editor, tick');
+    // 6. the editor keeps the Received time: a truck after the reading stays after it
+    delete rd.deliveryIn;rd.silo3Rings=5;rd.silo2Rings=4;siloData[g].readings=siloData[g].readings.filter(x=>x===rd||x.date<dd(-1));cur().receivedAt=ago(1);const b4=readingIncludesDayDelivery(rd,g);
+    saveLoad({...cur(),docket:'ED3'});const editor=b4===false&&readingIncludesDayDelivery(rd,g)===false&&!!cur().receivedAt;
+    // 7. the safety net: a wrong answer asks, the right one doesn't
+    farmLoads=farmLoads.filter(l=>l.id!=='T29c').concat([{id:'T29c',date:addDays(today,-1),feedType:'withdrawal',plannedKg:30000,splitKg:{1:0,2:30000,3:0,4:0},actualKg:30000,received:true,docket:'c',note:'',siloFor:{},createdAt:ago(48)}]);
+    rd=set([{date:dd(-2),silo1Rings:null,silo2Rings:null,silo3Rings:0,time:'pm',at:ago(40)}],{date:ti,silo1Rings:null,silo2Rings:4,silo3Rings:5,time:'am',deliveryIn:false,at:ago(9)});
+    const d1=dayLoadAnswerDoubt(g),al=computeFarmAlerts().filter(a=>a.loadAnswer);rd.deliveryIn=true;const d2=dayLoadAnswerDoubt(g);
+    const net=!!d1&&!d1.isIn&&al.length===1&&/not in yet/.test(al[0].msg)&&!d2;
     siloData[g].readings=keepR;farmLoads=keepL;
-    return {must,sheet:/already in\\. The app doesn/.test(h)&&/data-val="0"[^>]*disabled/.test(h)&&!/data-val="1"[^>]*disabled/.test(h),stays,unread,back,late};
+    return {bad,editor,net,msg:al[0]&&al[0].msg,must,sheet:/already in\\. The app doesn/.test(h)&&/data-val="0"[^>]*disabled/.test(h)&&!/data-val="1"[^>]*disabled/.test(h),stays,unread,back,late};
   })()`);
   ok(r&&r.must,'silos went up by a load since the last reading: it is in, even marked No');
   ok(r&&r.sheet,'the reading sheet says why and locks No');
   ok(r&&r.stays&&r.unread,'silos that didn\'t rise, or weren\'t read last time, keep the answer');
   ok(r&&r.back,'un-tick + tick again brings back the answer and the Received time');
   ok(r&&r.late,'ticked again much later counts as a new arrival');
+  ok(r&&!r.bad.length,'correcting a received load never moves total feed or silo stock'+(r&&r.bad.length?': '+r.bad.join('; '):''));
+  ok(r&&r.editor,'the load editor keeps the Received time');
+  ok(r&&r.net,'an answer that doesn\'t fit the rings asks to be checked; the right one doesn\'t ('+(r&&r.msg)+')');
 }
 
 {

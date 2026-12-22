@@ -159,6 +159,22 @@ function readingMustHoldDayLoad(r,g){
   try{for(let d=readingIsMorning(prev)?pd:addDays(pd,1);d<D;d=addDays(d,1))eat+=groupDailyFeedOn(sheds,d)||0;}catch(e){return false;}
   return sk(r)-Math.max(0,sk(prev)-eat)>=Math.max(20000,dayKg/2);
 }
+// Safety net (2026-12-22, the user: 'make sure we dont get that bug again'): today's morning reading against what the
+// last reading leads to, with the load counted as it is now and the other way round. Off by 30 t or more now, and at
+// least twice as close the other way → ask the manager to check. Readings are in 8 t rings and wander up to ~40 t, so
+// it only asks; nothing is changed. → null or { kg, isIn }
+function dayLoadAnswerDoubt(g){
+  const D=dateOnly(new Date()),t=iso(D);
+  const rs=readingsSorted(g).filter(x=>x.date<=t&&[1,2,3].some(n=>x['silo'+n+'Rings']!=null&&x['silo'+n+'Rings']!==''));
+  const r=rs[rs.length-1],prev=rs[rs.length-2];if(!r||!prev||r.date!==t||!readingIsMorning(r))return null;
+  const kg=pairLoadsOn(g,t).reduce((s,l)=>s+loadKgToPairBefore(l,g),0);if(!(kg>0))return null;
+  const pd=dateOnly(prev.date);if(daysBetween(pd,D)>3)return null;
+  const sheds=shedsForGroup(g);let e=readingTotalKg(prev);
+  if(readingIsMorning(prev))e+=(readingIncludesDayDelivery(prev,g)?0:deliveriesKgOn(g,pd))-groupDailyFeedOn(sheds,pd);
+  for(let d=addDays(pd,1);d<D;d=addDays(d,1))e+=deliveriesKgOn(g,d)-groupDailyFeedOn(sheds,d);
+  const isIn=readingIncludesDayDelivery(r,g),off=inn=>Math.abs(readingTotalKg(r)-Math.max(0,e+(inn?kg:0)));
+  return off(isIn)>=30000&&off(!isIn)<=off(isIn)/2?{kg,isIn}:null;
+}
 // Held silos of a reading: its own Held marks, else carried from the last reading that set them — until the
 // pair's first Finisher load after that (the leftover is opened then) — and only while they still hold feed.
 function heldSilosOf(g,r){

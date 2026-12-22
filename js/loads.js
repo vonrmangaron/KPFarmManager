@@ -244,6 +244,9 @@ function saveLoad(data){
   const idx=farmLoads.findIndex(l=>l.id===id);
   const rec=typeof data.received==='boolean'?data.received:(idx>=0&&typeof farmLoads[idx].received==='boolean'?farmLoads[idx].received:undefined);
   if(typeof rec==='boolean')payload.received=rec;
+  // An edit keeps when the truck was ticked in (2026-12-22): without it a load that came after the reading counted as in it
+  const was=idx>=0?farmLoads[idx]:null;
+  if(rec===true&&was&&was.receivedAt&&was.date&&iso(was.date)===iso(dateObj))payload.receivedAt=was.receivedAt;
   if(idx>=0)farmLoads[idx]=payload;else farmLoads.push(payload);
   saveFarmLoads();schedulePush();
   return payload;
