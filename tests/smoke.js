@@ -283,6 +283,30 @@ const kr=run('kill sheet display',`(()=>{
 })()`);
 if(kr){ok(kr.al===1,'reminder only for the past pickup still on est. weight');ok(kr.kill,'pickup day shows the kill-sheet weight');ok(kr.est,'estimated pickup shows Est');}
 
+const ea=run('app estimate vs plant',`(()=>{
+  const T=dateOnly(new Date()),sh=farmData.sheds[2],keep={p:sh.pickups,t:sh.targetCurve},pl=dateOnly(sh.placementDate),D=n=>addDays(pl,n),r={};
+  const kg=()=>{gompertzCache=new Map();const f=forecastWeightModeAware(sh,D(30));return f&&f.kg;};
+  try{sh.targetCurve={7:.19,14:.48,21:.95,28:1.5};
+    // kept: the estimate stays when the kill sheet goes in, through a save and a cloud copy
+    sh.pickups=[{date:D(30),birds:5000,isFinal:false,totalWeightKg:1,source:'manual',weightEstimated:true}];gompertzCache=new Map();
+    refreshEstimatedPickupWeights(sh);const e=sh.pickups[0].estKg;r.est=e>0&&Math.abs(e-estimatedPickupWeight(sh,D(30)))<0.001;
+    const wait=pickupEstimateInfo(sh,sh.pickups[0]);r.wait=wait.pct===null;
+    setPickupAvgWeight(3,iso(D(30)),String(e/1.04));const p=sh.pickups[0],i=pickupEstimateInfo(sh,p);
+    r.kept=p.estKg===e&&!p.weightEstimated&&Math.abs(i.pct-4)<0.05&&i.kept;
+    const g0=localStorage.getItem;try{localStorage.getItem=k=>k===STORAGE_KEY?JSON.stringify(farmData):null;r.saved=loadState().sheds[2].pickups[0].estKg===e;}finally{localStorage.getItem=g0;}r.cloud=farmDataForCloud().sheds[2].pickups[0].estKg===e;
+    dailyRangeState={mode:'cycle',start:28,end:32};const h=renderDailyPerformance(sh);r.html=/App vs plant/.test(h)&&/\\+4\\.0%/.test(h)&&/w-off am/.test(h)&&!/undefined|NaN/.test(h);globalThis.__dt=h;
+    // not kept (older pickup): worked out without this or later weights
+    const bk=x=>{sh.pickups=[{date:D(30),birds:5000,totalWeightKg:5000*x},{date:D(31),birds:4000,totalWeightKg:4000*x}];gompertzCache=new Map();return pickupEstimateInfo(sh,sh.pickups[0]);};
+    const a=bk(1.2),b=bk(2.4);r.back=!a.kept&&a.kg>0&&a.kg===b.kg&&a.pct>b.pct;
+    const c0=gompertzCache;pickupEstimateInfo(sh,sh.pickups[1]);r.cache=gompertzCache===c0;
+    sh.pickups=[];const plain=kg();sh.pickups=[{date:D(30),birds:5000,totalWeightKg:9000,estKg:9.9}];r.display=Math.abs(kg()-(()=>{delete sh.pickups[0].estKg;return kg();})())<1e-9;
+  }finally{sh.pickups=keep.p;sh.targetCurve=keep.t;gompertzCache=new Map();dailyRangeState={...DEFAULT_DAILY_RANGE};saveState();}
+  return r;})()`);
+if(ea){ok(ea.est&&ea.wait,'an estimated pickup keeps the app estimate and waits for the plant');ok(ea.kept&&ea.saved&&ea.cloud,'the estimate stays when the kill sheet goes in, on this device and in the cloud');
+  ok(ea.html,'daily table: app estimate and how far off it was');ok(ea.back,'an older pickup: worked out without its own or later weights');ok(ea.cache&&ea.display,'display only: no forecast changes');
+  if(!Object.values(ea).every(Boolean))console.log(ea);
+  if(process.env.DT_SHOT)fs.writeFileSync(process.env.DT_SHOT,`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body style="background:var(--surface)">${run('dt','__dt')}</body></html>`);}
+
 console.log('17. Sync merge: a stale device never overwrites newer work');
 const mg=run('sync merge',`(()=>{
   const base={farmData:{sheds:[{id:1,pickups:[{date:'2026-10-02',birds:4230}]}]},siloData:{1:{readings:[{date:'2026-10-06',silo1Rings:3}]}},farmLoads:[{id:'L1',plannedKg:60000},{id:'L3',plannedKg:30000}],predictions:{starterSilo:{1:null,2:null},siloConfidencePct:90,projectionLog:[{d:'2026-10-06',feed:1}]}};

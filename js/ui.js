@@ -754,12 +754,47 @@ function estimatedPickupWeight(shed,dateObj){const e=dateObj?currentShedWeightEs
 // Logged pickups saved with an estimated weight follow the latest curve: when a
 // real weighing arrives (e.g. day 31), a later est. pickup (day 35) re-projects
 // from it. Birds stay; only the estimated total/average moves.
+// The app's own estimate is kept on the pickup (estKg, kg a bird) until the kill sheet comes in, and stays there after, so the
+// daily table can show how close it was (2026-12-22). Display only: nothing is worked out from it. A last pickup counts the
+// "last pickup heavier" setting, as the clean-out weight does.
+const estWithUplift=(kg,fin)=>kg>0?Number((kg*(fin?finalUpliftFactor():1)).toFixed(3)):null;
+function keepPickupEstimate(shed,p){   // call before a kill-sheet weight goes in
+  if(!p||p.estKg>0||(!p.weightEstimated&&Number(p.totalWeightKg)>0))return;
+  const k=estWithUplift(estimatedPickupWeight(shed,dateOnly(p.date)),p.isFinal);if(k)p.estKg=k;
+}
+// For a pickup weighed before the app kept it: worked out again from only what was known before that day
+const estBackCache=new Map();
+function backEstimate(shed,p){
+  const D=dateOnly(p.date),age=pickupAge(shed,p);if(!shed.placementDate||!(age>0))return null;
+  const key=shed.id+'|'+iso(D)+'|'+finalUpliftFactor()+'|'+currentBiasFactor()+'|'+JSON.stringify(farmData.sheds.map(s=>[s.placementDate&&iso(s.placementDate),s.targetCurve,s.chickWeightKg,s.scaleOverride,(s.inYardSamples||[]).map(x=>[x.date&&iso(x.date),x.ageOverride,x.avgWeightKg]),(s.pickups||[]).map(x=>[iso(x.date),x.birds,x.totalWeightKg,x.weightEstimated,x.ageOverride])]));
+  if(estBackCache.has(key))return estBackCache.get(key);
+  if(estBackCache.size>200)estBackCache.clear();
+  const before=s=>{const a=s.placementDate?daysBetween(dateOnly(s.placementDate),D):0;
+    return {...s,pickups:(s.pickups||[]).filter(x=>x.date&&dateOnly(x.date)<D&&!x.weightEstimated),predictedPickups:[],
+      inYardSamples:(s.inYardSamples||[]).filter(x=>x.date&&dateOnly(x.date)<=D),targetCurve:Object.fromEntries(Object.entries(s.targetCurve||{}).map(([d,v])=>[d,Number(d)<=a?v:null]))};};
+  let kg=null;const keep=gompertzCache;
+  try{
+    const me=before(shed);
+    // the scale correction as it stood then: from the kill sheets before that day (2 or more), else today's
+    if(me.scaleOverride==null&&typeof plantScaleRatios==='function'){const r=[];farmData.sheds.forEach(s=>plantScaleRatios(before(s)).forEach(x=>{if(x.ratio>0)r.push(x.ratio);}));if(r.length>=2)me.scaleOverride=Math.max(MIN_BIAS_FACTOR,Math.min(MAX_BIAS_FACTOR,medianOf(r)));}
+    gompertzCache=new Map();const f=forecastWeightModeAware(me,addDays(shed.placementDate,age));kg=f&&f.kg>0?estWithUplift(f.kg,p.isFinal):null;
+  }catch(e){kg=null;}finally{gompertzCache=keep;}
+  estBackCache.set(key,kg);return kg;
+}
+// {kg, kept, plant, pct}: pct + = the app said heavier than the plant; null while the plant weight is still to come
+function pickupEstimateInfo(shed,p){
+  const kept=Number(p.estKg)>0,plant=!p.weightEstimated&&pickupAvgKg(p)>0?pickupAvgKg(p):null;
+  const kg=kept?Number(p.estKg):plant?backEstimate(shed,p):estWithUplift(pickupAvgKg(p),p.isFinal);
+  if(!(kg>0))return null;
+  return {kg,kept,plant,pct:plant?(kg/plant-1)*100:null};
+}
 function refreshEstimatedPickupWeights(shed){
   let changed=false;
   (shed.pickups||[]).forEach(p=>{
     if(!p.weightEstimated||!(Number(p.birds)>0))return;
     const est=estimatedPickupWeight(shed,dateOnly(p.date));if(!(est>0))return;
-    const tot=est*Number(p.birds);
+    const tot=est*Number(p.birds),keepK=estWithUplift(est,p.isFinal);
+    if(!(Math.abs((Number(p.estKg)||0)-keepK)<0.0005)){p.estKg=keepK;changed=true;}
     if(!(p.totalWeightKg>0)||Math.abs(tot-p.totalWeightKg)>0.5){
       if(estMoveWatch&&p.totalWeightKg>0){const from=p.totalWeightKg/Number(p.birds);if(Math.abs(from-est)>=0.0005)estMoveWatch.push({shed:shed.id,date:iso(p.date),from,to:est});}
       p.totalWeightKg=tot;changed=true;}
@@ -911,6 +946,8 @@ function saveManualPickup(){
   const ageOverride=s.ageTouched?age:null;
   const newPickup={date:dateObj,birds:Math.floor(birdsVal),isFinal,variance:null,totalWeightKg:total,totalWeightKgFromExcel:null,totalWeightKgManual:true,source:'manual',ageOverride,weightEstimated:!!s.weightEst};
   if(!shed.pickups)shed.pickups=[];
+  if(s.mode==='add'&&!s.weightEst)keepPickupEstimate(shed,Object.assign(newPickup,{totalWeightKg:null}));
+  newPickup.totalWeightKg=total;
   if(s.mode==='add'){
     if(shed.pickups.length>=MAX_LOGGED_PICKUPS_PER_SHED){showToast(`This shed already has ${MAX_LOGGED_PICKUPS_PER_SHED} pickups.`,true);return;}
     const dup=shed.pickups.find(p=>iso(p.date)===iso(dateObj));
@@ -922,6 +959,8 @@ function saveManualPickup(){
     const idx=shed.pickups.findIndex(p=>iso(p.date)===s.originalDateIso);
     if(idx<0){showToast('Pickup not found.',true);return;}
     const original=shed.pickups[idx];
+    // the estimate stays with the pickup, unless its date moved
+    if(iso(original.date)===iso(dateObj)){keepPickupEstimate(shed,original);if(original.estKg>0)newPickup.estKg=original.estKg;}
     newPickup.source=original.source||'excel';
     newPickup.totalWeightKgFromExcel=original.totalWeightKgFromExcel;
     if(newPickup.source==='manual')newPickup.totalWeightKgManual=true;
@@ -1443,6 +1482,7 @@ function setPickupTotalWeight(shedId,pickupDateIso,value){
   if(!farmData)return;
   const shed=farmData.sheds[shedId-1];if(!shed)return;
   const pickup=(shed.pickups||[]).find(p=>iso(p.date)===pickupDateIso);if(!pickup)return;
+  keepPickupEstimate(shed,pickup);
   const v=String(value).trim();
   if(v===''){pickup.totalWeightKg=null;pickup.totalWeightKgManual=false;pickup.weightEstimated=false;}
   else{const n=Number(v);if(!Number.isFinite(n)||n<=0)return;pickup.totalWeightKg=n;pickup.totalWeightKgManual=true;pickup.weightEstimated=false;if(pickup.totalWeightKgFromExcel==null)pickup.totalWeightKgFromExcel=n;}
@@ -1452,6 +1492,7 @@ function setPickupAvgWeight(shedId,pickupDateIso,value){
   if(!farmData)return;
   const shed=farmData.sheds[shedId-1];if(!shed)return;
   const pickup=(shed.pickups||[]).find(p=>iso(p.date)===pickupDateIso);if(!pickup)return;
+  keepPickupEstimate(shed,pickup);
   const v=String(value).trim();
   if(v===''){pickup.totalWeightKg=null;pickup.totalWeightKgManual=false;pickup.weightEstimated=false;}
   else{const n=Number(v);if(!Number.isFinite(n)||n<=0)return;const birds=Number(pickup.birds)||0;if(birds<=0)return;const total=n*birds;pickup.totalWeightKg=total;pickup.totalWeightKgManual=true;pickup.weightEstimated=false;if(pickup.totalWeightKgFromExcel==null)pickup.totalWeightKgFromExcel=total;}

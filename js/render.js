@@ -2399,7 +2399,7 @@ function renderDailyPerformance(shed){
   else sourceNote=`No readings yet — showing the standard growth curve.`;
   const hasAnyPredicted=effective.some(p=>p.__source==='predicted');
   if(hasAnyPredicted)sourceNote+=` <strong style="color:var(--secondary);">Planned pickups are included in this forecast.</strong>`;
-  return `<div class="pickups-block" id="dailyPerf-${shed.id}" style="margin-top:14px;"><h4>📅 Daily Performance — Actual + AI Forecast <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted);font-size:11px;">· Day ${startDay}–${endDay} of cycle · ⭐ = check day · 📏 = weighed</span></h4><div class="forecast-table-wrap"><table class="pred-daily-table" style="min-width:820px;"><thead><tr><th>Date</th><th class="num">Age</th><th class="num">Live birds</th><th class="num">Weight (kg)</th><th class="num">Standard (kg)</th><th class="num">Days vs Standard</th></tr></thead><tbody>${rows.map(r=>{
+  return `<div class="pickups-block" id="dailyPerf-${shed.id}" style="margin-top:14px;"><h4>📅 Daily Performance — Actual + AI Forecast <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted);font-size:11px;">· Day ${startDay}–${endDay} of cycle · ⭐ = check day · 📏 = weighed</span></h4><div class="forecast-table-wrap"><table class="pred-daily-table" style="min-width:1000px;"><thead><tr><th>Date</th><th class="num">Age</th><th class="num">Live birds</th><th class="num">Weight (kg)</th><th class="num" title="On a pickup day: the weight the app expected before the plant's kill sheet came in">App estimate (kg)</th><th class="num" title="How far the app's estimate was from the plant weight. Green: within 2%. Amber: 2 to 5%. Red: more than 5%.">App vs plant</th><th class="num">Standard (kg)</th><th class="num">Days vs Standard</th></tr></thead><tbody>${rows.map(r=>{
     const cls=[r.isToday?'is-today':'',r.isWeekend?'is-weekend':'',r.hasPredicted?'predicted-pickup-row':'',(r.weightType==='gompertz'||r.weightType==='ai-pickup'||r.weightType==='ai-target'||r.weightType==='ross-scaled')?'is-forecast-row':''].filter(Boolean).join(' ');
     const todayTag=r.isToday?' · <span style="color:var(--secondary);font-weight:700;">Today</span>':'';
     const wkndTag=r.isWeekend?' <span class="weekend-pill">Weekend</span>':'';
@@ -2420,9 +2420,15 @@ function renderDailyPerformance(shed){
     let daysCell='—';let daysCls='';
     if(dv!=null){const v=dv;r={...r,daysVar:v};}
     if(r.daysVar!=null){if(Math.abs(r.daysVar)<0.1){daysCell='On target';daysCls='days-neu';}else if(r.daysVar>0){daysCell=`${r.daysVar.toFixed(1)}d ahead`;daysCls='days-pos';}else{daysCell=`${Math.abs(r.daysVar).toFixed(1)}d behind`;daysCls='days-neg';}}
+    let eCell='<span class="w-none">—</span>',pCell=eCell;
+    const ei=lp?pickupEstimateInfo(shed,lp):null;
+    if(ei){eCell=`<span title="${ei.kept||ei.plant==null?'The app\'s last estimate before the plant weight':'Worked out again from what was known before this day: the app didn\'t keep its estimate back then'}${lp.isFinal?' (with Last pickup heavier)':''}">${ei.kept||ei.plant==null?'':'~'}${ei.kg.toFixed(3)}</span>`;
+      const a=ei.pct==null?0:Math.abs(ei.pct);
+      pCell=ei.pct==null?'<span class="w-none" title="The kill sheet weight isn\'t in yet">Waiting for plant</span>'
+        :`<span class="w-off ${a<=2?'ok':a<=5?'am':'bad'}" title="App ${ei.kg.toFixed(3)} kg, plant ${ei.plant.toFixed(3)} kg: ${Math.abs(ei.kg-ei.plant)<0.0005?'the same':`${Math.abs((ei.kg-ei.plant)*1000).toFixed(0)} g ${ei.kg>ei.plant?'too heavy':'too light'}`}">${a<0.05?'0.0%':(ei.pct>0?'+':'−')+a.toFixed(1)+'%'}</span>`;}
     const stdCell=r.age>0?r.standard.toFixed(3):'—';
-    return `<tr class="${cls}"><td>${fmtShort(r.date)}${todayTag}${wkndTag}${readingBadge}</td><td class="num">${r.age}d${milestoneBadge}</td><td class="num">${r.live.toLocaleString()}${pickupNote}</td><td class="num">${weightCell}</td><td class="num" style="color:var(--muted);">${stdCell}</td><td class="num ${daysCls}">${daysCell}</td></tr>`;
-  }).join('')}</tbody></table></div><div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;">${sourceNote}</div></div>`;
+    return `<tr class="${cls}"><td>${fmtShort(r.date)}${todayTag}${wkndTag}${readingBadge}</td><td class="num">${r.age}d${milestoneBadge}</td><td class="num">${r.live.toLocaleString()}${pickupNote}</td><td class="num">${weightCell}</td><td class="num">${eCell}</td><td class="num">${pCell}</td><td class="num" style="color:var(--muted);">${stdCell}</td><td class="num ${daysCls}">${daysCell}</td></tr>`;
+  }).join('')}</tbody></table></div><div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;">${sourceNote} App vs plant: + means the app said too heavy, − too light. ~ means worked out again from what was known before that day.</div></div>`;
 }
 function renderDaysBehind(shed){
   const today=dateOnly(new Date());
