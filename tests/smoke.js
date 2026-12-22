@@ -1217,6 +1217,26 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   ok(f2&&/mb-min/.test(f2.folded)&&/up to date/.test(f2.folded)&&!/Feed loads/.test(f2.folded)&&/data-mb-toggle/.test(f2.folded),'all in iLeader: the lists fold to one line (Show opens them)');
   ok(f2&&/Feed loads/.test(f2.opened)&&/Hide/.test(f2.opened),'Show opens the lists, with Hide');
   ok(f2&&/Feed loads/.test(f2.todo)&&!/mb-min/.test(f2.todo)&&/Feed loads/.test(f2.live),'something to send, or a run saving them: the lists open by themselves');
+  // option A of the redesign (2026-12-22)
+  const g3=run('mbr rows',`(()=>{const keepL=farmLoads,sh=farmData.sheds,keepP=sh.map(s=>({p:s.placementDate,k:s.pickups})),today=dateOnly(new Date()),d=n=>addDays(today,-n);
+    sh.forEach(s=>{s.placementDate=addDays(today,-45);s.pickups=[];});
+    const L=(id,n,docket,g,i,ft)=>({id,date:d(n),feedType:ft||'finisher',docket,actualKg:59000+n,received:true,splitKg:{[g]:59000},siloFor:{[g]:i}});
+    farmLoads=[L('a',0,'1900864711',3,[1,2],'withdrawal'),L('b',1,'190864275',4,1),L('c',4,'190861010',2,1),L('e',6,'190861008',3,1),L('f',8,'190860001',1,1),L('g',9,'190860002',1,2)];
+    sh[0].pickups=[{date:d(1),birds:20790,totalWeightKg:81630,isFinal:true}];
+    [4,5,6].forEach(i=>{sh[i].pickups=[{date:d(5),birds:5000+i,totalWeightKg:13000+i*100}];});
+    const all=mbItems(),feed=all.filter(x=>x.k==='feed'),pick=all.filter(x=>x.k==='pick'),late=pick.find(x=>x.shed===1);
+    mb.upd={};mb.open=null;mb.all={};mb.grp={};
+    mb.seen={batch:'',at:Date.now()-240e3,feed:feed.filter(x=>x.docket!=='1900864711').map((x,i)=>({k:i+1,type:'Delivery',docket:x.docket,sheds:x.sheds,silos:x.silos,date:x.date,ft:x.ft,kg:x.kg})),pick:pick.map((x,i)=>({k:i+1,shed:x.shed,date:x.date,birds:x.birds,kg:x.kg,age:x.age}))};
+    const rn={state:'done',phase:'mbr',mb:[late.id],res:{mbr:{[late.id]:{ok:true}}}};
+    const html=mbHtml(rn);mb.all={feed:true};mb.grp={[pick.find(x=>x.shed===5).date+'d']:true};const open=mbHtml(rn);
+    farmLoads=keepL;sh.forEach((s,i)=>{s.placementDate=keepP[i].p;s.pickups=keepP[i].k;});mb.seen=null;mb.all={};mb.grp={};
+    return {html,open,sent:JSON.stringify(all)};})()`);
+  ok(g3&&g3.html.indexOf('1900864711')<g3.html.indexOf('190864275')&&(g3.html.match(/mb-row todo/g)||[]).length===1&&(g3.html.match(/data-mb-silos=/g)||[]).length===1,'rows: the load still to send is on top, and only its silos can be typed over');
+  ok(g3&&(g3.html.match(/10 digits, the others have 9/g)||[]).length===1,'a docket with another number of digits is flagged, the others are not');
+  ok(g3&&/2 earlier loads in iLeader/.test(g3.html)&&!/190860002/.test(g3.html)&&/190860002/.test(g3.open)&&/Show fewer/.test(g3.open),'loads in iLeader fold to the last 3; Show all opens the rest');
+  ok(g3&&/Sheds 5, 6 &amp; 7/.test(g3.html)&&/3 records/.test(g3.html)&&!/mb-sub"/.test(g3.html)&&(g3.open.match(/mb-sub"/g)||[]).length===3,'same-day pickups are one line that opens shed by shed');
+  ok(g3&&/day 44 · final/.test(g3.html)&&/Saved in the last run/.test(g3.html)&&!/undefined|NaN/.test(g3.html+g3.open),'a final pickup says so; a record from the last run says saved');
+  if(process.env.MB_SHOT2&&g3)fs.writeFileSync(process.env.MB_SHOT2,`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${g3.html}</section><br><section class="sc-office">${g3.open}</section></body></html>`);
   // MB_SHOT=<file>: write the lists to a page for a screenshot (light, or dark with MB_DARK=1)
   if(process.env.MB_SHOT&&c)fs.writeFileSync(process.env.MB_SHOT,`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:24px;width:980px}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${c.html}<table class="sc-rt"><tbody>${c.row}</tbody></table></section></body></html>`);
 }
