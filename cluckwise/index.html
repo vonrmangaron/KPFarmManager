@@ -11440,8 +11440,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     return sh;
   }
   // Prep cards sit folded (shed, days to chicks, progress); hovering opens them, a click keeps one open (2026-11-11)
-  const kpcOpen = new Set((()=>{ try{ return JSON.parse(localStorage.getItem('cw-kpc-open') || '[]'); }catch(e){ return []; } })());
-  function kpcOpenSave(){ try{ localStorage.setItem('cw-kpc-open', JSON.stringify([...kpcOpen].slice(-50))); }catch(e){} }
+  try{ localStorage.removeItem('cw-kpc-open'); }catch(e){}   // old 'kept open' prep cards (a click opens the card now)
   // Weigh-in cards get their own colour (2026-11-11): the planner's weekly weigh-ins and any "Weigh…" job
   function isWeighCard(t){ return !!t && (t.source === 'auto-weight' || /^\s*weigh/i.test(t.name || '')); }
   function kPrepParts(task, c){
@@ -11466,7 +11465,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const todayKey = dateKey(new Date());
     const isOverdue = task.status!=='done' && task.date && task.date < todayKey;
     const isHighPriority = task.priority === 'high' && task.status!=='done';
-    card.className = 'kcard' + (task.status==='done' ? ' done' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '') + (isOverdue ? ' late' : '') + (task.prep && task.prep.bundle && task.status !== 'done' ? ' kprep' + (kpcOpen.has(task.id) ? ' kpc-open' : '') : '') + (!task.prep && isWeighCard(task) ? ' kweigh' : '');
+    card.className = 'kcard' + (task.status==='done' ? ' done' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '') + (isOverdue ? ' late' : '') + (task.prep && task.prep.bundle && task.status !== 'done' ? ' kprep' : '') + (!task.prep && isWeighCard(task) ? ' kweigh' : '');
     card.dataset.id = task.id;
     const activeBatch = taskBatch(task);
     const stripColor = activeBatch ? colorForBatchNumber(activeBatch.number) : 'var(--line)';
@@ -11541,12 +11540,11 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     card.addEventListener('click', (e)=>{
       if(suppressNextClick) return;
       if(e.target.closest('.task-menu-btn') || e.target.closest('.task-menu-popup') || e.target.closest('.task-complete-btn')) return;
-      if(card.classList.contains('kprep')){   // a click keeps it open (or folds it again); ⋯ › Open card opens it
-        const on = !kpcOpen.has(task.id); if(on) kpcOpen.add(task.id); else kpcOpen.delete(task.id); kpcOpenSave();
-        card.classList.toggle('kpc-open', on); card.setAttribute('aria-expanded', String(on)); return; }
+      // Shed prep card: a click opens the card like any other (the user, 2026-12-22: 'clicking it doesnt open the card');
+      // the jobs still show on hover
       openTaskDetailModal(task.id);
     });
-    if(card.classList.contains('kprep')){ card.setAttribute('aria-expanded', String(kpcOpen.has(task.id))); card.title = 'Hover to see the jobs · click to keep it open'; }
+    if(card.classList.contains('kprep')){ card.title = 'Hover to see the jobs · click to open the card'; }
     return card;
   }
 
