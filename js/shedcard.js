@@ -401,10 +401,13 @@ function scStatus(k,info){
   if(!c)return {cls:'am',label:'To check',sub:scEdited(k,info.shed)?'edited · not applied':'SKOV filled · not applied',m};
   return {cls:'ok',label:'Done',sub:`PMTS ${m.pmts?'✓':'–'} iLeader ${m.ileader?'✓':'–'}${m.pmtsDiff||m.ileaderDiff?' · differs':''}`,m};
 }
-// Green = in that system, red = not filled yet, amber = in it but its figures differ from the card
+// Status list on each shed: green = filled, red = not filled, amber = needs a look (to check, or it differs from the card)
+const SC_MK={in:'<path d="M4.8 8.2l2.2 2.2 4.2-4.6"/>',no:'<path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8"/>',df:'<path d="M8 4.6v4M8 11.2h.01"/>'};
+const scSysRow=(n,c,t,h)=>`<span class="sc-tag ${c}" title="${escapeAttr(n+': '+h)}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8"/>${SC_MK[c]}</svg><span>${n}</span><i>${t}</i></span>`;
 function scSysTag(m,sys){const n=sys==='pmts'?'PMTS':'iLeader',on=!!(m&&m[sys]),df=on&&!!m[sys+'Diff'];
-  return `<span class="sc-tag ${df?'df':on?'in':'no'}" title="${n}: ${df?'filled, but it differs from this card':on?escapeAttr(scHow(m,sys)):'not filled yet'}">${n} ${df?'!':on?'✓':'✗'}</span>`;}
-function scDueTags(a){return [[scIsWeigh(a),'Weigh','Weigh day'],[scIsAssess(a),'Assess','Assess 25 birds'],[scIs24h(a),'24Hr','24Hr checks'],[scIsCrop(a),'Crop','Crop count']].filter(x=>x[0]).map(x=>`<em title="${x[2]}">${x[1]}</em>`).join('');}
+  return df?scSysRow(n,'df','Differs','filled, but it differs from this card'):on?scSysRow(n,'in','Filled',scHow(m,sys)):scSysRow(n,'no','Not filled','not filled yet');}
+function scDueLine(a){const d=[[scIsWeigh(a),'Weigh'],[scIsAssess(a),'Assess'],[scIs24h(a),'24Hr'],[scIsCrop(a),'Crop']].filter(x=>x[0]).map(x=>x[1]);
+  return `<span class="sc-due${d.length?' on':''}" title="${d.length?'Also due on day '+a+': '+d.join(', '):'Only the daily figures on day '+a}">${d.length?d.join(' · '):'Daily figures'}</span>`;}
 function scDueNote(a){
   const t=[];if(scIsWeigh(a))t.push('weigh day');if(scIsAssess(a))t.push('Assess');if(scIs24h(a))t.push('24Hr checks');if(scIsCrop(a))t.push('crop count');
   return t.join(' · ');
@@ -421,8 +424,8 @@ function scPageInner(){
   if(!list.length)return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}<div class="sc-empty">No shed has birds on ${escapeHtml(fmtShortNoYear(scDay(sc.date)))}.</div></div>`;
   if(!list.some(x=>x.shed===sc.shed)){const firstTodo=list.find(x=>!(sc.list.cards||{})[scId(sc.date,x.shed)]);sc.shed=(firstTodo||list[0]).shed;}
   const nav=list.map(x=>{const st=scStatus(sc.date,x);
-    return `<button type="button" class="sc-shed${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed} · day ${x.age}${x.batch?' · batch '+escapeAttr(x.batch):''} · ${escapeAttr(st.sub)}"><b>Shed ${x.shed}</b><span class="sc-chip ${st.cls}">${st.label}</span>
-      <span class="sc-sday"><strong>Day ${x.age}</strong>${scDueTags(x.age)}</span><span class="sc-sys">${scSysTag(st.m,'pmts')}${scSysTag(st.m,'ileader')}</span></button>`;}).join('');
+    return `<button type="button" class="sc-shed${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed} · day ${x.age}${x.batch?' · batch '+escapeAttr(x.batch):''} · ${escapeAttr(st.sub)}"><span class="sc-sh1"><b>Shed ${x.shed}</b><span class="sc-day">Day <strong>${x.age}</strong></span></span>
+      ${scDueLine(x.age)}<span class="sc-sys">${scSysRow('Card',st.cls==='ok'?'in':'df',st.cls==='ok'?'Applied':'To check',st.cls==='ok'?'Applied in ProdWise':'Check the figures, then Apply')}${scSysTag(st.m,'pmts')}${scSysTag(st.m,'ileader')}</span></button>`;}).join('');
   setTimeout(scRunTick,0);
   return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}${scCodeWarn()}
     <div class="sc-work"><div class="sc-cols">

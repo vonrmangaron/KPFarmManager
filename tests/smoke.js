@@ -1265,7 +1265,7 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
     finally{sc.list=keep.l;sc.listState=keep.ls;sc.date=keep.d;sc.shed=keep.s;sc.catch=keep.c;sc.run=keep.r;skovFarm=keep.f;scShedsOn=keep.on;scRunTick=keep.t;}})()`);
   ok(sbs&&sbs.page.indexOf('class="sc-cardcol"')>0&&sbs.page.indexOf('class="sc-cardcol"')<sbs.page.indexOf('id="scOffice"')&&(sbs.page.match(/class="sc-shed/g)||[]).length===8&&!/undefined|NaN/.test(sbs.page),'the shed card comes first, the office computer in its own column beside it');
   const tg=c=>sbs?(sbs.page.match(new RegExp('sc-tag '+c+'"','g'))||[]).length:-1;
-  ok(tg('in')===4&&tg('no')===11&&tg('df')===1&&/<strong>Day 21<\/strong>/.test(sbs.page),'each shed: its day, PMTS and iLeader green when filled, red when not, amber when it differs');
+  ok(tg('in')===7&&tg('no')===11&&tg('df')===6&&/Day <strong>21<\/strong>/.test(sbs.page),'each shed: its day, PMTS and iLeader green when filled, red when not, amber when it differs');
   ok(sbs&&/Feed 1900864711/.test(sbs.page)&&/Pickup Shed 5/.test(sbs.page),'the run names each batch record');
   if(process.env.SC_SHOT&&sbs&&g3){const mbx=g3.html,pg=sbs.page.replace(/<div class="mb[^"]*" id="mbLists">[\s\S]*?(?=<\/section>)/,()=>mbx);
     ['','theme-dark'].forEach(th=>fs.writeFileSync(process.env.SC_SHOT+(th?'-dark':'')+'.html',`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body class="${th}" style="background:var(--bg)">${pg}</body></html>`));}
