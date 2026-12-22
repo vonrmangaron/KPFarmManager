@@ -1827,6 +1827,9 @@ function flagLoadInputs(id){
 function confirmExact60(load){
   return confirm(`Is the docket exactly ${fmtFeed(EXACT_LOAD_KG)}?\n\nDockets are usually a little over or under 60 t, and ${fmtFeed(EXACT_LOAD_KG)} is the planned amount.${load&&load.docket?`\nCheck the weight on docket ${load.docket}.`:''}\n\nOK = yes, it's exactly 60 t.  Cancel = let me fix it.`);
 }
+// Un-ticked to fix a docket and ticked again within 30 minutes: the same truck, so its first Received time and the
+// reading's own answer come back (2026-12-22, see readingMustHoldDayLoad)
+const RETICK_MS=30*60000,untickedLoads={};
 function toggleLoadReceived(id){
   const load=farmLoads.find(l=>l.id===id);if(!load)return;
   const on=!loadReceived(load);
@@ -1838,13 +1841,19 @@ function toggleLoadReceived(id){
     return;
   }
   if(on&&loadLooksPlanned(load.actualKg)&&!confirmExact60(load)){flagLoadInputs(id);const a=document.querySelector(`[data-load-actual="${CSS.escape(id)}"]`);if(a){a.focus();a.select&&a.select();}return;}
-  load.received=on;if(on)load.receivedAt=new Date().toISOString();else delete load.receivedAt;
+  const back=on&&untickedLoads[id]&&Date.now()-untickedLoads[id].at<RETICK_MS?untickedLoads[id]:null;
+  if(on)delete untickedLoads[id];else untickedLoads[id]={at:Date.now(),receivedAt:load.receivedAt,answers:[]};
+  load.received=on;if(on)load.receivedAt=back&&back.receivedAt||new Date().toISOString();else delete load.receivedAt;
+  if(back&&back.answers.length){
+    back.answers.forEach(a=>{const r=(siloData[a.g]&&siloData[a.g].readings||[]).find(x=>x.date===a.date);if(!r||r.deliveryIn!==false)return;if(typeof a.was==='boolean')r.deliveryIn=a.was;else delete r.deliveryIn;});
+    saveSiloData();if(typeof scheduleRender==='function')scheduleRender(60);
+  }
   // A load due today marked NOT received: today's morning reading can't have it in yet.
   // Ticking it Received leaves the reading alone: the truck usually comes after the reading, and
   // the reading's own answer says whether it was in when the rings were read (2026-11-30).
   if(!load.received&&dateOnly(load.date).getTime()===dateOnly(new Date()).getTime()){
     let touched=false;
-    [1,2,3,4].forEach(g=>{if(!(Number(load.splitKg&&load.splitKg[g])>0))return;const r=(siloData[g]&&siloData[g].readings||[]).find(x=>x.date===iso(load.date));if(r&&readingIsMorning(r)){r.deliveryIn=false;touched=true;}});
+    [1,2,3,4].forEach(g=>{if(!(Number(load.splitKg&&load.splitKg[g])>0))return;const r=(siloData[g]&&siloData[g].readings||[]).find(x=>x.date===iso(load.date));if(r&&readingIsMorning(r)){untickedLoads[id].answers.push({g,date:r.date,was:r.deliveryIn});r.deliveryIn=false;touched=true;}});
     if(touched){saveSiloData();if(typeof scheduleRender==='function')scheduleRender(60);}
   }
   saveFarmLoads();schedulePush();
@@ -2879,13 +2888,14 @@ function deliveryInQuestionHtml(g){
   const asked=r&&typeof r.deliveryIn==='boolean'?r.deliveryIn:known.length?known.some(loadReceived):deliveryTimingEarly();
   // The booked silos say it can't be in yet (2026-12-02): No, whatever was tapped
   const cant=!!r&&(readingCantHoldDayLoad(r,g)||readingBookedSilosCantHold(r,g));
-  const yes=asked&&!cant;
+  const must=!!r&&!cant&&readingMustHoldDayLoad(r,g);   // the silos went up: it's in, whatever was tapped (2026-12-22)
+  const yes=must||(asked&&!cant);
   const types=[...new Set(tl.map(l=>l.feedType).filter(Boolean))].map(t=>feedTypeLabel(t).toLowerCase()).join(' + ');
   const silos=[...new Set(tl.flatMap(l=>loadSilosFor(l,g)))];
   const into=silos.length?` is booked into <b>${silos.map(n=>'Silo '+siloNumber(g,n)).join(', then ')}</b>.`:'.';
   const noLine=silos.length?`No: the app adds it to ${silos.map(n=>'Silo '+siloNumber(g,n)).join(', then ')} (up to ${fmtFeed(SILO_CAP_KG,0)} each) when the truck comes.`:'No: the app adds it after this reading.';
-  const why=cant?`<div class="sms-delin-why">${silos.length?`Silo ${silos.map(n=>siloNumber(g,n)).join(' + ')} didn't go up since the last reading`:'This reading is lower than the load'}, so the ${fmtFeed(kg)} isn't in yet. The app keeps it out of this reading.</div>`:'';
-  return `<div class="sms-delin" role="group" aria-label="Today's delivery"><span class="sms-delin-ic">${SVG_TRUCK}</span><div class="sms-delin-main"><span class="sms-delin-q">Today's ${fmtFeed(kg)}${types?' '+escapeHtml(types):''}${into} Already in the silo?</span><span class="ss-seg"><button type="button" class="ss-seg-btn${yes?' active':''}" data-delin="${g}" data-val="1" aria-pressed="${yes}" title="The truck came before you read the rings"${cant?' disabled':''}>Yes</button><button type="button" class="ss-seg-btn${yes?'':' active'}" data-delin="${g}" data-val="0" aria-pressed="${!yes}" title="The truck comes after this reading">No, comes later</button></span><div class="sms-delin-hint">${noLine}</div>${why}</div></div>`;
+  const why=cant?`<div class="sms-delin-why">${silos.length?`Silo ${silos.map(n=>siloNumber(g,n)).join(' + ')} didn't go up since the last reading`:'This reading is lower than the load'}, so the ${fmtFeed(kg)} isn't in yet. The app keeps it out of this reading.</div>`:must?`<div class="sms-delin-why">The silos went up since the last reading, so the ${fmtFeed(kg)} is already in. The app doesn't add it again.</div>`:'';
+  return `<div class="sms-delin" role="group" aria-label="Today's delivery"><span class="sms-delin-ic">${SVG_TRUCK}</span><div class="sms-delin-main"><span class="sms-delin-q">Today's ${fmtFeed(kg)}${types?' '+escapeHtml(types):''}${into} Already in the silo?</span><span class="ss-seg"><button type="button" class="ss-seg-btn${yes?' active':''}" data-delin="${g}" data-val="1" aria-pressed="${yes}" title="The truck came before you read the rings"${cant?' disabled':''}>Yes</button><button type="button" class="ss-seg-btn${yes?'':' active'}" data-delin="${g}" data-val="0" aria-pressed="${!yes}" title="The truck comes after this reading"${must?' disabled':''}>No, comes later</button></span>${must?'':`<div class="sms-delin-hint">${noLine}</div>`}${why}</div></div>`;
 }
 function setDeliveryIn(g,val){
   const todayIso=iso(new Date());const s=siloData[g]=siloData[g]||{readings:[],deliveries:[]};

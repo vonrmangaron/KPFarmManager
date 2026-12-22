@@ -109,6 +109,8 @@ function readingIncludesDayDelivery(r,g){if(!readingIsMorning(r))return true;
   if(g&&readingCantHoldDayLoad(r,g))return false;
   // The silos the load was booked into didn't go up since the last reading: it isn't in, whatever the answer says (2026-12-02)
   if(g&&readingBookedSilosCantHold(r,g))return false;
+  // …and the other way round: the silos went up by at least half that load, so it is in (2026-12-22)
+  if(g&&readingMustHoldDayLoad(r,g))return true;
   if(r.deliveryIn===true||r.deliveryIn===false)return r.deliveryIn;
   if(g){const known=pairLoadsOn(g,r.date).filter(l=>typeof l.received==='boolean'||l.actualKg!=null);if(known.length)return known.some(l=>loadReceived(l)&&!receivedAfterReading(l,r));}
   return deliveryTimingEarly();}
@@ -139,6 +141,23 @@ function readingBookedSilosCantHold(r,g){
   try{for(let d=readingIsMorning(prev)?pd:addDays(pd,1);d<D;d=addDays(d,1))eat+=groupDailyFeedOn(sheds,d)||0;day=groupDailyFeedOn(sheds,D)||0;}catch(e){}
   const ifIn=Math.min(SILO_CAP_KG*booked.size,sk(prev)+dayKg)-eat;
   return sk(r)<ifIn-Math.max(10000,day);
+}
+// 2026-12-22: Sheds 5–6 ran empty on the 21st and read 4 rings on the 22nd with that day's 59.8 t in. Correcting the
+// docket un-ticked Received, which marked the reading "not in yet", so the load was counted twice (stock +60 t,
+// feed eaten and expected total feed −60 t). Silos only go up when a truck comes: with no other load since the last
+// reading, a rise of at least half the day's load (and 20 t) means it was in. Silos unread last time are left out.
+function readingMustHoldDayLoad(r,g){
+  if(!readingIsMorning(r))return false;
+  const dayKg=pairLoadsOn(g,r.date).reduce((s,l)=>s+loadKgToPairBefore(l,g),0);if(!(dayKg>0))return false;
+  const has=(x,n)=>x['silo'+n+'Rings']!=null&&x['silo'+n+'Rings']!=='';
+  const rs=readingsSorted(g).filter(x=>x.date<r.date&&[1,2,3].some(n=>has(x,n)));const prev=rs[rs.length-1];if(!prev)return false;
+  const pd=dateOnly(prev.date),D=dateOnly(r.date);const gap=daysBetween(pd,D);if(gap<1||gap>3)return false;
+  if(farmLoads.some(l=>{if(!l.date||!(Number(l.splitKg&&l.splitKg[g])>0))return false;const d=dateOnly(l.date);return d>pd&&d<D;}))return false;
+  if(readingIsMorning(prev)&&pairLoadsOn(g,prev.date).length)return false;
+  const read=[1,2,3].filter(n=>has(prev,n)),sk=x=>read.reduce((a,n)=>a+ringsToKg(x['silo'+n+'Rings']),0);
+  let eat=0;const sheds=shedsForGroup(g);
+  try{for(let d=readingIsMorning(prev)?pd:addDays(pd,1);d<D;d=addDays(d,1))eat+=groupDailyFeedOn(sheds,d)||0;}catch(e){return false;}
+  return sk(r)-Math.max(0,sk(prev)-eat)>=Math.max(20000,dayKg/2);
 }
 // Held silos of a reading: its own Held marks, else carried from the last reading that set them — until the
 // pair's first Finisher load after that (the leftover is opened then) — and only while they still hold feed.

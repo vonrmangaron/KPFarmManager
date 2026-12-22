@@ -581,6 +581,41 @@ pending.push(Promise.all(pending.slice()).then(()=>{
 }
 
 {
+  console.log('29b. Docket corrected: un-tick + tick again never counts the load twice (2026-12-22)');
+  const r=run('re-tick',`(()=>{
+    const g=2,today=dateOnly(new Date()),ti=iso(today),dd=k=>iso(addDays(today,k)),ago=h=>new Date(Date.now()-h*3600e3).toISOString();
+    const keepR=siloData[g].readings.slice(),keepL=farmLoads.slice();
+    farmLoads=farmLoads.filter(l=>!(Number(l.splitKg&&l.splitKg[g])>0&&dateOnly(l.date)>=addDays(today,-3)&&dateOnly(l.date)<=today));
+    const L={id:'T29b',date:today,feedType:'withdrawal',plannedKg:60000,splitKg:{1:0,2:60000,3:0,4:0},actualKg:59840,received:true,receivedAt:ago(8),docket:'T29b',note:'',siloFor:{2:[3,2]},createdAt:ago(48)};
+    farmLoads.push(L);
+    const set=(a,b)=>{siloData[g].readings=keepR.filter(x=>x.date<dd(-3)).concat(a,[b]);return b;};
+    const low={date:dd(-2),silo1Rings:null,silo2Rings:null,silo3Rings:0,time:'am',at:ago(48)},none={date:dd(-1),silo1Rings:null,silo2Rings:null,silo3Rings:null,time:'pm',at:ago(15)};
+    // 1. silos ran empty, 4 rings now, answer wrongly No → in, and the sheet locks No
+    let rd=set([low,none],{date:ti,silo1Rings:null,silo2Rings:0,silo3Rings:4,time:'am',deliveryIn:false,at:ago(9)});
+    const must=readingIncludesDayDelivery(rd,g);
+    const sT=siloReadTime;siloReadTime=()=>'am';const h=deliveryInQuestionHtml(g);siloReadTime=sT;
+    // 2. the silos didn't rise → No stays No
+    rd=set([{date:dd(-1),silo1Rings:null,silo2Rings:4,silo3Rings:4,time:'am',at:ago(24)}],{date:ti,silo1Rings:null,silo2Rings:4,silo3Rings:4,time:'am',deliveryIn:false,at:ago(9)});
+    const stays=!readingIncludesDayDelivery(rd,g);
+    // 3. a silo nobody read last time proves nothing
+    rd=set([{date:dd(-1),silo1Rings:null,silo2Rings:3,silo3Rings:null,time:'am',at:ago(24)}],{date:ti,silo1Rings:null,silo2Rings:3,silo3Rings:5,time:'am',deliveryIn:false,at:ago(9)});
+    const unread=!readingIncludesDayDelivery(rd,g);
+    // 4. un-tick and tick again: answer and first Received time come back; after 30 minutes they don't
+    rd=set([],{date:ti,silo1Rings:null,silo2Rings:4,silo3Rings:5,time:'am',deliveryIn:true,at:ago(9)});
+    const t0=L.receivedAt;toggleLoadReceived(L.id);const off=rd.deliveryIn===false;toggleLoadReceived(L.id);
+    const back=off&&L.received===true&&rd.deliveryIn===true&&L.receivedAt===t0;
+    toggleLoadReceived(L.id);untickedLoads[L.id].at-=31*60000;toggleLoadReceived(L.id);const late=rd.deliveryIn===false&&L.receivedAt!==t0;
+    siloData[g].readings=keepR;farmLoads=keepL;
+    return {must,sheet:/already in\\. The app doesn/.test(h)&&/data-val="0"[^>]*disabled/.test(h)&&!/data-val="1"[^>]*disabled/.test(h),stays,unread,back,late};
+  })()`);
+  ok(r&&r.must,'silos went up by a load since the last reading: it is in, even marked No');
+  ok(r&&r.sheet,'the reading sheet says why and locks No');
+  ok(r&&r.stays&&r.unread,'silos that didn\'t rise, or weren\'t read last time, keep the answer');
+  ok(r&&r.back,'un-tick + tick again brings back the answer and the Received time');
+  ok(r&&r.late,'ticked again much later counts as a new arrival');
+}
+
+{
   console.log('30. Held silos + booked-silo check (2026-12-02)');
   const r=run('held silos',`(()=>{
     const g=1,today=dateOnly(new Date()),ti=iso(today),y=iso(addDays(today,-1)),now=new Date().toISOString();
