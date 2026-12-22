@@ -199,7 +199,7 @@ function mbRunRow(run){
   const ids=run.mb||[];if(!ids.length)return '';
   const res=(run.res||{}).mbr||{},live=scRunLive(run),cur=live&&run.phase==='mbr'&&run.state==='running'?ids.find(id=>!res[id]):null;
   const chips=ids.map(id=>{const x=res[id],c=x?(x.ok?'ok':'x'):id===cur?'now':'w',t=id[0]==='L'?'Docket '+id.slice(1):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`;
-    return `<span class="sc-rc ${c}" title="${escapeAttr(t)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):id===cur?' · saving now':''}">${x?(x.ok?'✓':'!'):id===cur?'…':id[0]==='L'?'F':id[0]==='P'?'P':'S'}</span>`;}).join('');
+    return `<span class="sc-rc ${c}" title="${escapeAttr(t)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):id===cur?' · saving now':''}">${id[0]==='L'?'Feed '+escapeHtml(id.slice(1)):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`}${x?(x.ok?' ✓':' !'):id===cur?' …':''}</span>`;}).join('');
   const note=cur?'Saving':Object.keys(res).length>=ids.length?'Done':live&&run.phase!=='mbr'?'After iLeader':'';
   return `<tr><th scope="row">Batch record</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;
 }

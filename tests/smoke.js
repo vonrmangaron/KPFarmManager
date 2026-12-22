@@ -1259,11 +1259,14 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   // side by side (2026-12-22): the office computer never pushes the shed card down
   const sbs=run('shed card side by side',`(()=>{const tk=scToday(),keep={l:sc.list,ls:sc.listState,d:sc.date,s:sc.shed,c:sc.catch,r:sc.run,f:skovFarm,on:scShedsOn,o:scOfficeHtml,t:scRunTick};
     try{skovFarm=()=>'demo-test-farm';scRunTick=()=>{};scShedsOn=()=>[1,2,3,4,5,6,7,8].map(n=>({shed:n,age:20+n,batch:'t1',entity:''}));
-      sc.list={cards:{},marks:{},start:tk};sc.listState='ok';sc.date=tk;sc.shed=1;sc.catch=false;
-      sc.run={skew:0,office:{pmts:{seen:Date.now(),state:'ready',ver:'9.4'},ileader:{seen:Date.now(),state:'ok'}},run:null};
+      const mk=n=>scId(tk,n);sc.list={cards:{[mk(1)]:{at:Date.now()},[mk(2)]:{at:Date.now()},[mk(3)]:{at:Date.now()}},marks:{[mk(1)]:{pmts:1,ileader:1},[mk(2)]:{pmts:1},[mk(3)]:{pmts:1,pmtsDiff:'dead 5',ileader:1}},start:tk};sc.listState='ok';sc.date=tk;sc.shed=1;sc.catch=false;
+      sc.run={skew:0,office:{pmts:{seen:Date.now(),state:'ready',ver:'9.4'},ileader:{seen:Date.now(),state:'ok'}},run:{at:Date.now(),upd:Date.now(),state:'waiting',note:'Someone is using iLeader at the office. It starts after 2 minutes with no typing or clicking there.',pm:[],il:[],mb:['L1900864711','P20261221_5'],res:{}}};
       return {page:renderShedCardPage()};}
     finally{sc.list=keep.l;sc.listState=keep.ls;sc.date=keep.d;sc.shed=keep.s;sc.catch=keep.c;sc.run=keep.r;skovFarm=keep.f;scShedsOn=keep.on;scRunTick=keep.t;}})()`);
   ok(sbs&&sbs.page.indexOf('class="sc-cardcol"')>0&&sbs.page.indexOf('class="sc-cardcol"')<sbs.page.indexOf('id="scOffice"')&&(sbs.page.match(/class="sc-shed/g)||[]).length===8&&!/undefined|NaN/.test(sbs.page),'the shed card comes first, the office computer in its own column beside it');
+  const tg=c=>sbs?(sbs.page.match(new RegExp('sc-tag '+c+'"','g'))||[]).length:-1;
+  ok(tg('in')===4&&tg('no')===11&&tg('df')===1&&/<strong>Day 21<\/strong>/.test(sbs.page),'each shed: its day, PMTS and iLeader green when filled, red when not, amber when it differs');
+  ok(sbs&&/Feed 1900864711/.test(sbs.page)&&/Pickup Shed 5/.test(sbs.page),'the run names each batch record');
   if(process.env.SC_SHOT&&sbs&&g3){const mbx=g3.html,pg=sbs.page.replace(/<div class="mb[^"]*" id="mbLists">[\s\S]*?(?=<\/section>)/,()=>mbx);
     ['','theme-dark'].forEach(th=>fs.writeFileSync(process.env.SC_SHOT+(th?'-dark':'')+'.html',`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body class="${th}" style="background:var(--bg)">${pg}</body></html>`));}
   // MB_SHOT=<file>: write the lists to a page for a screenshot (light, or dark with MB_DARK=1)

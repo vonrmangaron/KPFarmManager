@@ -401,6 +401,10 @@ function scStatus(k,info){
   if(!c)return {cls:'am',label:'To check',sub:scEdited(k,info.shed)?'edited · not applied':'SKOV filled · not applied',m};
   return {cls:'ok',label:'Done',sub:`PMTS ${m.pmts?'✓':'–'} iLeader ${m.ileader?'✓':'–'}${m.pmtsDiff||m.ileaderDiff?' · differs':''}`,m};
 }
+// Green = in that system, red = not filled yet, amber = in it but its figures differ from the card
+function scSysTag(m,sys){const n=sys==='pmts'?'PMTS':'iLeader',on=!!(m&&m[sys]),df=on&&!!m[sys+'Diff'];
+  return `<span class="sc-tag ${df?'df':on?'in':'no'}" title="${n}: ${df?'filled, but it differs from this card':on?escapeAttr(scHow(m,sys)):'not filled yet'}">${n} ${df?'!':on?'✓':'✗'}</span>`;}
+function scDueTags(a){return [[scIsWeigh(a),'Weigh','Weigh day'],[scIsAssess(a),'Assess','Assess 25 birds'],[scIs24h(a),'24Hr','24Hr checks'],[scIsCrop(a),'Crop','Crop count']].filter(x=>x[0]).map(x=>`<em title="${x[2]}">${x[1]}</em>`).join('');}
 function scDueNote(a){
   const t=[];if(scIsWeigh(a))t.push('weigh day');if(scIsAssess(a))t.push('Assess');if(scIs24h(a))t.push('24Hr checks');if(scIsCrop(a))t.push('crop count');
   return t.join(' · ');
@@ -416,14 +420,13 @@ function scPageInner(){
   const list=scShedsOn(sc.date);
   if(!list.length)return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}<div class="sc-empty">No shed has birds on ${escapeHtml(fmtShortNoYear(scDay(sc.date)))}.</div></div>`;
   if(!list.some(x=>x.shed===sc.shed)){const firstTodo=list.find(x=>!(sc.list.cards||{})[scId(sc.date,x.shed)]);sc.shed=(firstTodo||list[0]).shed;}
-  const nav=list.map(x=>{const st=scStatus(sc.date,x),due=scDueNote(x.age);
-    return `<button type="button" class="sc-shed${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed} · day ${x.age}${x.batch?' · batch '+escapeAttr(x.batch):''}"><b>Shed ${x.shed}</b><span class="sc-chip ${st.cls}">${st.label}</span><small>day ${x.age}${due?' · '+escapeHtml(due):''} · ${escapeHtml(st.sub)}</small></button>`;}).join('');
-  const pills=list.map(x=>{const st=scStatus(sc.date,x);return `<button type="button" class="sc-pill${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed}">${x.shed}<small class="${st.cls}">${st.cls==='ok'?'done':'check'}</small></button>`;}).join('');
+  const nav=list.map(x=>{const st=scStatus(sc.date,x);
+    return `<button type="button" class="sc-shed${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed} · day ${x.age}${x.batch?' · batch '+escapeAttr(x.batch):''} · ${escapeAttr(st.sub)}"><b>Shed ${x.shed}</b><span class="sc-chip ${st.cls}">${st.label}</span>
+      <span class="sc-sday"><strong>Day ${x.age}</strong>${scDueTags(x.age)}</span><span class="sc-sys">${scSysTag(st.m,'pmts')}${scSysTag(st.m,'ileader')}</span></button>`;}).join('');
   setTimeout(scRunTick,0);
   return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}${scCodeWarn()}
     <div class="sc-work"><div class="sc-cols">
       <nav class="sc-nav" aria-label="Sheds" title="An empty shed (cleaned out, not placed) isn't listed">${nav}</nav>
-      <div class="sc-pills" role="group" aria-label="Sheds">${pills}</div>
       <div class="sc-cardcol">${scCardHtml(list.find(x=>x.shed===sc.shed))}</div>
       ${scOfficeHtml()}</div></div></div>`;
 }
