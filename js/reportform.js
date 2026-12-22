@@ -20,7 +20,7 @@
     en: { title:'Report a problem', where:'Where is it?', what:"What's wrong?", more:'Anything to add?', shed:'Shed {n}', allSheds:'All sheds', elsewhere:'Somewhere else', front:'Front', rear:'Rear', frontRoad:'Front road', rearRoad:'Rear road', control:'Control',
       silos:'Silos {n}', silosTo:'Silos {a} to {b}', office:'Office', tanks:'Water tanks', gen:'Generator', gas:'Gas tanks', other:'Other',
       note:'Add a note (optional)', noteOther:'What is it?', noteWhere:'Where is it?', name:'Your name', from:'From {n}', change:'Change', urgent:'Urgent', send:'Send', sendNoSpot:'Send without a spot', sending:'Sending…', needName:'Type your name', needNote:'Say what it is', needWhere:'Say where it is',
-      photo:'Take a photo', another:'Another photo', gallery:'From gallery', photos:'Photos', remove:'Remove this photo', badPhoto:"This phone couldn't read that photo. Take it again.", close:'Close', chPlace:'Change the place', chType:'Change the problem', tapMap:'Tap the exact spot in or around the shed',
+      photo:'Take a photo', another:'Another photo', gallery:'Photo library', addPhoto:'Add a photo', skip:'Skip, no photo', photos:'Photos', remove:'Remove this photo', badPhoto:"This phone couldn't read that photo. Take it again.", close:'Close', chPlace:'Change the place', chType:'Change the problem', tapMap:'Tap the exact spot in or around the shed',
       drop:'Throw this report away?', keep:'Keep it', throwAway:'Throw away', sent:'Sent', sentNote:'The manager can see it now.', sentPhoto:'The manager can see it now, with your photo.', sentWait:"No signal. It sends by itself when there is one.", photoWait:'The photo sends by itself when there is signal.', failed:"Couldn't save it. Try again.", again:'Another problem', againAt:'Another problem, {w}', done:'Done',
       tap:{ feed:'Tap the feeder line', water:'Tap the water line', fan:'Tap the fan', heat:'Tap the heater', pad:'Tap the cool pads', door:'Tap the door', pop:'Tap the pop door', range:'Tap the side of the range', any:'Tap the spot' },
       d:{ f:'front', m:'middle', r:'rear' }, side:{ L:'Left', R:'Right' }, h:{ l:'left', c:'centre', r:'right' },
@@ -29,7 +29,7 @@
     es: { title:'Reportar un problema', where:'¿Dónde está?', what:'¿Qué pasa?', more:'¿Algo más?', shed:'Galpón {n}', allSheds:'Todos los galpones', elsewhere:'Otro lugar', front:'Frente', rear:'Fondo', frontRoad:'Camino del frente', rearRoad:'Camino del fondo', control:'Control',
       silos:'Silos {n}', silosTo:'Silos {a} a {b}', office:'Oficina', tanks:'Tanques agua', gen:'Generador', gas:'Tanques gas', other:'Otro',
       note:'Agrega una nota (opcional)', noteOther:'¿Qué es?', noteWhere:'¿Dónde está?', name:'Tu nombre', from:'De {n}', change:'Cambiar', urgent:'Urgente', send:'Enviar', sendNoSpot:'Enviar sin el lugar', sending:'Enviando…', needName:'Escribe tu nombre', needNote:'Di qué es', needWhere:'Di dónde está',
-      photo:'Tomar foto', another:'Otra foto', gallery:'De la galería', photos:'Fotos', remove:'Quitar esta foto', badPhoto:'No se pudo leer esa foto. Tómala otra vez.', close:'Cerrar', chPlace:'Cambiar el lugar', chType:'Cambiar el problema', tapMap:'Toca el lugar exacto en el galpón o alrededor',
+      photo:'Tomar foto', another:'Otra foto', gallery:'Galería de fotos', addPhoto:'Agrega una foto', skip:'Saltar, sin foto', photos:'Fotos', remove:'Quitar esta foto', badPhoto:'No se pudo leer esa foto. Tómala otra vez.', close:'Cerrar', chPlace:'Cambiar el lugar', chType:'Cambiar el problema', tapMap:'Toca el lugar exacto en el galpón o alrededor',
       drop:'¿Borrar este reporte?', keep:'Seguir', throwAway:'Borrar', sent:'Enviado', sentNote:'El encargado ya lo puede ver.', sentPhoto:'El encargado ya lo puede ver, con tu foto.', sentWait:'Sin señal. Se envía solo cuando haya.', photoWait:'La foto se envía sola cuando haya señal.', failed:'No se pudo guardar. Intenta otra vez.', again:'Otro problema', againAt:'Otro problema, {w}', done:'Listo',
       tap:{ feed:'Toca la línea de comederos', water:'Toca la línea de agua', fan:'Toca el ventilador', heat:'Toca el calentador', pad:'Toca los paneles', door:'Toca la puerta', pop:'Toca la trampilla', range:'Toca el lado del campo', any:'Toca el lugar' },
       d:{ f:'frente', m:'medio', r:'fondo' }, side:{ L:'izquierda', R:'derecha' }, h:{ l:'izquierda', c:'centro', r:'derecha' },
@@ -38,7 +38,7 @@
     tl: { title:'Mag-report ng problema', where:'Saan ito?', what:'Ano ang problema?', more:'May idadagdag ka?', shed:'Shed {n}', allSheds:'Lahat ng shed', elsewhere:'Ibang lugar', front:'Harap', rear:'Likod', frontRoad:'Daan sa harap', rearRoad:'Daan sa likod', control:'Control',
       silos:'Silo {n}', silosTo:'Silo {a} hanggang {b}', office:'Opisina', tanks:'Tangke ng tubig', gen:'Generator', gas:'Tangke ng gas', other:'Iba pa',
       note:'Magdagdag ng note (opsyonal)', noteOther:'Ano ito?', noteWhere:'Saan ito?', name:'Pangalan mo', from:'Mula kay {n}', change:'Palitan', urgent:'Apurahan', send:'Ipadala', sendNoSpot:'Ipadala nang walang puwesto', sending:'Ipinapadala…', needName:'I-type ang pangalan mo', needNote:'Sabihin kung ano', needWhere:'Sabihin kung saan',
-      photo:'Kumuha ng litrato', another:'Isa pang litrato', gallery:'Mula sa gallery', photos:'Mga litrato', remove:'Alisin ang litratong ito', badPhoto:'Hindi mabasa ang litrato. Kumuha ulit.', close:'Isara', chPlace:'Palitan ang lugar', chType:'Palitan ang problema', tapMap:'I-tap ang eksaktong puwesto sa loob o paligid ng shed',
+      photo:'Kumuha ng litrato', another:'Isa pang litrato', gallery:'Photo library', addPhoto:'Magdagdag ng litrato', skip:'Laktawan, walang litrato', photos:'Mga litrato', remove:'Alisin ang litratong ito', badPhoto:'Hindi mabasa ang litrato. Kumuha ulit.', close:'Isara', chPlace:'Palitan ang lugar', chType:'Palitan ang problema', tapMap:'I-tap ang eksaktong puwesto sa loob o paligid ng shed',
       drop:'Itapon ang report na ito?', keep:'Ituloy', throwAway:'Itapon', sent:'Naipadala', sentNote:'Makikita na ito ng manager.', sentPhoto:'Makikita na ito ng manager, kasama ang litrato mo.', sentWait:'Walang signal. Kusa itong ipapadala kapag mayroon na.', photoWait:'Kusang ipapadala ang litrato kapag may signal.', failed:'Hindi na-save. Subukan ulit.', again:'Isa pang problema', againAt:'Isa pang problema, {w}', done:'Tapos',
       tap:{ feed:'I-tap ang feeder line', water:'I-tap ang linya ng tubig', fan:'I-tap ang bentilador', heat:'I-tap ang heater', pad:'I-tap ang cool pads', door:'I-tap ang pinto', pop:'I-tap ang pop door', range:'I-tap ang gilid ng range', any:'I-tap ang puwesto' },
       d:{ f:'harap', m:'gitna', r:'likod' }, side:{ L:'kaliwa', R:'kanan' }, h:{ l:'kaliwa', c:'gitna', r:'kanan' },
@@ -47,7 +47,7 @@
     id: { title:'Lapor masalah', where:'Di mana?', what:'Apa masalahnya?', more:'Ada tambahan?', shed:'Kandang {n}', allSheds:'Semua kandang', elsewhere:'Tempat lain', front:'Depan', rear:'Belakang', frontRoad:'Jalan depan', rearRoad:'Jalan belakang', control:'Kontrol',
       silos:'Silo {n}', silosTo:'Silo {a} sampai {b}', office:'Kantor', tanks:'Tangki air', gen:'Genset', gas:'Tangki gas', other:'Lainnya',
       note:'Tambah catatan (opsional)', noteOther:'Apa itu?', noteWhere:'Di mana?', name:'Nama Anda', from:'Dari {n}', change:'Ganti', urgent:'Mendesak', send:'Kirim', sendNoSpot:'Kirim tanpa titik', sending:'Mengirim…', needName:'Ketik nama Anda', needNote:'Tulis apa itu', needWhere:'Tulis di mana',
-      photo:'Ambil foto', another:'Foto lain', gallery:'Dari galeri', photos:'Foto', remove:'Hapus foto ini', badPhoto:'Foto tidak bisa dibaca. Ambil lagi.', close:'Tutup', chPlace:'Ganti tempat', chType:'Ganti masalah', tapMap:'Ketuk titik persis di dalam atau sekitar kandang',
+      photo:'Ambil foto', another:'Foto lain', gallery:'Galeri foto', addPhoto:'Tambah foto', skip:'Lewati, tanpa foto', photos:'Foto', remove:'Hapus foto ini', badPhoto:'Foto tidak bisa dibaca. Ambil lagi.', close:'Tutup', chPlace:'Ganti tempat', chType:'Ganti masalah', tapMap:'Ketuk titik persis di dalam atau sekitar kandang',
       drop:'Buang laporan ini?', keep:'Lanjutkan', throwAway:'Buang', sent:'Terkirim', sentNote:'Manajer sudah bisa melihatnya.', sentPhoto:'Manajer sudah bisa melihatnya, dengan foto Anda.', sentWait:'Tidak ada sinyal. Terkirim sendiri saat ada sinyal.', photoWait:'Foto terkirim sendiri saat ada sinyal.', failed:'Tidak tersimpan. Coba lagi.', again:'Masalah lain', againAt:'Masalah lain, {w}', done:'Selesai',
       tap:{ feed:'Ketuk jalur pakan', water:'Ketuk jalur air', fan:'Ketuk kipas', heat:'Ketuk pemanas', pad:'Ketuk cool pad', door:'Ketuk pintu', pop:'Ketuk pop door', range:'Ketuk sisi area luar', any:'Ketuk titiknya' },
       d:{ f:'depan', m:'tengah', r:'belakang' }, side:{ L:'kiri', R:'kanan' }, h:{ l:'kiri', c:'tengah', r:'kanan' },
@@ -158,7 +158,7 @@
   const I = { x:'<path d="M6 6l12 12M18 6L6 18"/>', cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', pic:'<path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/>', pen:'<path d="M5 19h3L18.5 8.5l-3-3L5 16z"/>', ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
   let opts = null, s = null, root = null, lastFocus = null;
   const newId = ()=> 'rpt-' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2, 10));
-  const blank = keep=> ({ id: newId(), n: 0, w: keep || null, t: null, sp: null, note: '', u: false, r: null, day: '0', date: '', who: '', photos: [], bad: false, ask: false, busy: false, err: '', sent: null, editName: false });
+  const blank = keep=> ({ id: newId(), n: 0, w: keep || null, t: null, sp: null, note: '', u: false, r: null, day: '0', date: '', who: '', photos: [], skip: false, bad: false, ask: false, busy: false, err: '', sent: null, editName: false });
   const lang = ()=> opts.lang || 'en', isMgr = ()=> opts.who === 'manager';
   const typeOf = ()=> (opts.types || TYPES).find(p=> p.name === s.t) || null;
   const partOf = ()=> { const p = typeOf(); return p ? PART[p.id] || PART[p.k] || null : null; };
@@ -207,6 +207,7 @@
 #rfRoot input,#rfRoot select{width:100%;height:48px;border-radius:8px;border:1px solid var(--line2);background:var(--card);color:var(--ink);padding:0 12px;margin:0;font:500 16px/22px Inter,sans-serif;min-width:0;box-shadow:none}
 #rfRoot input::placeholder{color:var(--mut);opacity:1}
 #rfRoot input:focus,#rfRoot select:focus{outline:3px solid #F0A21A;outline-offset:0}
+#rfRoot .rf-big{min-height:88px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:18px;line-height:24px}#rfRoot .rf-skip{min-height:56px;background:none}
 #rfRoot .rf-photos{display:flex;gap:8px;flex-wrap:wrap}
 #rfRoot .rf-ph{width:80px;height:80px;border-radius:8px;overflow:hidden;position:relative;background:var(--line)}
 #rfRoot .rf-ph button{position:absolute;top:0;right:0;width:40px;height:40px;min-height:40px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;color:#fff}
@@ -229,9 +230,14 @@
   }
   function chip(txt, act, tip){ return `<button type="button" class="rf-chip" data-rf="${act}" title="${esc(tip)}" aria-label="${esc(tip + ': ' + txt)}"><span>${esc(txt)}</span>${ic(I.pen, 18)}</button>`; }
   function photosHtml(){ const w = L(lang()); return `<div class="rf-photos">${s.photos.map(p=> `<div class="rf-ph">${p.url ? `<img alt="" src="${p.url}">` : ''}<button type="button" data-rf-rm="${p.id}" aria-label="${esc(w.remove)}" title="${esc(w.remove)}"><span>${ic(I.x, 16)}</span></button></div>`).join('')}${s.photos.length < MAX_PHOTOS ? `<button type="button" class="rf-add" data-rf="cam" title="${esc(s.photos.length ? w.another : w.photo)}">${ic(I.cam)}${esc(s.photos.length ? w.another : w.photo)}</button><button type="button" class="rf-add" data-rf="gal" title="${esc(w.gallery)}">${ic(I.pic)}${esc(w.gallery)}</button>` : ''}</div>`; }
-  function headPicHtml(){ const w = L(lang()), p = s.photos[0]; return `<button type="button" class="rf-hp" data-rf="${s.photos.length < MAX_PHOTOS ? 'cam' : 'none'}" aria-label="${esc(p ? w.another : w.photo)}" title="${esc(p ? w.another : w.photo)}">${p ? (p.url ? `<img alt="" src="${p.url}">` : '') + (s.photos.length > 1 ? `<b>${s.photos.length}</b>` : '') : ic(I.cam)}</button>`; }
+  function headPicHtml(){ const w = L(lang()), p = s.photos[0]; if(photoStep()) return ''; return `<button type="button" class="rf-hp" data-rf="${s.photos.length < MAX_PHOTOS ? 'cam' : 'none'}" aria-label="${esc(p ? w.another : w.photo)}" title="${esc(p ? w.another : w.photo)}">${p ? (p.url ? `<img alt="" src="${p.url}">` : '') + (s.photos.length > 1 ? `<b>${s.photos.length}</b>` : '') : ic(I.cam)}</button>`; }
   function photosOnly(){ const a = root.querySelector('.rf-photos'), b = root.querySelector('.rf-hp'); if(a) a.outerHTML = photosHtml(); if(b) b.outerHTML = headPicHtml(); }
+  // First step: the camera opens by itself; closed without a photo, choose again: camera, photo library or no photo
+  const photoStep = ()=> !s.photos.length && !s.skip;
+  function photoStepHtml(){ const w = L(lang()), b = (a, i, t, c)=> `<button type="button" class="rf-big${c || ''}" data-rf="${a}" title="${esc(t)}">${i ? ic(i, 28) : ''}<span>${esc(t)}</span></button>`;
+    return `<h2>${esc(w.addPhoto)}</h2>${s.bad ? `<div class="rf-bad" role="alert">${esc(w.badPhoto)}</div>` : ''}${b('cam', I.cam, w.photo, ' on')}${b('gal', I.pic, w.gallery)}${b('skip', '', w.skip, ' rf-skip')}`; }
   function bodyHtml(){
+    if(photoStep()) return photoStepHtml();
     const w = L(lang()), pl = s.w && placeText(s.w, lang()), pt = typeOf(), ty = s.t === 'Other' ? w.other : typeLabel(pt, lang());
     let h = s.w ? `<div class="rf-row">${chip(pl, 'chW', w.chPlace)}${s.t ? chip(ty, 'chT', w.chType) : ''}</div>` : '';
     if(s.bad) h += `<div class="rf-bad" role="alert">${esc(w.badPhoto)}</div>`;
@@ -282,12 +288,12 @@
   }
   const footOnly = ()=>{ const f = root && root.querySelector('.rf-foot'); if(f) f.innerHTML = footHtml(); };
   function addFiles(files){
-    s.bad = false; const up = opts.onPhoto;
+    s.bad = false; s.skip = true; const up = opts.onPhoto;
     [...(files || [])].slice(0, MAX_PHOTOS - s.photos.length).forEach(file=>{
       const mine = s; s.n++; const p = { id: s.n === 1 ? s.id : s.id + '-' + s.n, url: '', sent: false }; s.photos.push(p);   // a photo's address is never used twice
       p.job = shrink(file).then(blob=>{ p.url = p.gone ? '' : URL.createObjectURL(blob); if(s === mine && root) photosOnly();
         p.up = p.gone ? null : Promise.resolve(up && up(p.id, blob)).then(ok=>{ p.sent = !!ok; }, ()=>{}); },
-        ()=>{ mine.photos = mine.photos.filter(x=> x !== p); mine.bad = true; if(s === mine && root) render({ keep: true }); });
+        ()=>{ mine.photos = mine.photos.filter(x=> x !== p); mine.bad = true; if(!mine.photos.length && !mine.t) mine.skip = false; if(s === mine && root) render({ keep: true }); });
     });
     render({ keep: true });
   }
@@ -336,6 +342,7 @@
     else if(a === 'chW'){ s.w = null; s.sp = null; render(); }
     else if(a === 'chT'){ s.t = null; s.sp = null; s.r = null; render(); }
     else if(a === 'cam') camera(); else if(a === 'gal') camera('#rfGal');
+    else if(a === 'skip'){ s.skip = true; render(); }
     else if(a === 'urg'){ s.u = !s.u; footOnly(); }
     else if(a === 'name'){ s.editName = true; render({ keep: true }); const i = root.querySelector('[data-rf-in="name"]'); i.focus(); i.select(); }
     else if(a === 'send') send();
