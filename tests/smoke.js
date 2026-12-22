@@ -1047,7 +1047,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
-  ok(c&&/script v7\.8 \(update to v9\.4\)/.test(c.off1),'office panel: shows the script version, older one flagged');
+  ok(c&&/script v7\.8 \(update to v9\.5\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }
@@ -1256,6 +1256,28 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   ok(g3&&/Sheds 5, 6 &amp; 7/.test(g3.html)&&/3 records/.test(g3.html)&&!/mb-sub"/.test(g3.html)&&(g3.open.match(/mb-sub"/g)||[]).length===3,'same-day pickups are one line that opens shed by shed');
   ok(g3&&/day 44 · final/.test(g3.html)&&/Saved in the last run/.test(g3.html)&&!/undefined|NaN/.test(g3.html+g3.open),'a final pickup says so; a record from the last run says saved');
   if(process.env.MB_SHOT2&&g3)fs.writeFileSync(process.env.MB_SHOT2,`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${g3.html}</section><br><section class="sc-office">${g3.open}</section></body></html>`);
+  // a docket corrected in ProdWise edits its iLeader record (2026-12-22, the user: 'it made a new delivery entry')
+  const fx=run('mbr corrected docket',`(()=>{const keepL=farmLoads,sh=farmData.sheds,keepP=sh.map(s=>({p:s.placementDate,k:s.pickups})),off=sc.run.office,today=dateOnly(new Date()),d=n=>addDays(today,-n),r={};
+    try{sh.forEach(s=>{s.placementDate=addDays(today,-45);s.pickups=[];});sh[0].pickups=[{date:d(1),birds:20000,totalWeightKg:78000}];
+      const L=(id,docket,kg)=>({id,date:d(1),feedType:'finisher',docket,actualKg:kg,received:true,splitKg:{3:59000},siloFor:{3:1}});
+      farmLoads=[L('a','190086471',59840),L('b','190864275',60220)];mb.upd={};mb.open=null;
+      const it=mbItems(),a=it.find(x=>x.docket==='190086471'),b=it.find(x=>x.docket==='190864275'),p=it.find(x=>x.k==='pick');
+      const rec=(k,x,o)=>Object.assign({k,type:'Delivery',docket:x.docket,sheds:x.sheds,silos:x.silos,date:x.date,ft:x.ft,kg:x.kg},o),pr=(k,o)=>Object.assign({k,shed:p.shed,date:p.date,birds:p.birds,kg:p.kg,age:p.age},o);
+      sc.run.office={ileader:{ver:'9.5'}};
+      mb.seen={at:Date.now(),feed:[rec(1,a,{docket:'1900864711'}),rec(2,b)],pick:[pr(1,{date:iso(d(2)),age:p.age-1})]};
+      r.edit=mbFind(a).k===1&&mbDiff(a,mbFind(a)).map(x=>x[0]).join()==='Docket'&&mbState(a,null).t==='To update';r.pick=mbFind(p).k===1&&mbDiff(p,mbFind(p))[0][0]==='Date';r.send=mbToSend().length===2;
+      sc.run.office={ileader:{ver:'9.4'}};r.held=mbToSend().length===0&&mbState(a,null).t==='Update the script'&&!/mb-min/.test(mbHtml(null));sc.run.office={ileader:{ver:'9.5'}};
+      mb.seen={at:Date.now(),feed:[rec(1,a,{docket:'1900864711'}),rec(2,b),rec(3,a)],pick:[pr(1)]};const h=mbHtml(null);
+      r.html=h;r.twice=mbToSend().length===0&&/Twice in iLeader/.test(h)&&/Delete record 1/.test(h)&&!/undefined|NaN/.test(h);
+      mb.seen={at:Date.now(),feed:[rec(1,a,{docket:'111111111',kg:58000}),rec(2,b)],pick:[pr(1)]};r.other=mbFind(a)===null;
+      mb.seen={at:Date.now(),feed:[rec(1,a,{docket:'111111111'}),rec(2,a,{docket:'222222222'}),rec(3,b)],pick:[pr(1)]};r.two=mbFind(a)===null;
+    }finally{farmLoads=keepL;sh.forEach((s,i)=>{s.placementDate=keepP[i].p;s.pickups=keepP[i].k;});mb.seen=null;mb.upd={};sc.run.office=off;}
+    return r;})()`);
+  ok(fx&&fx.edit&&fx.pick&&fx.send,'a corrected docket or pickup date edits its iLeader record instead of adding one');
+  ok(fx&&fx.held,'an office script older than 9.5 never gets a corrected docket: it would add it again');
+  ok(fx&&fx.twice,'the same load twice in iLeader: says which record to delete');
+  ok(fx&&fx.other&&fx.two,'another weight, or two records that fit: never guessed');
+  if(process.env.TW_SHOT&&fx)fs.writeFileSync(process.env.TW_SHOT,`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body style="background:var(--bg)"><section class="sc-office">${fx.html}</section></body></html>`);
   // side by side (2026-12-22): the office computer never pushes the shed card down
   const sbs=run('shed card side by side',`(()=>{const tk=scToday(),keep={l:sc.list,ls:sc.listState,d:sc.date,s:sc.shed,c:sc.catch,r:sc.run,f:skovFarm,on:scShedsOn,o:scOfficeHtml,t:scRunTick};
     try{skovFarm=()=>'demo-test-farm';scRunTick=()=>{};scShedsOn=()=>[1,2,3,4,5,6,7,8].map(n=>({shed:n,age:20+n,batch:'t1',entity:''}));

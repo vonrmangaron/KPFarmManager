@@ -8811,3 +8811,4 @@ body.theme-dark .mb-dif{color:#FF9B8F}
 .sc-oh2 .sc-chip{height:auto;min-height:24px;padding:4px 12px;border-radius:12px;white-space:normal;line-height:1.4;font-size:12px}
 .sc-tw .sc-rt th{padding:8px 8px 8px 12px;width:72px}.sc-tw .sc-rt td{padding:8px 12px 8px 0}
 @container sco (max-width:560px){.sc-rn{white-space:normal}}
+.sc-chip.mb-twc{height:22px;padding:0 8px;cursor:default}

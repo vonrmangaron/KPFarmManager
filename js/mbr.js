@@ -53,11 +53,33 @@ async function mbPublish(force){
   if(r.status===200){try{localStorage.setItem(key,String(h));}catch(e){}}
 }
 
+// A docket (or a pickup's date) corrected in ProdWise is still the same iLeader record, so Send edits it (2026-12-22, the
+// user: 'it made a new delivery entry, it did not edit the last one'). Same rule as the script v9.5: everything else is the
+// same, and ProdWise has nothing for what iLeader shows. More than one that fits = not guessed.
+const mbSameLoad=(it,x)=>x.type==='Delivery'&&x.date===it.date&&x.ft===it.ft&&Math.abs((x.kg||0)-it.kg)<=0.5;
+const mbSamePick=(it,x)=>x.shed===it.shed&&x.birds===it.birds&&Math.abs((x.kg||0)-it.kg)<=0.5;
+// iLeader records that no ProdWise load / pickup has
+function mbOrphans(k){
+  const s=mb.seen;if(!s)return [];const have=new Set(mbItems().filter(x=>x.k===k).map(x=>k==='pick'?x.shed+'|'+x.date:x.docket));
+  return k==='pick'?(s.pick||[]).filter(x=>!have.has(x.shed+'|'+x.date)):(s.feed||[]).filter(x=>x.type==='Delivery'&&!have.has(x.docket));
+}
+function mbMoved(it){const c=mbOrphans(it.k).filter(x=>it.k==='pick'?mbSamePick(it,x):mbSameLoad(it,x));return c.length===1?c[0]:null;}
+// The same load / pickup twice in iLeader: ours is there, and so is one with a docket / date ProdWise doesn't have
+function mbTwice(){
+  const s=mb.seen;if(!s)return [];const out=[];
+  ['feed','pick'].forEach(k=>{const o=mbOrphans(k);if(!o.length)return;
+    mbItems().filter(x=>x.k===k).forEach(it=>{const own=k==='pick'?(s.pick||[]).some(x=>x.shed===it.shed&&x.date===it.date):(s.feed||[]).some(x=>x.docket===it.docket);
+      if(own)o.filter(x=>k==='pick'?mbSamePick(it,x):mbSameLoad(it,x)).forEach(x=>{if(!out.some(q=>q.x===x))out.push({it,x});});});});
+  return out;
+}
+// An office script older than 9.5 would add a corrected docket again: those wait until it's updated
+function mbOldScript(){const o=typeof sc!=='undefined'&&sc.run&&sc.run.office||{},v=String((o.ileader&&o.ileader.ver)||(o.pmts&&o.pmts.ver)||'');if(!v)return false;const [a,b]=v.split('.').map(Number);return a<9||(a===9&&(b||0)<5);}
+const mbHeld=it=>{const x=mbFind(it);return !!x&&(it.k==='pick'?x.date!==it.date:it.type==='Delivery'&&x.docket!==it.docket)&&mbOldScript();};
 // what the batch record holds for an item (null = not in it; undefined = not checked yet)
 function mbFind(it){
   const s=mb.seen;if(!s)return undefined;
-  if(it.k==='pick')return (s.pick||[]).find(x=>x.shed===it.shed&&x.date===it.date)||null;
-  if(it.type==='Delivery')return (s.feed||[]).find(x=>x.docket===it.docket)||null;
+  if(it.k==='pick')return (s.pick||[]).find(x=>x.shed===it.shed&&x.date===it.date)||mbMoved(it);
+  if(it.type==='Delivery')return (s.feed||[]).find(x=>x.docket===it.docket)||mbMoved(it);
   return (s.feed||[]).find(x=>x.type===it.type&&x.date===it.date&&(x.silos||[]).join()===it.silos.join())||null;
 }
 const mbList=a=>(a||[]).join(', ');
@@ -65,7 +87,8 @@ const mbDay=d=>{const x=scDay(d);return x?x.toLocaleDateString('en-GB',{weekday:
 const mbDmy=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}`:'';
 function mbDiff(it,x){
   const o=[];
-  if(it.k==='pick'){if(x.birds!==it.birds)o.push(['Live birds',x.birds,it.birds]);if(Math.abs((x.kg||0)-it.kg)>0.5)o.push(['Live weight',x.kg,it.kg]);if(it.age!=null&&x.age!==it.age)o.push(['Age',x.age,it.age]);return o;}
+  if(it.k==='pick'){if(x.date!==it.date)o.push(['Date',mbDmy(x.date),mbDmy(it.date)]);if(x.birds!==it.birds)o.push(['Live birds',x.birds,it.birds]);if(Math.abs((x.kg||0)-it.kg)>0.5)o.push(['Live weight',x.kg,it.kg]);if(it.age!=null&&x.age!==it.age)o.push(['Age',x.age,it.age]);return o;}
+  if(it.type==='Delivery'&&x.docket!==it.docket)o.push(['Docket',x.docket,it.docket]);
   if(mbList(x.sheds)!==mbList(it.sheds))o.push(['Sheds',mbList(x.sheds),mbList(it.sheds)]);
   if(mbList(x.silos)!==mbList(it.silos))o.push(['Silos',mbList(x.silos),mbList(it.silos)]);
   if(x.date!==it.date)o.push(['Date',mbDmy(x.date),mbDmy(it.date)]);
@@ -78,7 +101,7 @@ function mbDiff(it,x){
 const mbDiffers=it=>{const x=mbFind(it);return !!x&&mbDiff(it,x).length>0;};
 function mbToSend(){
   const items=mbItems(),checked=!!mb.seen;
-  return items.filter(it=>mb.upd[it.id]||(checked?mbFind(it)===null||mbDiffers(it):true)).map(it=>it.id);
+  return items.filter(it=>!mbHeld(it)&&(mb.upd[it.id]||(checked?mbFind(it)===null||mbDiffers(it):true))).map(it=>it.id);
 }
 
 // Fix a load's silos before Send (the user: fix them here, it changes the load in ProdWise too). Only silos within the
@@ -118,6 +141,7 @@ function mbState(it,run){
   const x=mbFind(it),res=run&&(run.res||{}).mbr||{},rr=res[it.id],inRun=!!(run&&(run.mb||[]).includes(it.id)),live=scRunLive(run);
   if(inRun&&rr)return rr.ok?{r:5,c:'ok',t:'Saved in the last run',h:rr.why||'Saved in iLeader on the last Send'}:{r:0,c:'bad',t:'Stopped',h:rr.why||'The last Send stopped on this record'};
   if(inRun&&live)return {r:3,c:'run',t:'Saving now',h:'In this run'};
+  if(mbHeld(it))return {r:1,c:'am',t:'Update the script',h:'Corrected in ProdWise. The office computer needs Shed card filler v9.5 to edit this record; an older one would add it again, so it waits'};
   if(mb.upd[it.id]||mbDiffers(it))return {r:1,c:'am',t:'To update',h:'iLeader differs: the next Send changes it to match ProdWise'};
   if(x===undefined)return {r:4,c:'gr',t:'Not checked',h:"Send checks iLeader first: what's there already is never entered twice"};
   if(x===null){const late=it.k==='feed'&&it.date<iso(addDays(dateOnly(new Date()),-2));return {r:2,c:'am',t:late?'To send · missed':'To send',h:late?'Not in iLeader yet and more than 2 days old: the next Send puts it in':"Not in iLeader's batch record yet: the next Send puts it in"};}
@@ -135,7 +159,7 @@ function mbDocketLen(feed){
 function mbHtml(run){
   const items=mbItems(),checked=!!mb.seen,live=scRunLive(run);
   // all in iLeader and matching, nothing running: one line, so the shed cards come first (the user, 2026-12-17)
-  const todo=mbToSend().length,busyRun=live&&(run.mb||[]).length>0,allIn=checked&&!todo&&!busyRun;
+  const todo=mbToSend().length,busyRun=live&&(run.mb||[]).length>0,allIn=checked&&!todo&&!busyRun&&!mbTwice().length&&!items.some(mbHeld);
   const shown=mb.open!=null?mb.open:!allIn;
   const nF=items.filter(x=>x.k==='feed').length,nP=items.filter(x=>x.k==='pick').length;
   const tog=`<button type="button" class="sc-btn sm" data-mb-toggle="1" aria-expanded="${shown}" title="${shown?'Fold the iLeader batch record lists':'Show the iLeader batch record lists'}">${shown?'Hide':'Show'}</button>`;
@@ -184,9 +208,11 @@ function mbHtml(run){
   const dif=items.map(it=>({it,x:mbFind(it)})).filter(o=>o.x&&S[o.it.id].r!==3).map(o=>({...o,d:mbDiff(o.it,o.x)})).filter(o=>o.d.length);
   const label=it=>it.k==='pick'?`Pickup · Shed ${it.shed} · ${mbDmy(it.date)}`:`Docket ${escapeHtml(it.docket)}`;
   const dRows=dif.map(o=>`<div class="mb-drow"><b>${label(o.it)}</b><span>${o.d.map(([k,a,b])=>`${k}: iLeader has <span class="mb-dif">${escapeHtml(String(a))}</span>, ProdWise has <b>${escapeHtml(String(b))}</b>`).join(' · ')}</span></div>`).join('');
+  const twice=mbTwice(),tw=twice.length?`<div class="mb-sec"><div class="mb-sh"><h3>Twice in iLeader</h3><span class="sc-chip bad mb-twc">${twice.length}</span><small>Delete the wrong one in iLeader yourself</small></div><div class="mb-list">${twice.map(({it,x})=>`<div class="mb-drow"><b>${it.k==='pick'?`Pickup · Shed ${it.shed}`:`${it.kg.toLocaleString()} kg · ${escapeHtml(mbDay(it.date))}`}</b><span>Delete record ${x.k}: <span class="mb-dif">${it.k==='pick'?mbDmy(x.date):'docket '+escapeHtml(x.docket||'none')}</span>. Keep <b>${it.k==='pick'?mbDmy(it.date):'docket '+escapeHtml(it.docket)}</b>, the one in ProdWise.</span></div>`).join('')}</div></div>`:'';
   return `<div class="mb" id="mbLists">
     <div class="mb-top"><div class="mb-tt"><b>iLeader batch record${batch?' · '+escapeHtml(batch):''}</b><span>${checked?`Checked ${escapeHtml(scAgo(Date.now()-(mb.seen.at||0)))}`:'Not checked yet'} · a load is matched by its docket, a pickup by shed and date</span></div>${tog}</div>
     ${stats}
+    ${tw}
     ${dRows?`<div class="mb-sec"><div class="mb-sh"><h3>Differs from iLeader</h3><span class="sc-chip am">${dif.length}</span><small>Send changes iLeader to match ProdWise</small></div><div class="mb-list">${dRows}</div></div>`:''}
     ${list('feed',fRow,a=>a.map(x=>[x]),'load','No received loads this batch yet.')}
     ${list('pick',pRow,pGroups,'pickup','No pickups with a kill sheet weight yet.')}
