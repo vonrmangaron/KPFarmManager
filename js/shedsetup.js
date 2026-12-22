@@ -15,7 +15,7 @@ function ssState(s){
   const fp=finalPickupOf(s);
   const typed=ssDraftHas(s,'cleanoutDate')?setupDraft[SS_G][s.id+'|cleanoutDate']:null;
   let co='',mode='auto';
-  if(fp){co=iso(fp.date);mode='final';}
+  if(fp){co=typed&&finalPickupMovable(s)?typed:iso(fp.date);mode='final';}
   else if(typed){co=typed;mode='typed';}
   else if(typed===''||!s.cleanoutDate||s.cleanoutAuto){co=place?iso(addDays(parseExcelDate(place),DEFAULT_CLEANOUT_DAYS)):'';mode='auto';}
   else{co=iso(s.cleanoutDate);mode='typed';}
@@ -33,7 +33,7 @@ function ssTotals(){
 }
 function ssCoCell(s,x){
   const tag=x.mode==='final'?'<span class="ss-tag fin">final pickup</span>':x.mode==='auto'?`<span class="ss-tag auto">auto</span>`:`<button type="button" class="ss-tag typed" data-ss-auto="${s.id}" title="Typed by you. Click to go back to automatic: placement + ${DEFAULT_CLEANOUT_DAYS} days">typed ↺</button>`;
-  return `<div class="ss-co ${x.mode}"><input type="date" value="${escapeAttr(x.co)}" data-su="${SS_G}|${s.id}|cleanoutDate" aria-label="Shed ${s.id} clean-out date"${x.mode==='final'?' disabled title="Set from the final pickup"':''}>${tag}</div>`;
+  return `<div class="ss-co ${x.mode}"><input type="date" value="${escapeAttr(x.co)}" data-su="${SS_G}|${s.id}|cleanoutDate" aria-label="Shed ${s.id} clean-out date"${x.mode!=='final'?'':finalPickupMovable(s)?' title="Changing this moves the final pickup too"':' disabled title="The final pickup is done: change its date in Pickups"'}>${tag}</div>`;
 }
 function ssStatus(x){return x.ready?'<span class="ss-st ok">✓ Ready</span>':`<span class="ss-st miss">${x.place?'Needs birds':'Needs placement'}</span>`;}
 function ssChipsHtml(t){return `<span class="ss-chip ok">✓ ${t.ready} shed${t.ready===1?'':'s'} ready</span>${t.missing?`<span class="ss-chip wait">${t.missing} need${t.missing===1?'s':''} setting up</span>`:''}<span class="ss-chip">Clean-out auto: placement + ${DEFAULT_CLEANOUT_DAYS} days</span>`;}

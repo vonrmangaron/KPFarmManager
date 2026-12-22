@@ -960,7 +960,7 @@ function renderGroupStatusGrid() {
 // final pickup fixes the date, so those rows stay read-only.
 function dcoDateCell(shed,co,fb){
   const idx=farmData.sheds.indexOf(shed);
-  if(finalPickupOf(shed))return `${fmtShortNoYear(co.endDate)}<span class="dco-lock" title="Set by the final pickup">✓</span>`;
+  if(finalPickupOf(shed)&&!finalPickupMovable(shed))return `${fmtShortNoYear(co.endDate)}<span class="dco-lock" title="Set by the final pickup">✓</span>`;
   return `<input type="date" class="dco-date${fb?' dco-date-unset':''}" value="${iso(shed.cleanoutDate)}" data-shed="${idx}" data-field="cleanoutDate" aria-label="Shed ${shed.id} clean-out date"${fb?` title="Not set — using the ${co.endSrc} (${fmtShortNoYear(co.endDate)})"`:''}>`;
 }
 // Dashboard: one row per shed — where it is today and where it ends at clean-out

@@ -1392,6 +1392,8 @@ function updateShedField(shedIdx,key,rawValue){
   if(key==='placementDate'||key==='cleanoutDate'){
     // Clean-out defaults to placement + 52 days; a date the manager types is kept as typed
     const autoBefore=!shed.cleanoutDate||!!shed.cleanoutAuto;
+    // with a final pickup booked, a new clean-out date moves that pickup (it used to jump back without a word)
+    if(key==='cleanoutDate'&&rawValue&&finalPickupOf(shed)){const why=moveFinalPickup(shed,parseExcelDate(rawValue));if(why){showToast(why,true);scheduleRender(60);return why;}}
     shed[key]=rawValue?parseExcelDate(rawValue):null;
     const fp=finalPickupOf(shed);
     if(key==='placementDate'&&autoBefore&&!fp){
@@ -1402,7 +1404,7 @@ function updateShedField(shedIdx,key,rawValue){
     if(key==='cleanoutDate'){
       shed.cleanoutAuto=false;
       if(!shed.cleanoutDate&&shed.placementDate&&!fp){shed.cleanoutDate=addDays(shed.placementDate,DEFAULT_CLEANOUT_DAYS);shed.cleanoutAuto=true;}
-      if(fp)shed.cleanoutDate=dateOnly(fp.date);reconcilePredictedPickups(shed);}
+      if(fp){shed.cleanoutDate=dateOnly(fp.date);reflowShedPickups(shed);}reconcilePredictedPickups(shed);}
   }else if(key==='initialPopulation'){const n=Number(rawValue);shed.initialPopulation=Number.isFinite(n)&&n>=0?Math.floor(n):0;}
   else if(key==='mortality'){const n=Number(rawValue);shed.mortality=Number.isFinite(n)&&n>=0?Math.floor(n):0;shed.mortalityUpdatedAt=dateOnly(new Date());}
   else if(key==='feedAdjustPct'){const s=String(rawValue??'').trim();const n=Number(s);shed.feedAdjustPct=(s===''||!Number.isFinite(n)||n<=0)?null:Math.max(50,Math.min(150,Math.round(n)));shed.customFeedKg=null;}

@@ -1,6 +1,21 @@
 function totalPicked(shed){return (shed.pickups||[]).reduce((s,p)=>s+(Number(p.birds)||0),0);}
 function mortalityRate(shed){if(!shed.initialPopulation)return 0;return (Number(shed.mortality||0)/shed.initialPopulation)*100;}
 function finalPickupOf(shed){return (shed.pickups||[]).find(p=>p.isFinal);}
+// The plant moved the clean-out: a final pickup that is only booked (still ahead, or no kill-sheet weight yet, shed not closed) moves with it.
+// One with its kill-sheet weight has happened, so its date stays (2026-12-22, the user: 'Shed 2 Cleanout was moved … cant change it').
+// moveFinalPickup returns '' when moved, else why not.
+const finalPickupWeighed=p=>!p.weightEstimated&&Number(p.totalWeightKg)>0&&!!p.date&&dateOnly(p.date)<=dateOnly(new Date());
+function finalPickupMovable(shed){const p=finalPickupOf(shed);return !!p&&!shed.closed&&!finalPickupWeighed(p);}
+function moveFinalPickup(shed,date){
+  const p=finalPickupOf(shed),d=date?dateOnly(date):null;if(!p||!d)return 'Pick a date.';
+  if(p.date&&iso(p.date)===iso(d))return '';
+  if(shed.closed)return `Shed ${shed.id} is closed. Undo the close first, then change the clean-out.`;
+  if(finalPickupWeighed(p))return `Shed ${shed.id}'s final pickup has its kill sheet weight, so the clean-out stays on ${fmtShortNoYear(p.date)}. To change it, edit that pickup's date in Pickups.`;
+  if(shed.placementDate&&d<=dateOnly(shed.placementDate))return `Shed ${shed.id}'s clean-out must be after its placement.`;
+  const late=(shed.pickups||[]).find(x=>x!==p&&x.date&&dateOnly(x.date)>=d);
+  if(late)return `Shed ${shed.id} has another pickup on ${fmtShortNoYear(late.date)}. The clean-out must be after it.`;
+  p.date=d;p.ageOverride=null;return '';
+}
 function shedsForGroup(g){if(!farmData)return [];const a=farmData.sheds[(g-1)*2];const b=farmData.sheds[(g-1)*2+1];return [a,b].filter(Boolean);}
 // Daily feed per bird: Ross 308 intake for the age × the shed's intake %
 // (feedAdjustPct, default 100). A flat kg/bird override is no longer used —

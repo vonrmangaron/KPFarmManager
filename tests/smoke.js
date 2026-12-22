@@ -1217,6 +1217,25 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   ok(f2&&/mb-min/.test(f2.folded)&&/up to date/.test(f2.folded)&&!/Feed loads/.test(f2.folded)&&/data-mb-toggle/.test(f2.folded),'all in iLeader: the lists fold to one line (Show opens them)');
   ok(f2&&/Feed loads/.test(f2.opened)&&/Hide/.test(f2.opened),'Show opens the lists, with Hide');
   ok(f2&&/Feed loads/.test(f2.todo)&&!/mb-min/.test(f2.todo)&&/Feed loads/.test(f2.live),'something to send, or a run saving them: the lists open by themselves');
+// The plant moves a clean-out after the final pickup was booked (2026-12-22, Shed 2)
+{if(!run('has set up sheds',"typeof ssState==='function'"))try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','shedsetup.js'),'utf8'),ctx,{filename:'shedsetup.js'});}catch(e){failed++;console.log('  ✗ shedsetup.js:',e.message);}
+  const mv=run('move clean-out with a final pickup',`(()=>{const s=farmData.sheds[1],keep={c:s.cleanoutDate,a:s.cleanoutAuto,p:s.pickups,pp:s.predictedPickups,cl:s.closed},toast=showToast,said=[];
+    showToast=t=>said.push(t);const d=n=>addDays(dateOnly(new Date()),n),K=n=>iso(d(n)),r={};
+    try{s.closed=null;s.predictedPickups=[];
+      const book=est=>{s.pickups=[{date:d(1),birds:9000,totalWeightKg:20000},{date:d(3),birds:30000,totalWeightKg:90000,isFinal:true,weightEstimated:est}];s.cleanoutDate=d(3);};
+      book(true);updateShedField(1,'cleanoutDate',K(6));r.later=iso(s.cleanoutDate)===K(6)&&iso(finalPickupOf(s).date)===K(6)&&finalPickupOf(s).birds===30000&&s.pickups.length===2;
+      updateShedField(1,'cleanoutDate',K(2));r.earlier=iso(s.cleanoutDate)===K(2)&&iso(finalPickupOf(s).date)===K(2);
+      updateShedField(1,'cleanoutDate',K(1));r.clash=iso(s.cleanoutDate)===K(2)&&/another pickup/.test(said.pop()||'');
+      setupDraft.all={'2|cleanoutDate':K(5)};r.draft=ssState(s).co===K(5)&&!/disabled/.test(ssCoCell(s,ssState(s)));suApply('all');r.apply=iso(finalPickupOf(s).date)===K(5);
+      book(false);updateShedField(1,'cleanoutDate',K(6));r.ahead=iso(finalPickupOf(s).date)===K(6);
+      s.pickups=[{date:d(-1),birds:30000,totalWeightKg:90000,isFinal:true}];s.cleanoutDate=d(-1);updateShedField(1,'cleanoutDate',K(6));r.weighed=iso(s.cleanoutDate)===K(-1)&&/kill sheet weight/.test(said.pop()||'')&&/disabled/.test(ssCoCell(s,ssState(s)));
+      book(true);s.closed={date:d(3)};updateShedField(1,'cleanoutDate',K(6));r.closed=iso(s.cleanoutDate)===K(3)&&/closed/.test(said.pop()||'');}
+    finally{showToast=toast;delete setupDraft.all;s.cleanoutDate=keep.c;s.cleanoutAuto=keep.a;s.pickups=keep.p;s.predictedPickups=keep.pp;s.closed=keep.cl;}
+    return r;})()`);
+  ok(mv&&mv.later&&mv.earlier&&mv.ahead,'a new clean-out date moves the booked final pickup with it, later or earlier');
+  ok(mv&&mv.draft&&mv.apply,'Set up sheds: the clean-out can be changed with a final pickup booked');
+  ok(mv&&mv.clash&&mv.weighed&&mv.closed,'it says why when it cannot move: another pickup, a kill sheet weight, or a closed shed');
+  if(mv&&!Object.values(mv).every(Boolean))console.log(mv);}
   // option A of the redesign (2026-12-22)
   const g3=run('mbr rows',`(()=>{const keepL=farmLoads,sh=farmData.sheds,keepP=sh.map(s=>({p:s.placementDate,k:s.pickups})),today=dateOnly(new Date()),d=n=>addDays(today,-n);
     sh.forEach(s=>{s.placementDate=addDays(today,-45);s.pickups=[];});
@@ -1237,6 +1256,16 @@ console.log('49. iLeader Master Batch Record: received loads and kill-sheet pick
   ok(g3&&/Sheds 5, 6 &amp; 7/.test(g3.html)&&/3 records/.test(g3.html)&&!/mb-sub"/.test(g3.html)&&(g3.open.match(/mb-sub"/g)||[]).length===3,'same-day pickups are one line that opens shed by shed');
   ok(g3&&/day 44 · final/.test(g3.html)&&/Saved in the last run/.test(g3.html)&&!/undefined|NaN/.test(g3.html+g3.open),'a final pickup says so; a record from the last run says saved');
   if(process.env.MB_SHOT2&&g3)fs.writeFileSync(process.env.MB_SHOT2,`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${g3.html}</section><br><section class="sc-office">${g3.open}</section></body></html>`);
+  // side by side (2026-12-22): the office computer never pushes the shed card down
+  const sbs=run('shed card side by side',`(()=>{const tk=scToday(),keep={l:sc.list,ls:sc.listState,d:sc.date,s:sc.shed,c:sc.catch,r:sc.run,f:skovFarm,on:scShedsOn,o:scOfficeHtml,t:scRunTick};
+    try{skovFarm=()=>'demo-test-farm';scRunTick=()=>{};scShedsOn=()=>[1,2,3,4,5,6,7,8].map(n=>({shed:n,age:20+n,batch:'t1',entity:''}));
+      sc.list={cards:{},marks:{},start:tk};sc.listState='ok';sc.date=tk;sc.shed=1;sc.catch=false;
+      sc.run={skew:0,office:{pmts:{seen:Date.now(),state:'ready',ver:'9.4'},ileader:{seen:Date.now(),state:'ok'}},run:null};
+      return {page:renderShedCardPage()};}
+    finally{sc.list=keep.l;sc.listState=keep.ls;sc.date=keep.d;sc.shed=keep.s;sc.catch=keep.c;sc.run=keep.r;skovFarm=keep.f;scShedsOn=keep.on;scRunTick=keep.t;}})()`);
+  ok(sbs&&sbs.page.indexOf('class="sc-cardcol"')>0&&sbs.page.indexOf('class="sc-cardcol"')<sbs.page.indexOf('id="scOffice"')&&(sbs.page.match(/class="sc-shed/g)||[]).length===8&&!/undefined|NaN/.test(sbs.page),'the shed card comes first, the office computer in its own column beside it');
+  if(process.env.SC_SHOT&&sbs&&g3){const mbx=g3.html,pg=sbs.page.replace(/<div class="mb[^"]*" id="mbLists">[\s\S]*?(?=<\/section>)/,()=>mbx);
+    ['','theme-dark'].forEach(th=>fs.writeFileSync(process.env.SC_SHOT+(th?'-dark':'')+'.html',`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:16px;margin:0}</style></head><body class="${th}" style="background:var(--bg)">${pg}</body></html>`));}
   // MB_SHOT=<file>: write the lists to a page for a screenshot (light, or dark with MB_DARK=1)
   if(process.env.MB_SHOT&&c)fs.writeFileSync(process.env.MB_SHOT,`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(ROOT,'prodwise.css')}"><style>body{padding:24px;width:980px}</style></head><body class="${process.env.MB_DARK?'theme-dark':''}" style="background:var(--bg)"><section class="sc-office">${c.html}<table class="sc-rt"><tbody>${c.row}</tbody></table></section></body></html>`);
 }

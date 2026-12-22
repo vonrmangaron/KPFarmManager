@@ -160,7 +160,7 @@ function setupTabHtml(g,sheds){
   const v=(s,f)=>escapeAttr(suVal(g,s,f,suCurrent(s,f)));
   const rows=row('Placement date','',s=>`<input type="date" value="${v(s,'placementDate')}" data-su="${g}|${s.id}|placementDate" aria-label="Shed ${s.id} placement date">`)
     +row('Birds placed','from the docket',s=>{const lk=typeof dkBirdsLocked==='function'&&dkBirdsLocked(g,s);return `<input type="number" min="0" step="1" inputmode="numeric" value="${v(s,'initialPopulation')}" data-su="${g}|${s.id}|initialPopulation" aria-label="Shed ${s.id} birds placed"${lk?' readonly class="su-auto" title="Worked out from the placement docket: the donors\' birds added up. Change the donors below."':` title="Default ${DEFAULT_SHED_POPULATION.toLocaleString('en-US')}. Fills itself once the docket\'s donor birds are entered below."`}>`;})
-    +row('Clean-out date','',s=>`<input type="date" value="${v(s,'cleanoutDate')}" data-su="${g}|${s.id}|cleanoutDate" aria-label="Shed ${s.id} clean-out date"${finalPickupOf(s)?' title="Set from the final pickup"':''}>`)
+    +row('Clean-out date','',s=>`<input type="date" value="${v(s,'cleanoutDate')}" data-su="${g}|${s.id}|cleanoutDate" aria-label="Shed ${s.id} clean-out date"${!finalPickupOf(s)?'':finalPickupMovable(s)?' title="Changing this moves the final pickup too"':' disabled title="The final pickup is done: change its date in Pickups"'}>`)
     +row('Daily morts',`normal ${DEFAULT_MORT_RATE_PCT.toFixed(2)}%`,s=>{const m=Number(suVal(g,s,'mort',suCurrent(s,'mort')));
       return `<div class="su-mort"><input type="range" min="0" max="1" step="0.01" value="${Math.min(1,m)}" data-su="${g}|${s.id}|mort" data-su-range aria-label="Shed ${s.id} daily morts"><input type="number" min="0" max="${MAX_MORT_RATE_PCT}" step="0.01" value="${m.toFixed(2)}" data-su="${g}|${s.id}|mort" aria-label="Shed ${s.id} daily morts, % per day"><span>% / day</span></div>`;});
   const more=row('Chick weight','grams',s=>`<input type="number" min="30" max="80" step="0.1" value="${v(s,'chickWeightGrams')}" data-su="${g}|${s.id}|chickWeightGrams" aria-label="Shed ${s.id} chick weight in grams">`)
@@ -180,14 +180,17 @@ function suApply(g){
   const ch=suChanges(g);if(!ch.length)return;
   // placement first (it moves an automatic clean-out), then the rest, then a typed clean-out
   const order=['placementDate','initialPopulation','chickWeightGrams','docket','feedAdjustPct','cleanoutDate','mort'];
+  const no=[];
   ch.sort((a,b)=>order.indexOf(a.f)-order.indexOf(b.f)).forEach(c=>{
     const idx=Number(c.id)-1;
     if(c.f==='docket')dkApply(c.id,c.v);
     else if(c.f==='mort')setShedMortRate(Number(c.id),Math.min(MAX_MORT_RATE_PCT,Math.max(0,Number(c.v)||0)));
-    else updateShedField(idx,c.f,c.v);
+    else{const why=updateShedField(idx,c.f,c.v);if(why)no.push(why);}
   });
   delete setupDraft[g];saveState();schedulePush();render();
-  showToast(`${ch.length} change${ch.length===1?'':'s'} applied — forecast updated.`);
+  const n=ch.length-no.length;
+  if(no.length)showToast(`${no.join(' ')}${n?` The other ${n} change${n===1?' was':'s were'} applied.`:''}`,true);
+  else showToast(`${n} change${n===1?'':'s'} applied — forecast updated.`);
 }
 document.addEventListener('input',e=>{
   const t=e.target.closest&&e.target.closest('[data-su]');if(!t)return;

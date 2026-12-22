@@ -420,9 +420,12 @@ function scPageInner(){
     return `<button type="button" class="sc-shed${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed} · day ${x.age}${x.batch?' · batch '+escapeAttr(x.batch):''}"><b>Shed ${x.shed}</b><span class="sc-chip ${st.cls}">${st.label}</span><small>day ${x.age}${due?' · '+escapeHtml(due):''} · ${escapeHtml(st.sub)}</small></button>`;}).join('');
   const pills=list.map(x=>{const st=scStatus(sc.date,x);return `<button type="button" class="sc-pill${x.shed===sc.shed?' on':''}" data-sc-shed="${x.shed}" aria-pressed="${x.shed===sc.shed}" title="Shed ${x.shed}">${x.shed}<small class="${st.cls}">${st.cls==='ok'?'done':'check'}</small></button>`;}).join('');
   setTimeout(scRunTick,0);
-  return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}${scCodeWarn()}${scOfficeHtml()}
-    <div class="sc-pills" role="group" aria-label="Sheds">${pills}</div>
-    <div class="sc-grid"><nav class="sc-nav" aria-label="Sheds">${nav}<div class="sc-navnote">An empty shed (cleaned out, not placed) isn't listed.</div></nav>${scCardHtml(list.find(x=>x.shed===sc.shed))}</div></div>`;
+  return `<div class="sc-page">${scHeadHtml()}${scMissBanner()}${scCodeWarn()}
+    <div class="sc-work"><div class="sc-cols">
+      <nav class="sc-nav" aria-label="Sheds" title="An empty shed (cleaned out, not placed) isn't listed">${nav}</nav>
+      <div class="sc-pills" role="group" aria-label="Sheds">${pills}</div>
+      <div class="sc-cardcol">${scCardHtml(list.find(x=>x.shed===sc.shed))}</div>
+      ${scOfficeHtml()}</div></div></div>`;
 }
 function scHeadHtml(){
   const k=sc.date||scToday(),isToday=k===scToday();
