@@ -9,7 +9,7 @@
   const esc = s=> String(s == null ? '' : s).replace(/[&<>"']/g, c=> ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const MAX_PHOTOS = 3;
   // rt: what a new one becomes for the manager (a task today, or a repair job)
-  const TYPES = [['feedSpill','Feed Spill','task'],['waterLeak','Water Leak'],['feederLine','Feeder Line'],['fan','Fan'],['heater','Heater'],['coolPads','Cool Pads'],['door','Door'],['popDoor','Pop Door'],['shadeSail','Shade Sail'],['domeHut','Dome Hut'],['fence','Fence or Gate'],['lighting','Lights'],['dirty','Dirty or Rubbish','task']]
+  const TYPES = [['feedSpill','Feed Spill','task'],['waterLeak','Water Leak'],['feederLine','Feeder Line'],['fan','Fan'],['heater','Heater'],['coolPads','Cool Pads'],['door','Door'],['popDoor','Pop Door'],['perch','Perch'],['shadeSail','Shade Sail'],['domeHut','Dome Hut'],['fence','Fence or Gate'],['lighting','Lights'],['dirty','Dirty or Rubbish','task']]
     .map(([id, name, rt])=> ({ id, name, k: id, rt: rt || 'repair' }));
   // which part of the shed drawing a problem is on (by the type's id, so it still works after a rename)
   const PART = { feedSpill:'feed', feederLine:'feed', waterLeak:'water', fan:'fan', heater:'heat', coolPads:'pad', door:'door', popDoor:'pop', shadeSail:'range', domeHut:'range', fence:'range' };
@@ -25,7 +25,7 @@
       tap:{ feed:'Tap the feeder line', water:'Tap the water line', fan:'Tap the fan', heat:'Tap the heater', pad:'Tap the cool pads', door:'Tap the door', pop:'Tap the pop door', range:'Tap the side of the range', any:'Tap the spot' },
       d:{ f:'front', m:'middle', r:'rear' }, side:{ L:'Left', R:'Right' }, h:{ l:'left', c:'centre', r:'right' },
       sp:{ feed:'Feeder line {i}, {d}', water:'Water line {i}, {d}', tf:'Tunnel fan {i}', stf:'Stepless front', str:'Stepless rear', sf:'Side fan front {i}', sr:'Side fan rear {i}', heat:'Heater {i}', pad:'{s} cool pads', rdoor:'Rear door', cdoor:'Control room door', pop:'{s} pop doors, {d}', range:'{s} range, {d}', ctl:'Control room', in:'Inside, {d} {h}' },
-      ty:{ feedSpill:'Feed spill', waterLeak:'Water leak', feederLine:'Feeder line', fan:'Fan', heater:'Heater', coolPads:'Cool pads', door:'Door', popDoor:'Pop door', shadeSail:'Shade sail', domeHut:'Dome hut', fence:'Fence or gate', lighting:'Lights', dirty:'Dirty or rubbish' } },
+      ty:{ feedSpill:'Feed spill', waterLeak:'Water leak', feederLine:'Feeder line', fan:'Fan', heater:'Heater', coolPads:'Cool pads', door:'Door', popDoor:'Pop door', perch:'Perch', shadeSail:'Shade sail', domeHut:'Dome hut', fence:'Fence or gate', lighting:'Lights', dirty:'Dirty or rubbish' } },
     es: { title:'Reportar un problema', where:'¿Dónde está?', what:'¿Qué pasa?', more:'¿Algo más?', shed:'Galpón {n}', allSheds:'Todos los galpones', elsewhere:'Otro lugar', front:'Frente', rear:'Fondo', frontRoad:'Camino del frente', rearRoad:'Camino del fondo', control:'Control',
       silos:'Silos {n}', silosTo:'Silos {a} a {b}', office:'Oficina', tanks:'Tanques agua', gen:'Generador', gas:'Tanques gas', other:'Otro',
       note:'Agrega una nota (opcional)', noteOther:'¿Qué es?', noteWhere:'¿Dónde está?', name:'Tu nombre', from:'De {n}', change:'Cambiar', urgent:'Urgente', send:'Enviar', sendNoSpot:'Enviar sin el lugar', sending:'Enviando…', needName:'Escribe tu nombre', needNote:'Di qué es', needWhere:'Di dónde está',
@@ -34,7 +34,7 @@
       tap:{ feed:'Toca la línea de comederos', water:'Toca la línea de agua', fan:'Toca el ventilador', heat:'Toca el calentador', pad:'Toca los paneles', door:'Toca la puerta', pop:'Toca la trampilla', range:'Toca el lado del campo', any:'Toca el lugar' },
       d:{ f:'frente', m:'medio', r:'fondo' }, side:{ L:'izquierda', R:'derecha' }, h:{ l:'izquierda', c:'centro', r:'derecha' },
       sp:{ feed:'Línea de comederos {i}, {d}', water:'Línea de agua {i}, {d}', tf:'Ventilador de túnel {i}', stf:'Stepless del frente', str:'Stepless del fondo', sf:'Ventilador lateral del frente {i}', sr:'Ventilador lateral del fondo {i}', heat:'Calentador {i}', pad:'Paneles de la {s}', rdoor:'Puerta del fondo', cdoor:'Puerta del cuarto de control', pop:'Trampillas de la {s}, {d}', range:'Campo de la {s}, {d}', ctl:'Cuarto de control', in:'Adentro, {d} {h}' },
-      ty:{ feedSpill:'Alimento derramado', waterLeak:'Fuga de agua', feederLine:'Línea de comederos', fan:'Ventilador', heater:'Calentador', coolPads:'Paneles de enfriamiento', door:'Puerta', popDoor:'Trampilla', shadeSail:'Malla de sombra', domeHut:'Refugio domo', fence:'Cerca o portón', lighting:'Luces', dirty:'Sucio o basura' } },
+      ty:{ feedSpill:'Alimento derramado', waterLeak:'Fuga de agua', feederLine:'Línea de comederos', fan:'Ventilador', heater:'Calentador', coolPads:'Paneles de enfriamiento', door:'Puerta', popDoor:'Trampilla', perch:'Percha', shadeSail:'Malla de sombra', domeHut:'Refugio domo', fence:'Cerca o portón', lighting:'Luces', dirty:'Sucio o basura' } },
     tl: { title:'Mag-report ng problema', where:'Saan ito?', what:'Ano ang problema?', more:'May idadagdag ka?', shed:'Shed {n}', allSheds:'Lahat ng shed', elsewhere:'Ibang lugar', front:'Harap', rear:'Likod', frontRoad:'Daan sa harap', rearRoad:'Daan sa likod', control:'Control',
       silos:'Silo {n}', silosTo:'Silo {a} hanggang {b}', office:'Opisina', tanks:'Tangke ng tubig', gen:'Generator', gas:'Tangke ng gas', other:'Iba pa',
       note:'Magdagdag ng note (opsyonal)', noteOther:'Ano ito?', noteWhere:'Saan ito?', name:'Pangalan mo', from:'Mula kay {n}', change:'Palitan', urgent:'Apurahan', send:'Ipadala', sendNoSpot:'Ipadala nang walang puwesto', sending:'Ipinapadala…', needName:'I-type ang pangalan mo', needNote:'Sabihin kung ano', needWhere:'Sabihin kung saan',
@@ -43,7 +43,7 @@
       tap:{ feed:'I-tap ang feeder line', water:'I-tap ang linya ng tubig', fan:'I-tap ang bentilador', heat:'I-tap ang heater', pad:'I-tap ang cool pads', door:'I-tap ang pinto', pop:'I-tap ang pop door', range:'I-tap ang gilid ng range', any:'I-tap ang puwesto' },
       d:{ f:'harap', m:'gitna', r:'likod' }, side:{ L:'kaliwa', R:'kanan' }, h:{ l:'kaliwa', c:'gitna', r:'kanan' },
       sp:{ feed:'Feeder line {i}, {d}', water:'Linya ng tubig {i}, {d}', tf:'Tunnel fan {i}', stf:'Stepless sa harap', str:'Stepless sa likod', sf:'Side fan sa harap {i}', sr:'Side fan sa likod {i}', heat:'Heater {i}', pad:'Cool pads sa {s}', rdoor:'Pinto sa likod', cdoor:'Pinto ng control room', pop:'Pop door sa {s}, {d}', range:'Range sa {s}, {d}', ctl:'Control room', in:'Sa loob, {d} {h}' },
-      ty:{ feedSpill:'Natapong pakain', waterLeak:'Tagas ng tubig', feederLine:'Feeder line', fan:'Bentilador', heater:'Heater', coolPads:'Cool pads', door:'Pinto', popDoor:'Pop door', shadeSail:'Shade sail', domeHut:'Dome hut', fence:'Bakod o gate', lighting:'Ilaw', dirty:'Marumi o basura' } },
+      ty:{ feedSpill:'Natapong pakain', waterLeak:'Tagas ng tubig', feederLine:'Feeder line', fan:'Bentilador', heater:'Heater', coolPads:'Cool pads', door:'Pinto', popDoor:'Pop door', perch:'Perch (dapuan)', shadeSail:'Shade sail', domeHut:'Dome hut', fence:'Bakod o gate', lighting:'Ilaw', dirty:'Marumi o basura' } },
     id: { title:'Lapor masalah', where:'Di mana?', what:'Apa masalahnya?', more:'Ada tambahan?', shed:'Kandang {n}', allSheds:'Semua kandang', elsewhere:'Tempat lain', front:'Depan', rear:'Belakang', frontRoad:'Jalan depan', rearRoad:'Jalan belakang', control:'Kontrol',
       silos:'Silo {n}', silosTo:'Silo {a} sampai {b}', office:'Kantor', tanks:'Tangki air', gen:'Genset', gas:'Tangki gas', other:'Lainnya',
       note:'Tambah catatan (opsional)', noteOther:'Apa itu?', noteWhere:'Di mana?', name:'Nama Anda', from:'Dari {n}', change:'Ganti', urgent:'Mendesak', send:'Kirim', sendNoSpot:'Kirim tanpa titik', sending:'Mengirim…', needName:'Ketik nama Anda', needNote:'Tulis apa itu', needWhere:'Tulis di mana',
@@ -52,7 +52,7 @@
       tap:{ feed:'Ketuk jalur pakan', water:'Ketuk jalur air', fan:'Ketuk kipas', heat:'Ketuk pemanas', pad:'Ketuk cool pad', door:'Ketuk pintu', pop:'Ketuk pop door', range:'Ketuk sisi area luar', any:'Ketuk titiknya' },
       d:{ f:'depan', m:'tengah', r:'belakang' }, side:{ L:'kiri', R:'kanan' }, h:{ l:'kiri', c:'tengah', r:'kanan' },
       sp:{ feed:'Jalur pakan {i}, {d}', water:'Jalur air {i}, {d}', tf:'Kipas tunnel {i}', stf:'Stepless depan', str:'Stepless belakang', sf:'Kipas samping depan {i}', sr:'Kipas samping belakang {i}', heat:'Pemanas {i}', pad:'Cool pad {s}', rdoor:'Pintu belakang', cdoor:'Pintu ruang kontrol', pop:'Pop door {s}, {d}', range:'Area luar {s}, {d}', ctl:'Ruang kontrol', in:'Di dalam, {d} {h}' },
-      ty:{ feedSpill:'Pakan tumpah', waterLeak:'Air bocor', feederLine:'Jalur pakan', fan:'Kipas', heater:'Pemanas', coolPads:'Cool pad', door:'Pintu', popDoor:'Pop door', shadeSail:'Jaring peneduh', domeHut:'Pondok kubah', fence:'Pagar atau gerbang', lighting:'Lampu', dirty:'Kotor atau sampah' } }
+      ty:{ feedSpill:'Pakan tumpah', waterLeak:'Air bocor', feederLine:'Jalur pakan', fan:'Kipas', heater:'Pemanas', coolPads:'Cool pad', door:'Pintu', popDoor:'Pop door', perch:'Tenggeran', shadeSail:'Jaring peneduh', domeHut:'Pondok kubah', fence:'Pagar atau gerbang', lighting:'Lampu', dirty:'Kotor atau sampah' } }
   };
   const L = lang=> T[lang] || T.en;
   const fill = (s, o)=> String(s).replace(/\{(\w+)\}/g, (m, k)=> o[k] == null ? '' : o[k]);
@@ -200,6 +200,7 @@
 #rfRoot .rf-chip svg{color:var(--link);flex:none}
 #rfRoot .rf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #rfRoot .rf-grid button{min-height:56px;padding:4px 8px}
+#rfRoot .rf-grid [data-rf-type="Other"]:nth-child(odd){grid-column:1/-1}
 #rfRoot .rf-g4{grid-template-columns:repeat(4,minmax(0,1fr))}#rfRoot .rf-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 #rfRoot .rf-g3 button{min-height:48px;font-size:15px}
 #rfRoot button.on{background:#F0A21A;border-color:#F0A21A;color:#16191B}

@@ -1382,6 +1382,7 @@ console.log('50. Report form (2026-12-23)');
       map:R.mapHtml({shed:'4',spot:R.spotAt('fan',52,351,true)},{dark:true}),none:R.mapHtml({shed:'',location:'Office'})+R.mapHtml({shed:'3'})};})()`);
   ok(r&&r.spots==='Feeder line 3, rear|Water line 6, front|Tunnel fan TF1|Tunnel fan TF1|Tunnel fan TF6|Left cool pads|Right pop doors, middle|Right range, rear|Control room|Control room|Heater H4|Inside, front left|Rear door','tapping the shed names the right part, mirrored sheds too: '+(r&&r.spots));
   ok(r&&r.langs.length===4&&r.langs.every(x=>x===r.langs[0]),'every language has every word of the form');
+  ok(run('perch',`PWReport.TYPES.some(t=>t.id==='perch')&&!PWReport.PART.perch`)===true,'Perch is on the list; its spot is tapped freely until the perches are drawn');
   ok(r&&r.types&&r.place==='|Silos 4 to 6|All sheds|Around the farm|Generator shed','problems and places are saved in English');
   ok(r&&/TF3/.test(r.map)&&/#F0A21A/.test(r.map)&&!/undefined|NaN/.test(r.map)&&r.none==='','the report page draws the spot, and nothing when there is none');
   const crew=fs.readFileSync(path.join(ROOT,'cluckwise','viewer.html'),'utf8'),tasksH=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8');
