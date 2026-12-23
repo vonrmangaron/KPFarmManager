@@ -1393,10 +1393,14 @@ console.log('50. Report form (2026-12-23)');
   ok(['sw.js','cluckwise/sw.js'].every(f=>/js\/reportform\.js/.test(fs.readFileSync(path.join(ROOT,f),'utf8')))&&/reportform/.test(fs.readFileSync(path.join(ROOT,'js','tasksinline.js'),'utf8')),'the form is saved for use with no signal');
 }
 
-console.log('51. Maintenance list (2026-12-23, option A)');
+console.log('51. Maintenance page (2026-12-23, photo cards)');
 { const h=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8'),r=run('farm map',`['Silos 4 to 6','Office','Water tanks','Generator shed','Gas tanks'].map(l=>PWReport.farmHtml({location:l})).concat(PWReport.farmHtml({shed:'8'}),PWReport.farmHtml({shed:'9'}),PWReport.farmHtml({location:'Around the farm'}))`);
   ok(r&&r.slice(0,6).every(m=>/^<svg class="rf-map" role="img"/.test(m)&&/#F0A21A/.test(m)&&!/NaN|undefined|tabindex|data-rf/.test(m))&&r[6]===''&&r[7]==='','a report with no spot shows its place on the farm; an unknown place shows none');
   ok(/id="mtList"/.test(h)&&!/mtBoard|renderMtBoard|reportsFilterRow/.test(h),'one list; the old board and its hidden list are gone');
+  ok(/class="m6-card/.test(h)&&/data-mt-map/.test(h)&&/id="mtPlace"/.test(h)&&!/m5-/.test(h),'photo cards with the small map and the places button; the old rows are gone');
+  { const m=h.match(/function rpMerge\(srv, mine, sending\)\{[\s\S]*?\n  \}/),f=m&&vm.runInNewContext('('+m[0]+')'),n=(id,x,t,del)=>Object.assign({id,x,t,k:'note'},del?{del:1}:{});
+    const mine={status:'Open',updatedAt:'2026-12-23T01:00',log:[n('a','mine','1')]},crew={status:'Resolved',updatedAt:'2026-12-23T02:00',log:[n('b','theirs','2')]},g=f&&f(crew,mine,true),same=f&&f({updatedAt:'5',v:'srv'},{updatedAt:'5',v:'mine'},true),pull=f&&f({updatedAt:'5',v:'srv'},{updatedAt:'5',v:'mine'}),gone=f&&f({updatedAt:'6',log:[n('a','mine','1')]},{updatedAt:'5',log:[n('a','','1',1)]});
+    ok(g&&g.status==='Resolved'&&g.log.map(x=>x.id).join()==='a,b'&&same.v==='mine'&&pull.v==='srv'&&gone.log.length===1&&gone.log[0].del===1,'two devices change one report: the later change wins, both notes stay, a removed note stays removed'); }
   ok(/reportsSearchQuery = e\.target\.value; currentReportId = null; renderReportsView\(\)/.test(h),'typing in the search box searches the list you see');
   ok(/html\.cw-onerail body\.rail-page \.reports-modal\.mt-page/.test(h),'on a computer the page starts right beside the menu');
 }
