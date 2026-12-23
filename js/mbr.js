@@ -49,8 +49,12 @@ async function mbPublish(force){
   let h=0;for(let i=0;i<body.length;i++)h=(h*31+body.charCodeAt(i))|0;
   const key='pw_mb_hash_'+skovFarm(),was=(()=>{try{return localStorage.getItem(key);}catch(e){return null;}})();
   if(!force&&was===String(h))return;
+  // The office copy is for one batch, and a copy of another batch throws away what was read from iLeader. Only looking at
+  // another batch (the next one, or a past one) must not do that; Send (force) does change it over. (2026-12-23, the user:
+  // the feed loads said 'Not checked' after they had been saved)
+  if(!force&&mb.srv&&mb.srv!==batch)return;
   const r=await skovCall('mbsave',{batch,items});
-  if(r.status===200){try{localStorage.setItem(key,String(h));}catch(e){}}
+  if(r.status===200){mb.srv=batch;try{localStorage.setItem(key,String(h));}catch(e){}}
 }
 
 // A docket (or a pickup's date) corrected in ProdWise is still the same iLeader record, so Send edits it (2026-12-22, the

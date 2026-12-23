@@ -1399,7 +1399,15 @@ console.log('51. Maintenance list (2026-12-23, option A)');
   ok(/html\.cw-onerail body\.rail-page \.reports-modal\.mt-page/.test(h),'on a computer the page starts right beside the menu');
 }
 
-Promise.all(pending).then(()=>{
+Promise.all(pending).then(async()=>{
+// after the others: it changes the batch number for a moment
+console.log('52. iLeader checked list survives looking at another batch (2026-12-23)');
+  const r=await run('mb other batch',`(async()=>{const c=skovCall,f=skovFarm,b=currentBatchKey,u=mb.srv,calls=[];let key='2703';
+    try{skovFarm=()=>'demo-test-farm';currentBatchKey=()=>key;skovCall=async(a,x)=>{calls.push(a+x.batch);return {status:200,j:{}};};try{localStorage.removeItem('pw_mb_hash_demo-test-farm');}catch(e){}
+      mb.srv='2702';await mbPublish();key='2701';await mbPublish();const looked=calls.length;key='2702';await mbPublish();const same=calls.join();key='2703';await mbPublish(true);return {looked,same,sent:calls.join(),srv:mb.srv};}
+    finally{skovCall=c;skovFarm=f;currentBatchKey=b;mb.srv=u;}})()`);
+  ok(r&&r.looked===0,'looking at the next or a past batch leaves the office copy alone');
+  ok(r&&r.same==='mbsave2702'&&r.sent==='mbsave2702,mbsave2703'&&r.srv==='2703','the same batch is kept up to date; Send changes over to a new batch');
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
 });

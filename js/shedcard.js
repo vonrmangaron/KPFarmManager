@@ -301,7 +301,7 @@ async function scRunLoad(){
   const r=await skovCall('runstatus');
   if(r.status===200&&r.j){sc.run.office=r.j.office||null;sc.run.run=r.j.run||null;sc.run.at=Date.now();sc.run.err='';sc.run.skew=r.j.now?Date.now()-r.j.now:0;
     // the iLeader batch record: what it holds (the script reads it) and the records you asked to update; ProdWise's items go up when they change
-    if(typeof mb!=='undefined'){const m=r.j.mb;mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===String(currentBatchKey()||''))?m.seen:null;mb.upd=m&&m.upd||{};mb.at=Date.now();mbPublish();}
+    if(typeof mb!=='undefined'){const m=r.j.mb;mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===String(currentBatchKey()||''))?m.seen:null;mb.srv=m&&m.batch||'';mb.upd=m&&m.upd||{};mb.at=Date.now();mbPublish();}
     // a shed ticked during the run: read the cards again so the shed list shows it
     if(scRunLive(sc.run.run)||(sc.run.run&&sc.run.run.endAt&&Date.now()-sc.run.run.endAt<120e3))scLoad(true);}
   else sc.run.err=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r);
