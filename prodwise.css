@@ -5451,7 +5451,10 @@ body.theme-dark .ws-pill button.on{background:#F0A21A;color:#16191B}
   #pageHeader:has(.ws-pill) .rep-btn{grid-column:2;grid-row:1}
   #pageHeader:has(.ws-pill) .alerts-bell-wrap{grid-column:3;grid-row:1;justify-self:end}
   #pageHeader:has(.ws-pill) .scb-btn{grid-column:2/-1;grid-row:2;justify-self:end}
-  #pageHeader:has(.ws-pill) .batch-switch{grid-column:2/-1;grid-row:2;justify-self:end}
+  /* two batches open: the batch switch goes left of Cards (they shared one spot, 2026-12-23), the farm line below them */
+  #pageHeader:has(.ws-pill) .batch-switch{grid-column:1;grid-row:2;justify-self:start;min-width:0;max-width:100%}
+  #pageHeader:has(.ws-pill) .batch-switch .bsw{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden}
+  #pageHeader:has(.ws-pill):has(.batch-switch:not([hidden])) .page-sub{grid-column:1/-1;grid-row:3}
   /* a tool page (Feed loads, Pickups…) has its own header on a phone: the page header stays hidden */
   body.tool-open #pageHeader{display:none}
 }
