@@ -892,84 +892,33 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .rp-head{ display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line); }
   .rp-head-text{ flex:1; min-width:0; }
   .rp-head h2{ font-family:'Sora',sans-serif; font-size:19px; font-weight:800; margin:0; color:var(--ink); }
-  .rp-summary{ display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12.5px; color:var(--muted); margin-top:3px; }
-  .rp-summary b{ font-family:'Sora',sans-serif; color:var(--ink); }
-  .rp-summary .u b{ color:var(--danger); }
+
   .rp-alert-btn{ flex-shrink:0; border:1px solid var(--line); background:var(--surface-soft); color:var(--ink); border-radius:999px; padding:8px 13px; font-size:12.5px; font-weight:700; cursor:pointer; font-family:inherit; }
   .rp-alert-btn.on{ background:var(--success-soft); color:var(--success); border-color:transparent; cursor:default; }
   .rp-close{ flex-shrink:0; width:38px; height:38px; border-radius:50%; border:none; background:var(--surface-soft); color:var(--ink); font-size:16px; cursor:pointer; }
-  .rp-body{ flex:1; min-height:0; display:grid; grid-template-columns:minmax(320px, 380px) 1fr; }
-  .rp-list-pane{ display:flex; flex-direction:column; min-height:0; min-width:0; border-right:1px solid var(--line); }
-  .rp-detail-pane{ display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--bg); }
-  .reports-toolbar{ padding:12px 14px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:8px; }
-  .reports-filter-row{ display:flex; gap:2px; overflow-x:auto; scrollbar-width:none; padding:3px; background:var(--surface-soft); border-radius:999px; }
-  .reports-filter-row button{ flex:1 1 auto; min-width:0; padding:7px 8px; border-radius:999px; border:none; background:transparent; color:var(--muted); font-weight:700; font-size:12px; cursor:pointer; white-space:nowrap; font-family:'Sora',sans-serif; }
-  .reports-filter-row button.active{ background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); }
-  .reports-search-row{ display:flex; gap:6px; }
-  .reports-search-row input{ flex:1; min-width:0; border:1px solid var(--line); background:var(--surface-soft); border-radius:10px; padding:8px 10px; font-size:13px; color:var(--ink); }
-  .reports-search-row select{ flex-shrink:0; border:1px solid var(--line); background:var(--surface-soft); border-radius:10px; padding:8px; font-size:12.5px; color:var(--ink); max-width:118px; }
-  .reports-list{ overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px; flex:1; min-height:0; }
-  .rp-item:focus-visible{ outline:2px solid var(--primary); outline-offset:1px; }
-  .rp-item{ flex-shrink:0; display:flex; gap:12px; box-sizing:border-box; align-items:flex-start; width:100%; text-align:left; padding:10px; border-radius:10px; border:1px solid transparent; border-left:3px solid transparent; background:transparent; cursor:pointer; font-family:inherit; color:var(--ink); }
-  .rp-item:hover{ background:var(--surface-soft); }
-  .rp-item.selected{ background:var(--primary-soft); border-color:var(--primary); }
-  .rp-item.urgent{ border-left-color:var(--danger); }
-  .rp-item.status-resolved{ opacity:.66; }
-  .rp-thumb{ width:52px; height:52px; flex-shrink:0; border-radius:10px; overflow:hidden; background:var(--surface-soft); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:20px; }
-  .rp-thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
-  .rp-item-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
-  .rp-item-top{ display:flex; align-items:center; gap:6px; }
-  .rp-item-type{ font-family:'Sora',sans-serif; font-weight:700; font-size:14px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .rp-item-time{ margin-left:auto; flex-shrink:0; font-size:11.5px; color:var(--muted); }
-  .rp-item-sub{ font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .rp-item-tags{ display:flex; gap:4px; flex-wrap:wrap; margin-top:2px; }
-  .rp-new{ flex-shrink:0; font-size:9.5px; font-weight:800; letter-spacing:.05em; color:#fff; background:var(--secondary); padding:2px 6px; border-radius:999px; }
-  .rp-pill{ font-size:10px; font-weight:800; padding:3px 8px; border-radius:999px; text-transform:uppercase; letter-spacing:.04em; }
-  .rp-pill.st-open{ background:var(--danger-soft); color:var(--danger); }
-  .rp-pill.st-progress{ background:var(--primary-soft); color:var(--primary-dark); }
-  .rp-pill.st-resolved{ background:var(--success-soft); color:var(--success); }
-  .rp-pill.urgent{ background:var(--danger); color:#fff; }
-  .rp-pill.task{ background:var(--secondary-soft); color:var(--secondary); }
-  .rp-empty-list{ padding:28px 16px; text-align:center; color:var(--muted); font-size:13px; }
-  .rpd-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--muted); font-size:13.5px; font-weight:600; }
-  .rpd-empty-icon{ font-size:34px; opacity:.6; }
+
   .rpd-scroll{ flex:1; min-height:0; overflow-y:auto; padding:20px 24px; display:flex; flex-direction:column; gap:16px; }
-  .rpd-back{ display:none; align-self:flex-start; border:none; background:transparent; color:var(--primary-dark); font-weight:800; font-size:14px; padding:0; cursor:pointer; font-family:'Sora',sans-serif; }
-  .rpd-title-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
   .rpd-type{ font-family:'Sora',sans-serif; font-size:21px; font-weight:800; margin:0; color:var(--ink); }
   .rpd-sub{ font-size:13.5px; color:var(--muted); margin-top:4px; }
   .rpd-sub b{ color:var(--ink); }
-  .rpd-code-row{ display:flex; align-items:center; gap:8px; margin-top:8px; }
-  .rpd-code{ font-family:'Sora',sans-serif; font-weight:700; font-size:12.5px; color:var(--primary-dark); background:var(--primary-soft); padding:3px 9px; border-radius:7px; word-break:break-all; }
-  .rpd-copy{ border:1px solid var(--line); background:var(--surface); color:var(--muted); border-radius:7px; padding:3px 9px; font-size:11.5px; font-weight:700; cursor:pointer; }
-  .rpd-controls{ display:grid; grid-template-columns:1.5fr 1fr; gap:12px; }
-  .rpd-field{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+
   .rpd-lbl{ font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
   .rpd-lbl span{ text-transform:none; letter-spacing:0; font-weight:600; }
-  .rpd-seg{ display:flex; gap:4px; padding:3px; background:var(--surface); border:1px solid var(--line); border-radius:10px; }
-  .rpd-seg-btn{ flex:1; min-width:0; padding:9px 6px; border-radius:10px; border:none; background:transparent; color:var(--muted); font-weight:700; font-size:12.5px; cursor:pointer; font-family:'Sora',sans-serif; white-space:nowrap; }
-  .rpd-seg-btn:hover{ color:var(--ink); }
-  .rpd-seg-btn.active[data-rp-status="Open"]{ background:var(--danger-soft); color:var(--danger); }
-  .rpd-seg-btn.active[data-rp-status="In Progress"]{ background:var(--primary); color:#241A08; }
-  .rpd-seg-btn.active[data-rp-status="Resolved"]{ background:var(--success); color:#fff; }
-  .rpd-seg-btn.active[data-rp-urgent="0"]{ background:var(--surface-soft); color:var(--ink); }
-  .rpd-seg-btn.active[data-rp-urgent="1"]{ background:var(--danger); color:#fff; }
+
   .rpd-scroll > *{ flex-shrink:0; }
   .rpd-photo{ display:block; flex-shrink:0; border-radius:10px; overflow:hidden; background:#000; border:1px solid var(--line); }
   .rpd-photo img{ display:block; width:100%; height:auto; min-height:160px; max-height:360px; object-fit:contain; cursor:zoom-in; }
   .rpd-photo-note{ display:block; padding:14px; font-size:13px; font-weight:600; color:var(--muted); background:var(--surface-soft); }
   .rpd-block{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; }
   .rpd-note{ font-size:14px; color:var(--ink); white-space:pre-wrap; line-height:1.5; }
-  .rpd-task-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .rpd-task-name{ font-weight:700; font-size:14px; color:var(--ink); flex:1; min-width:0; }
-  .rpd-task-meta{ font-size:12.5px; color:var(--muted); }
+
   .rpd-btn{ border:1px solid var(--line); background:var(--surface-soft); color:var(--ink); border-radius:10px; padding:9px 14px; font-weight:700; font-size:13px; cursor:pointer; font-family:'Sora',sans-serif; }
   .rpd-btn.primary{ background:var(--primary); border-color:var(--primary); color:#241A08; }
-  .rpd-hint{ font-size:12px; color:var(--muted); }
+  
   .rpd-textarea{ border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:10px 12px; font-size:14px; width:100%; box-sizing:border-box; color:var(--ink); font-family:inherit; resize:vertical; }
   .rpd-saved{ font-size:12px; color:var(--success); font-weight:700; min-height:16px; margin-top:-8px; }
-  .rpd-foot{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 24px; border-top:1px solid var(--line); background:var(--surface); }
-  .rpd-delete{ border:none; background:transparent; color:var(--danger); font-weight:700; font-size:13px; cursor:pointer; padding:6px 0; font-family:inherit; }
+
   .rpd-confirm{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--ink); }
   .rpd-confirm[hidden]{ display:none; }
   .rpd-confirm .rpd-btn.danger{ background:var(--danger); border-color:var(--danger); color:#fff; }
@@ -986,19 +935,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     .reports-modal{ top:0; left:0; transform:none; width:100%; height:100%; border-radius:0; }
     .rp-head{ padding:12px 14px; padding-top:max(12px, env(safe-area-inset-top)); }
     .rp-alert-btn{ padding:7px 10px; font-size:12px; }
-    .rp-alert-btn .rp-ab-long{ display:none; }
-    .rp-body{ grid-template-columns:1fr; }
-    .rp-list-pane{ border-right:none; }
-    .reports-search-row{ flex-wrap:wrap; }
-    .reports-search-row input{ flex:1 1 100%; }
-    .reports-search-row select{ flex:1 1 0; max-width:none; }
-    .rp-detail-pane{ display:none; }
-    .reports-modal.show-detail .rp-list-pane{ display:none; }
-    .reports-modal.show-detail .rp-detail-pane{ display:flex; }
-    .rpd-back{ display:block; }
+
     .rpd-scroll{ padding:16px; }
-    .rpd-controls{ grid-template-columns:1fr; }
-    .rpd-foot{ padding:12px 16px; padding-bottom:max(12px, env(safe-area-inset-bottom)); }
+
   }
 
   .scrim{position:fixed;inset:0;background:rgba(0,0,0,0.25);z-index:46;display:none;}
@@ -2025,14 +1964,14 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .toast, .undo-toast{ transition:opacity var(--dur-3) ease, transform var(--dur-3) var(--ease-out); }
 
   /* Buttons: consistent hover colour easing + a small press */
-  .btn-app, .btn-today, .btn-history, .icon-btn, .btn-create-wide, .segmented button, .mlog-seg button, .reports-filter-row button,
+  .btn-app, .btn-today, .btn-history, .icon-btn, .btn-create-wide, .segmented button, .mlog-seg button,
   .sb-sec-toggle, .sb-icon-btn, .sb-more, .inline-add-trigger, .sheet-option, .bottom-nav button, .mlog-back, .mlog-add,
   .fab-add, .fab-notif, .fab-refresh, .fab-viewer, .fab-delete, .task-menu-item{
     transition:background-color var(--dur-2) ease, color var(--dur-2) ease, border-color var(--dur-2) ease, box-shadow var(--dur-2) ease, filter var(--dur-2) ease, transform var(--dur-1) var(--ease-out);
     -webkit-tap-highlight-color:transparent;
   }
   .btn-app:active, .btn-today:active, .btn-history:active, .icon-btn:active, .btn-create-wide:active, .segmented button:active,
-  .mlog-seg button:active, .reports-filter-row button:active, .sb-icon-btn:active, .sheet-option:active, .bottom-nav button:active,
+  .mlog-seg button:active, .sb-icon-btn:active, .sheet-option:active, .bottom-nav button:active,
   .mlog-back:active, .mlog-add:active, .fab-add:active, .fab-notif:active, .fab-refresh:active, .fab-viewer:active, .fab-delete:active{ transform:scale(.96); }
   .task-card, .kcard, .mlog-box, .batch-row, .event-row{ -webkit-tap-highlight-color:transparent; }
 
@@ -2264,24 +2203,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .nr-opt{ font-weight:500; color:var(--muted); }
 
   /* ---------- Reports list: cards with a type icon, status on the right, note preview, day groups ---------- */
-  .reports-list{ gap:6px; padding:6px 10px 14px; }
-  .rp-group{ position:sticky; top:0; z-index:1; margin:8px 2px 0; padding:6px 2px; font-size:11.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); background:var(--surface); }
-  .rp-group.urgent{ color:var(--danger); }
-  .rp-item{ align-items:center; gap:12px; padding:12px; border-radius:10px; background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--line); box-shadow:var(--shadow-sm); }
-  .rp-item.status-open{ border-left-color:var(--danger); }
-  .rp-item.status-progress{ border-left-color:var(--primary); }
-  .rp-item.status-resolved{ border-left-color:var(--success); }
-  .rp-item.urgent{ background:linear-gradient(90deg, var(--danger-soft), var(--surface) 60%); }
-  .rp-item:hover{ background:var(--surface-soft); }
-  .rp-item.selected{ background:var(--primary-soft); border-color:var(--primary); border-left-width:4px; }
-  .rp-thumb{ width:44px; height:44px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--line); font-size:22px; }
-  .rp-thumb.has-photo{ border:none; }
-  .rp-item-main{ gap:4px; }
-  .rp-item-type{ font-size:15px; }
-  .rp-item-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
-  .rp-item-row .rp-item-sub{ flex:1; min-width:0; font-size:13px; }
-  .rp-item-row .rp-item-tags{ flex-shrink:0; margin:0; flex-wrap:nowrap; }
-  .rp-item-note{ font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-style:italic; }
 
   /* ---------- Standard tab bar: 50px row of icon + label, colour-only active state, home-bar space on iPhone ---------- */
   @media (max-width: 760px){
@@ -2629,69 +2550,29 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .rp-head-btn:hover{ border-color:var(--primary); }
   .mt-page .rp-alert-btn{ height:40px; border-radius:10px; padding:0 14px; font-size:13px; }
   .mt-page .rp-close{ width:40px; height:40px; border-radius:10px; }
-  .rp-kpis{ display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; padding:18px 28px 0; flex-shrink:0; }
-  .rp-kpi{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 16px; display:flex; flex-direction:column; gap:3px; min-width:0; }
-  .rp-kpi-l{ font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-  .rp-kpi b{ font-family:'Sora',sans-serif; font-size:24px; color:var(--ink); }
-  .rp-kpi-s{ font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .rp-kpi.bad b, .rp-kpi.bad-sub .rp-kpi-s{ color:var(--danger); }
-  .rp-kpi.ok b{ color:var(--success); }
-  .mt-page .rp-body{ flex:1; min-height:0; display:flex; gap:16px; padding:16px 28px 24px; }
-  .mt-page .rp-list-pane{ flex:1; min-width:0; border:1px solid var(--line); border-radius:10px; background:var(--surface); overflow:hidden; }
-  .mt-page .rp-detail-pane{ width:430px; flex-shrink:0; border:1px solid var(--line); border-radius:10px; background:var(--surface); overflow:hidden; }
-  .mt-page .reports-toolbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 14px; border-bottom:1px solid var(--line); }
-  .mt-page .reports-filter-row{ display:flex; gap:2px; background:var(--surface-soft); border:1px solid var(--line); border-radius:10px; padding:3px; flex-wrap:wrap; }
-  .mt-page .reports-filter-row button{ border:none; background:transparent; border-radius:10px; padding:6px 12px; font:600 12.5px 'Inter',sans-serif; color:var(--muted); cursor:pointer; }
-  .mt-page .reports-filter-row button.active{ background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); }
-  .rp-cnt{ font-weight:600; color:var(--muted); margin-left:2px; }
-  .rp-tool-right{ margin-left:auto; display:flex; gap:8px; }
-  .rp-tool-right select{ height:34px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:600 12.5px 'Inter',sans-serif; padding:0 8px; }
-  .rp-thead, .rp-row{ display:grid; grid-template-columns:minmax(0,2.3fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,.95fr) minmax(0,1.2fr); gap:12px; align-items:center; padding:0 16px; }
-  .rp-thead{ padding-top:9px; padding-bottom:9px; background:var(--surface-soft); border-bottom:1px solid var(--line); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-  .mt-page .reports-list{ flex:1; overflow-y:auto; display:block; padding:0; }
+
+  .rp-row{ display:grid; grid-template-columns:minmax(0,2.3fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,.95fr) minmax(0,1.2fr); gap:12px; align-items:center; padding:0 16px; }
+
   .rp-row{ padding-top:10px; padding-bottom:10px; border-bottom:1px solid var(--line); cursor:pointer; font-size:13px; color:var(--ink); }
   .rp-row:hover{ background:var(--surface-soft); }
   .rp-row.selected{ background:var(--primary-soft); box-shadow:inset 3px 0 0 var(--primary); }
   .rp-row:focus-visible{ outline:2px solid var(--primary-dark); outline-offset:-2px; }
-  .rp-c-prob{ display:flex; gap:10px; align-items:center; min-width:0; }
-  .rp-thumb{ width:40px; height:40px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--line); flex-shrink:0; display:flex; align-items:center; justify-content:center; font:700 15px 'Sora',sans-serif; color:var(--muted); overflow:hidden; box-sizing:border-box; }
-  .rp-thumb img{ width:100%; height:100%; object-fit:cover; }
-  .rp-prob-text{ display:flex; flex-direction:column; gap:2px; min-width:0; }
-  .rp-prob-top{ display:flex; gap:6px; align-items:center; min-width:0; }
-  .rp-prob-name{ font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .rp-prob-sub{ font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
   .rp-tag{ flex-shrink:0; font-size:10px; font-weight:800; border-radius:999px; padding:1px 7px; text-transform:uppercase; letter-spacing:.03em; }
   .rp-tag.urgent{ background:var(--danger); color:#fff; }
   .rp-tag.new{ background:var(--primary); color:#241A08; }
-  .rp-c-place, .rp-c-rep, .rp-c-task{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
-  .rp-c-rep{ color:var(--muted); font-size:12.5px; }
+
   .rp-st{ display:inline-block; font-size:11.5px; font-weight:700; border-radius:999px; padding:3px 9px; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
   .rp-st.st-open{ background:var(--danger-soft); color:var(--danger); }
   .rp-st.st-progress{ background:var(--primary-soft); color:var(--primary-dark); }
   .rp-st.st-resolved{ background:var(--success-soft); color:var(--success); }
-  .rp-task-who{ color:var(--ink); }
-  .rp-task-when{ color:var(--muted); }
-  .rp-task-when.late{ color:var(--danger); font-weight:700; }
-  .rp-task-when.due{ color:var(--primary-dark); font-weight:700; }
-  .rp-link{ border:none; background:none; padding:0; color:var(--primary-dark); font:700 12.5px 'Inter',sans-serif; cursor:pointer; }
-  .rp-link:hover{ text-decoration:underline; }
+
   .rp-muted{ color:var(--muted); }
-  .mt-page .rp-empty-list{ padding:28px 16px; color:var(--muted); font-size:13px; }
+  
   /* details */
-  .mt-page .rp-detail-pane{ display:flex; flex-direction:column; }
-  .rpd-head{ padding:14px 18px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:6px; }
-  .rpd-head-row{ display:flex; align-items:center; gap:8px; }
-  .rpd-head .rpd-code{ font-size:12px; font-weight:700; color:var(--muted); }
-  .rpd-head .rpd-copy{ margin-left:auto; border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:5px 9px; font:600 12px 'Inter',sans-serif; color:var(--ink); cursor:pointer; }
-  .rpd-x{ margin-left:auto; width:32px; height:32px; border:none; border-radius:10px; background:var(--surface-soft); color:var(--ink); cursor:pointer; flex-shrink:0; }
-  .rpd-head .rpd-type{ margin:0; font-family:'Sora',sans-serif; font-size:19px; font-weight:700; color:var(--ink); }
-  .rpd-head .rpd-sub{ font-size:13px; color:var(--muted); }
+
   .mt-page .rpd-scroll{ flex:1; overflow-y:auto; padding:16px 18px; display:flex; flex-direction:column; gap:16px; }
-  .rpd-task{ display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
-  .rpd-task-text{ display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
-  .rpd-task-name{ font-size:13.5px; }
-  .rpd-task-meta{ font-size:12.5px; color:var(--muted); }
-  .rpd-hint{ font-size:12.5px; color:var(--muted); }
+
   .rpd-hist{ display:flex; flex-direction:column; gap:8px; }
   .rpd-step{ display:flex; gap:10px; font-size:12.5px; color:var(--ink); align-items:flex-start; }
   .rpd-dot{ width:9px; height:9px; border-radius:50%; margin-top:4px; flex-shrink:0; box-sizing:border-box; }
@@ -2701,8 +2582,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .rpd-step.wait{ color:var(--muted); }
   .rpd-step.wait .rpd-dot{ border:1.5px solid var(--muted); }
   .rpd-when{ color:var(--muted); }
-  .rpd-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; color:var(--muted); font-size:13px; }
-  .rpd-empty svg{ width:34px; height:34px; opacity:.6; }
+
   /* Problem types window */
   .pt-modal{ z-index:60; width:460px; }
   .pt-modal .pt-x{ font-size:18px; }
@@ -2720,49 +2600,29 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .pt-add-btn{ height:42px; padding:0 16px; border:none; border-radius:10px; background:var(--primary); color:#241A08; font:700 13.5px 'Inter',sans-serif; cursor:pointer; }
   .pt-reset{ align-self:flex-start; border:none; background:none; padding:4px 0; color:var(--muted); font:600 12.5px 'Inter',sans-serif; cursor:pointer; text-decoration:underline; }
   .pt-empty{ font-size:13px; color:var(--muted); padding:6px 0; }
-  @media (max-width: 1100px){ .rp-kpis{ grid-template-columns:repeat(3, minmax(0,1fr)); } .mt-page .rp-detail-pane{ width:380px; } }
+  
   @media (max-width: 760px){
     .mt-page .rp-head{ padding:10px 16px; padding-top:calc(10px + env(safe-area-inset-top, 0px)); }
     .mt-page .rp-head-text{ flex:1 1 calc(100% - 56px); }
     .rp-search{ order:5; width:100%; }
     .rp-head-btn{ order:4; }
-    .rp-kpis{ grid-template-columns:repeat(2, minmax(0,1fr)); padding:12px 16px 0; gap:8px; }
-    .rp-kpi:last-child{ grid-column:1 / -1; }
-    .mt-page .rp-body{ padding:12px 16px 16px; }
-    .mt-page .rp-detail-pane{ width:auto; flex:1; }
-    .rp-thead{ display:none; }
-    .rp-tool-right{ margin-left:0; width:100%; } .rp-tool-right select{ flex:1; }
+
     .rp-row{ grid-template-columns:1fr auto; grid-template-areas:"prob prob" "rep status" "place task"; row-gap:6px; padding:12px 14px; }
-    .mt-page .rp-detail-pane{ display:none; }
-    .reports-modal.mt-page.show-detail .rp-detail-pane{ display:flex; }
-    .reports-modal.mt-page.show-detail .rp-list-pane, .reports-modal.mt-page.show-detail .rp-kpis{ display:none; }
-    .rp-c-prob{ grid-area:prob; } .rp-c-rep{ grid-area:rep; } .rp-c-status{ grid-area:status; justify-self:end; } .rp-c-place{ grid-area:place; color:var(--muted); font-size:12.5px; } .rp-c-task{ grid-area:task; justify-self:end; font-size:12.5px; }
+
   }
 
   /* Maintenance page: layout fixes */
-  .mt-page .reports-toolbar{ flex-direction:row; justify-content:flex-start; }
-  .mt-page .reports-filter-row{ flex:0 1 auto; }
-  .rp-thead, .rp-row{ grid-template-columns:minmax(0,2.8fr) minmax(0,.75fr) minmax(0,1fr) minmax(0,.95fr) minmax(0,1.15fr); }
-  .mt-page .rp-detail-pane{ width:400px; }
-  .mt-page .rpd-controls{ display:flex; flex-direction:column; gap:12px; }
-  .mt-page .rpd-seg{ display:flex; }
-  .mt-page .rpd-seg-btn{ flex:1; white-space:nowrap; }
+
+  .rp-row{ grid-template-columns:minmax(0,2.8fr) minmax(0,.75fr) minmax(0,1fr) minmax(0,.95fr) minmax(0,1.15fr); }
+
   @media (max-width: 760px){
     .reports-modal.mt-page{ z-index:49; }
-    .rp-kpis{ display:flex; overflow-x:auto; scrollbar-width:none; gap:8px; }
-    .rp-kpis::-webkit-scrollbar{ display:none; }
-    .rp-kpi{ flex:0 0 auto; min-width:118px; padding:9px 12px; gap:1px; }
-    .rp-kpi:last-child{ grid-column:auto; }
-    .rp-kpi b{ font-size:19px; }
-    .rp-kpi-s{ font-size:11px; }
-    .rp-prob-top{ flex-wrap:wrap; }
+
     .rp-row{ grid-template-columns:minmax(0,1fr) auto; }
-    .rp-prob-name{ white-space:normal; }
+    
     .mt-page .rp-head-text{ order:1; } .mt-page .rp-close{ order:2; } .mt-page .rp-head-btn{ order:3; } .mt-page .rp-alert-btn{ order:4; } .rp-search{ order:5; }
   }
   body.mt-open .mode-dock, body.mt-open .fab-dock, body.mt-open .bottom-nav{ display:none !important; }
-
-  .rp-thumb svg{ width:19px; height:19px; color:var(--primary-dark); }
 
   /* Sidebar sections each in their own panel (same colours, just separated) */
   :root{ --sb-panel:#F4F5F2; --sb-panel-line:transparent; }
@@ -2843,7 +2703,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   /* navy dark: day columns and highlights as accents, not fills */
   body.theme-dark .kanban-column{ background:var(--surface) !important; border-color:var(--line) !important; }
   body.theme-dark .kanban-column .col-head{ background:var(--surface-soft) !important; }
-  body.theme-dark .rp-item.selected, body.theme-dark .rp-row.selected{ background:var(--surface-soft) !important; }
+  body.theme-dark .rp-row.selected{ background:var(--surface-soft) !important; }
 
   /* ================= Board redesign (2026-10-10): icon rail, header tabs, cleaner day columns and cards ================= */
   .app-rail{ display:none; }
@@ -3037,7 +2897,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     html.cw-onerail .app-rail{ display:none !important; }
     html.cw-onerail .shell{ grid-template-columns:0 280px minmax(0,1fr) !important; }
     html.cw-onerail body.sb-collapsed .shell, html.cw-onerail body.rail-page .shell{ grid-template-columns:0 0 minmax(0,1fr) !important; }
-    html.cw-onerail body.sb-collapsed .reports-modal.mt-page, html.cw-onerail .mlog-page, html.cw-onerail #guideModal{ left:0 !important; }
+    html.cw-onerail body.sb-collapsed .reports-modal.mt-page, html.cw-onerail body.rail-page .reports-modal.mt-page, html.cw-onerail .mlog-page, html.cw-onerail #guideModal{ left:0 !important; }
     /* (2026-11-02) no flat colour here any more: with the side panel shut the page keeps the same gradient as ProdWise */
     body.rail-page .sidebar{ display:none !important; }
     body.rail-page .reports-modal.mt-page{ left:84px; }
@@ -3149,68 +3009,21 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
   /* ===== Maintenance v2: board, start dialog, routes ===== */
   label:has(#editTaskMaintInput), .btn-freq-maint{ display:none !important; }
-  .rp-view-seg{ display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--line); }
-  .rp-view-seg button{ height:32px; padding:0 12px; border:none; border-radius:10px; background:transparent; color:var(--muted); font:700 13px 'Inter',sans-serif; cursor:pointer; }
-  .rp-view-seg button.active{ background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); }
-  .mt-board{ display:none; }
-  .reports-modal.view-board .rp-list-pane{ display:none !important; }
-  .reports-modal.view-board.rp-nosel .rp-detail-pane{ display:none !important; }
+
   /* Board view: a report opens as a pop-up over the board */
-  .rpd-backdrop{ display:none; }
-  .reports-modal.view-board:not(.rp-nosel) .rpd-backdrop{ display:block; position:fixed; inset:0; z-index:1200; background:rgba(12,18,32,.45); backdrop-filter:blur(2px); animation:rpdFade .15s ease; }
-  .reports-modal.view-board:not(.rp-nosel) .rp-detail-pane{ display:flex !important; position:fixed; z-index:1201; top:50%; left:50%; transform:translate(-50%, -50%); width:min(600px, calc(100vw - 32px)) !important; max-height:calc(100vh - 48px); height:auto; flex:none; border-radius:10px; box-shadow:0 24px 60px rgba(0,0,0,.28); animation:rpdPop .18s ease; }
+
   @keyframes rpdFade{ from{ opacity:0; } }
   @keyframes rpdPop{ from{ opacity:0; transform:translate(-50%, -48%) scale(.98); } }
-  .rpd-task.rpd-task-next{ flex-direction:column; align-items:stretch; gap:12px; }
-  .rpd-task-next .rpd-task-text{ min-width:0; }
-  .rpd-task-next .rpd-next{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .rpd-task-next .rpd-next .rpd-btn{ width:100%; justify-content:center; }
-  .reports-modal.view-board .mt-board{ display:grid; grid-template-columns:repeat(3, minmax(240px, 1fr)); gap:14px; flex:1; min-width:0; min-height:0; overflow:auto; align-items:start; }
-  .mtb-col{ background:var(--surface-soft); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; min-height:200px; max-height:100%; box-sizing:border-box; }
-  .mtb-head{ display:flex; align-items:center; gap:8px; }
-  .mtb-head b{ font-family:'Sora',sans-serif; font-size:15px; color:var(--ink); }
-  .mtb-dot{ width:10px; height:10px; border-radius:50%; }
-  .mtb-open .mtb-dot{ background:var(--danger); } .mtb-prog .mtb-dot{ background:var(--primary); } .mtb-fixed .mtb-dot{ background:var(--success); }
-  .mtb-count{ font-size:12px; font-weight:700; color:var(--muted); background:var(--surface); border-radius:999px; padding:1px 8px; }
-  .mtb-arch{ margin-left:auto; font-size:11px; font-weight:600; color:var(--muted); }
-  .mtb-hint{ font-size:12px; font-weight:600; color:var(--muted); }
-  .mtb-list{ display:flex; flex-direction:column; gap:10px; min-height:60px; overflow:auto; padding-bottom:4px; }
-  .mtb-empty{ font-size:12.5px; color:var(--muted); text-align:center; padding:18px 8px; border:1.5px dashed var(--line); border-radius:10px; }
-  .mtb-card{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:5px; cursor:grab; }
-  .mtb-card:hover{ box-shadow:var(--shadow-md); }
-  .mtb-card.selected{ border-color:var(--primary); box-shadow:0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent); }
-  .mtb-card.mtb-locked{ cursor:pointer; }
-  .mtb-card.urgent{ border-color:var(--danger); }
-  .mtb-card.sortable-ghost{ opacity:.4; }
-  .mtb-fixed .mtb-card{ opacity:.8; }
-  .mtb-photo{ height:96px; border-radius:10px; overflow:hidden; background:var(--surface-soft); }
-  .mtb-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
-  .mtb-top{ display:flex; align-items:flex-start; gap:6px; }
-  .mtb-title{ flex:1; font-size:14px; color:var(--ink); }
-  .mtb-urgent{ font-size:10.5px; font-weight:800; color:#fff; background:var(--danger); border-radius:999px; padding:1px 7px; }
-  .mtb-place{ font-size:12.5px; font-weight:600; color:var(--ink); }
-  .mtb-meta{ font-size:12px; color:var(--muted); }
-  .mtb-actions{ display:flex; gap:6px; margin-top:4px; }
-  .mtb-btn{ flex:1; height:32px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12.5px 'Inter',sans-serif; cursor:pointer; }
-  .mtb-btn.primary{ background:var(--primary); border-color:var(--primary); color:#241A08; }
-  .mtb-foot{ display:flex; align-items:center; gap:8px; padding-top:7px; margin-top:2px; border-top:1px solid var(--line); font-size:12px; font-weight:600; color:var(--ink); }
-  .mtb-foot.task{ color:var(--primary-dark); }
-  .mtb-foot.fixed{ color:var(--success); border-top:none; padding-top:0; }
-  .mtb-who{ display:inline-flex; align-items:center; gap:6px; }
-  .mtb-who .task-avatar{ width:20px; height:20px; font-size:9.5px; margin:0; border:none; }
-  .mtb-since{ margin-left:auto; color:var(--muted); font-weight:600; }
+
   .rpd-map svg{ display:block; width:100%; max-width:320px; height:auto; }
   .rpd-more-ph{ display:flex; gap:8px; margin-top:8px; }
   .rpd-more-ph a{ width:72px; height:72px; border-radius:8px; overflow:hidden; background:var(--surface-soft); }
   .rpd-more-ph img{ width:100%; height:100%; object-fit:cover; display:block; }
-  .rpd-next{ display:flex; gap:8px; flex-shrink:0; }
+  
   .sr-ic{ background:var(--primary-soft) !important; color:var(--primary-dark) !important; }
   .pt-rt{ height:30px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface); font:800 11.5px 'Inter',sans-serif; cursor:pointer; white-space:nowrap; }
   .pt-rt.task{ background:color-mix(in srgb, #2F6BD8 15%, transparent); color:#3F7BE6; border-color:transparent; }
   .pt-rt.repair{ background:var(--primary-soft); color:var(--primary-dark); border-color:transparent; }
-  @media (max-width: 760px){
-    .reports-modal.view-board .mt-board{ grid-template-columns:1fr; overflow:auto; }
-  }
 
   /* ===== c43: board columns stand apart (task Board + Maintenance board) ===== */
   :root{ --col-bg:#E8EBE4; --col-line:#D5DACF; --col-card:#FFFFFF; --col-card-line:#E1E4DC; --col-empty:#C9CFC2; }
@@ -3226,76 +3039,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   body #calendarWrap .kanban-column .kcard:hover{ box-shadow:0 4px 14px rgba(20,30,20,.14); }
   body #calendarWrap .kanban-column .empty-state, body #calendarWrap .kanban-column .kempty, body #calendarWrap .kanban-column .col-empty{ background:transparent !important; border:1.5px dashed var(--col-empty) !important; }
   /* ===== c44: Maintenance = slim lanes (Board) + triage list (List) ===== */
-  .mt-page .rp-kpis{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 22px; padding:12px 28px 0; }
-  .rp-stat{ font-size:13px; font-weight:600; color:var(--muted); white-space:nowrap; }
-  .rp-stat b{ font-family:'Sora',sans-serif; font-size:15px; color:var(--ink); }
-  .rp-stat.open b, .rp-stat.late b{ color:var(--danger); } .rp-stat.prog b{ color:var(--primary-dark); } .rp-stat.fixed b{ color:var(--success); }
-  .rp-stat-urg{ font-style:normal; font-size:11px; font-weight:800; color:#fff; background:var(--danger); border-radius:999px; padding:1px 7px; margin-left:4px; }
+
   /* Board: three slim lanes, no boxes */
-  .reports-modal.view-board .mt-board{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(240px, .8fr); gap:28px; }
-  .mtb-col{ --mtc:var(--muted); background:transparent; border:none; border-radius:0; padding:0; gap:8px; min-height:0; }
-  .mtb-col.mtb-open{ --mtc:var(--danger); } .mtb-col.mtb-prog{ --mtc:var(--primary); } .mtb-col.mtb-fixed{ --mtc:var(--success); }
-  .mtb-head{ display:flex; align-items:center; gap:8px; padding:0 2px 8px; border-bottom:2px solid var(--mtc); }
-  .mtb-head b{ font-family:'Sora',sans-serif; font-size:14px; color:var(--ink); }
-  .mtb-count{ font-size:11px; font-weight:800; color:var(--muted); background:var(--surface-soft); border:1px solid var(--line); border-radius:999px; padding:0 7px; }
-  .mtb-head .mtb-hint, .mtb-head .mtb-arch{ margin-left:auto; font-size:11.5px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .mtb-list{ gap:6px; padding:2px 0 6px; min-height:56px; }
-  .mtb-empty{ padding:12px 8px; border:1.5px dashed var(--line); background:transparent; }
-  .mtb-card{ flex-direction:row; align-items:center; gap:10px; padding:7px 9px; border-radius:10px; background:var(--surface); border:1px solid var(--line); box-shadow:0 1px 2px rgba(20,30,20,.06); }
-  body.theme-dark .mtb-card{ background:var(--surface); box-shadow:0 1px 4px rgba(0,0,0,.3); }
-  .mtb-card.urgent{ border-color:var(--line); box-shadow:inset 3px 0 0 var(--danger), 0 1px 2px rgba(20,30,20,.06); }
-  .mtb-card.done{ opacity:.7; }
-  .mtb-card.selected{ border-color:var(--primary); }
-  .mtb-th, .tr-th{ width:34px; height:34px; border-radius:10px; overflow:hidden; flex-shrink:0; background:var(--surface-soft); color:var(--muted); display:flex; align-items:center; justify-content:center; }
-  .mtb-th img, .tr-th img{ width:100%; height:100%; object-fit:cover; display:block; }
-  .mtb-th svg, .tr-th svg{ width:17px; height:17px; }
-  .mtb-txt{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
-  .mtb-title{ font-size:13.5px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .mtb-sub{ font-size:12px; font-weight:500; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .mtb-rt{ display:flex; align-items:center; gap:6px; flex-shrink:0; }
-  .mtb-rt .task-avatar, .tr-who .task-avatar{ width:22px; height:22px; font-size:9.5px; margin:0; border:none; }
-  .rp-anyone{ background:var(--surface-soft) !important; color:var(--muted) !important; border:1px dashed var(--line) !important; }
-  .mtb-mini{ height:28px; padding:0 10px; border-radius:7px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12px 'Inter',sans-serif; cursor:pointer; }
-  .mtb-mini.pri, .tr-btn.pri{ background:var(--primary); border-color:var(--primary); color:#241A08; }
-  .mtb-age{ font-size:11.5px; font-weight:700; color:var(--muted); }
-  .mtb-age.warn{ color:var(--primary-dark); }
-  .mtb-ok{ color:var(--success); font-weight:800; font-size:14px; }
+
   .rp-tasktag{ font-size:11.5px; font-weight:700; color:var(--primary-dark); background:var(--primary-soft); border-radius:999px; padding:2px 8px; white-space:nowrap; }
   .rp-tasktag.late{ color:#fff; background:var(--danger); }
   /* List: grouped triage rows */
-  .mt-page .rp-thead{ display:none !important; }
-  .tr-grp{ display:flex; align-items:center; gap:8px; padding:14px 16px 6px; font-size:11.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-  .tr-dot{ width:8px; height:8px; border-radius:50%; background:var(--muted); }
-  .tr-open .tr-dot{ background:var(--danger); } .tr-prog .tr-dot{ background:var(--primary); } .tr-fixed .tr-dot{ background:var(--success); }
-  .tr-gn{ font-size:11px; letter-spacing:0; color:var(--muted); background:var(--surface-soft); border-radius:999px; padding:0 7px; }
-  .tr-fold{ margin-left:auto; border:none; background:transparent; color:var(--success); font:700 12px 'Inter',sans-serif; letter-spacing:0; text-transform:none; cursor:pointer; }
-  .tr-row{ display:grid; grid-template-columns:40px minmax(0,1fr) 140px 76px 210px; align-items:center; gap:14px; padding:8px 16px; border-top:1px solid var(--line); cursor:pointer; }
-  .tr-row:hover{ background:var(--surface-soft); }
-  .tr-row.selected{ background:var(--primary-soft); box-shadow:inset 3px 0 0 var(--primary); }
-  .tr-row.urgent{ box-shadow:inset 3px 0 0 var(--danger); }
-  .tr-row.tr-resolved{ opacity:.75; }
-  .tr-row .tr-th{ width:40px; height:40px; border-radius:10px; }
-  .tr-txt{ min-width:0; display:flex; flex-direction:column; gap:2px; }
-  .tr-t1{ display:flex; align-items:center; gap:6px; min-width:0; }
-  .tr-t1 b{ font-size:14px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .tr-t2{ font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .tr-m{ font-size:12.5px; font-weight:600; color:var(--ink); min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .tr-m small{ display:block; font-size:11.5px; font-weight:500; color:var(--muted); margin-top:1px; }
-  .tr-who{ display:flex; align-items:center; gap:6px; }
-  .tr-age{ justify-self:start; font-size:12px; font-weight:700; color:var(--muted); background:var(--surface-soft); border-radius:999px; padding:2px 9px; white-space:nowrap; }
-  .tr-age.warn{ color:var(--primary-dark); background:var(--primary-soft); }
-  .tr-act{ display:flex; gap:6px; justify-content:flex-end; }
-  .tr-btn{ height:32px; padding:0 11px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12.5px 'Inter',sans-serif; cursor:pointer; white-space:nowrap; }
-  .tr-btn.ok{ background:var(--primary); border-color:var(--primary); color:#241A08; }
-  .tr-btn.ok:hover{ filter:brightness(.95); }
-  .tr-fixed{ font-size:12.5px; font-weight:700; color:var(--success); }
-  @media (max-width: 1100px){ .tr-row{ grid-template-columns:40px minmax(0,1fr) 110px 200px; } .tr-row > :nth-child(4){ display:none; } }
-  @media (max-width: 760px){
-    .tr-row{ grid-template-columns:40px minmax(0,1fr); gap:8px 12px; }
-    .tr-row > .tr-m, .tr-row > :nth-child(4){ display:none; }
-    .tr-act{ grid-column:1 / -1; }
-    .reports-modal.view-board .mt-board{ grid-template-columns:1fr; gap:20px; }
-  }
 
   /* ===== c48: overlapping batches (Finishing / Starting), from ProdWise, changeover ===== */
   .cur-batch.cb-phase{ display:flex; flex-direction:column; gap:6px; align-items:stretch; text-align:left; margin-bottom:10px; padding:12px 14px; border-radius:10px; }
@@ -3495,23 +3244,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .rpd-more-menu{ top:auto; bottom:calc(100% + 6px); }
   #reportsDrawer .rp-alert-btn{ all:unset; box-sizing:border-box; cursor:pointer; padding:9px 10px; border-radius:8px; font:600 13.5px Inter,system-ui,sans-serif; color:var(--ink); }
   #reportsDrawer .rp-alert-btn[hidden]{ display:none; }
-  .rp-filters{ display:flex; align-items:center; gap:8px; padding:12px 28px 4px; flex-wrap:wrap; flex-shrink:0; }
-  .rp-chips{ display:flex; gap:6px; flex-wrap:wrap; }
-  .rp-chip{ all:unset; box-sizing:border-box; cursor:pointer; height:32px; padding:0 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); display:inline-flex; align-items:center; gap:5px; font:700 12.5px Inter,system-ui,sans-serif; color:var(--ink); white-space:nowrap; }
-  .rp-chip b{ font-variant-numeric:tabular-nums; }
-  .rp-chip.urg b{ color:var(--danger); }
-  .rp-chip.on{ background:#16191B; color:#fff; border-color:#16191B; }
-  .rp-chip.on.urg b{ color:#FF9A85; }
-  body.theme-dark .rp-chip.on{ background:#F0A21A; color:#16191B; border-color:#F0A21A; }
-  body.theme-dark .rp-chip.on.urg b{ color:#8A2A10; }
-  .rp-chip:focus-visible{ outline:2px solid #F0A21A; outline-offset:2px; }
-  .rp-place{ height:32px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12.5px Inter,system-ui,sans-serif; padding:0 10px; }
-  .rp-fsp{ flex:1; }
-  #reportsDrawer .rp-filters .rp-view-seg{ margin:0; }
-  .rp-stages{ display:none; }
+
   .rp-fab{ display:none; }
-  #rpDetail .rpd-backlink{ display:none; }
-  #rpDetail .rpd-sp{ flex:1; }
+
   #rpDetail .rpd-actions{ display:flex; flex-direction:column; gap:8px; padding:12px 16px; border-top:1px solid var(--line); background:var(--surface); }
   .rpd-actrow{ display:flex; gap:8px; align-items:center; }
   .rpd-actrow[hidden]{ display:none; }
@@ -3524,53 +3259,29 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   @media (min-width:1025px){
     #reportsDrawer .rp-close{ display:none; }
     /* the chosen report docks on the right of the board, no window over it */
-    #reportsDrawer.view-board:not(.rp-nosel) .rpd-backdrop{ display:none !important; }
-    #reportsDrawer.view-board:not(.rp-nosel) .rp-detail-pane{ position:static !important; transform:none !important; animation:none !important; width:380px !important; max-width:none !important; max-height:none !important; height:auto !important; align-self:stretch; box-shadow:none !important; z-index:auto !important; }
-    #reportsDrawer.view-board .mt-board{ align-self:start; }
-    #reportsDrawer.view-board:not(.rp-nosel) .mtb-hint, #reportsDrawer.view-board:not(.rp-nosel) .mtb-arch{ display:none; }
-    #reportsDrawer.view-board:not(.rp-nosel) .mt-board{ gap:16px; }
+
   }
   /* inside ProdWise the Production | Tasks switch floats bottom-right: keep the report's buttons above it */
-  @media (min-width:761px){ #reportsDrawer.mt-page .rp-body{ padding-bottom:92px !important; } }
+  
   /* tablet and phone: the stages become tabs; one column of full-width cards */
   @media (max-width:1024px){
     #reportsDrawer .rp-search{ display:none; }
     #reportsDrawer.rp-search-open .rp-search{ display:flex; order:10; flex:1 1 100%; }
     #reportsDrawer .rp-head{ flex-wrap:wrap; }
     #reportsDrawer #rpSearchToggle{ display:inline-flex; }
-    #reportsDrawer .rp-filters .rp-view-seg{ display:none; }
-    .rp-stages{ display:grid; grid-template-columns:repeat(3,1fr); gap:3px; margin:8px 16px 0; padding:3px; background:var(--surface-soft); border:1px solid var(--line); border-radius:12px; flex-shrink:0; max-width:520px; }
-    .rp-stages button{ all:unset; box-sizing:border-box; cursor:pointer; text-align:center; padding:8px 4px; border-radius:9px; font:700 13px Inter,system-ui,sans-serif; color:var(--muted); }
-    .rp-stages button b{ font-variant-numeric:tabular-nums; }
-    .rp-stages button.on{ background:var(--surface); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12); }
-    .rp-stages button:focus-visible{ outline:2px solid #F0A21A; }
-    .rp-filters{ padding:10px 16px 2px; }
-    #reportsDrawer.view-board .mt-board{ display:block !important; overflow:auto; }
-    #reportsDrawer .mtb-col{ max-height:none !important; }
-    #reportsDrawer .mtb-col .mtb-head{ display:none; }
-    #reportsDrawer .mtb-list{ overflow:visible !important; max-height:none !important; }
-    #reportsDrawer.view-board:not(.rp-nosel) .rpd-backdrop{ display:none !important; }
+
   }
-  @media (min-width:761px) and (max-width:1024px){
-    /* list on the left, the chosen report on the right */
-    #reportsDrawer.view-board:not(.rp-nosel) .mt-board{ flex:0 0 340px; }
-    #reportsDrawer.view-board:not(.rp-nosel) .rp-detail-pane{ position:static !important; transform:none !important; animation:none !important; flex:1; width:auto !important; max-width:none !important; max-height:none !important; height:auto !important; box-shadow:none !important; z-index:auto !important; }
-  }
+  
   @media (max-width:760px){
     #reportsDrawer .rp-head{ gap:8px; min-height:0; }
     #reportsDrawer .rp-head-text{ flex:1 1 auto !important; order:0 !important; }
     #reportsDrawer #rpNewBtn{ display:none; }
     #reportsDrawer .rp-head > *{ order:0 !important; }
-    .rp-stages{ margin:8px 12px 0; max-width:none; }
-    .rp-filters{ padding:8px 12px 0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
-    .rp-filters::-webkit-scrollbar{ display:none; }
-    #reportsDrawer .mt-page .rp-body, #reportsDrawer .rp-body{ padding:8px 12px 96px !important; }
+
     .rp-fab{ display:inline-flex; position:fixed; right:16px; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); z-index:40; height:50px; padding:0 20px; align-items:center; gap:6px; border:0; border-radius:999px; background:#F0A21A; color:#16191B; font:800 14px Inter,system-ui,sans-serif; box-shadow:0 10px 24px rgba(240,162,26,.4); cursor:pointer; }
     #reportsDrawer.show-detail .rp-fab{ display:none; }
     /* a report is its own screen: back link at the top, next step at the bottom */
-    #reportsDrawer.view-board:not(.rp-nosel) .rp-detail-pane{ position:fixed !important; inset:0 !important; transform:none !important; width:auto !important; max-width:none !important; max-height:none !important; height:auto !important; border-radius:0 !important; border:0 !important; z-index:1300 !important; animation:none !important; padding-top:env(safe-area-inset-top, 0px); }
-    #rpDetail .rpd-backlink{ display:inline-flex; all:unset; cursor:pointer; font:700 15px Inter,system-ui,sans-serif; color:#2F6BD8; padding:4px 0 8px; }
-    #rpDetail .rpd-x{ display:none; }
+
     #rpDetail .rpd-actions{ padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
     .rpd-act{ height:46px; }
   }
@@ -4688,9 +4399,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .task-card.sortable-fallback{ rotate:1.2deg; scale:1.02; }   /* wide list rows tilt less than Board cards */
   tr.sortable-fallback, tbody.sortable-fallback{ rotate:1deg; scale:1.01; background:var(--surface); }
   tr.sortable-fallback > td, tbody.sortable-fallback td{ background:var(--surface) !important; }
-  .task-card.sortable-ghost, .kcard.sortable-ghost, .mtb-card.sortable-ghost, .frequent-chip.sortable-ghost{ opacity:1 !important; background:rgba(22,25,27,.07) !important; border-color:transparent !important; box-shadow:inset 0 0 0 1.5px rgba(22,25,27,.06) !important; }
-  .task-card.sortable-ghost > *, .kcard.sortable-ghost > *, .mtb-card.sortable-ghost > *, .frequent-chip.sortable-ghost > *{ visibility:hidden; }
-  body.theme-dark .task-card.sortable-ghost, body.theme-dark .kcard.sortable-ghost, body.theme-dark .mtb-card.sortable-ghost, body.theme-dark .frequent-chip.sortable-ghost{ background:rgba(255,255,255,.07) !important; box-shadow:none !important; }
+  .task-card.sortable-ghost, .kcard.sortable-ghost, .frequent-chip.sortable-ghost{ opacity:1 !important; background:rgba(22,25,27,.07) !important; border-color:transparent !important; box-shadow:inset 0 0 0 1.5px rgba(22,25,27,.06) !important; }
+  .task-card.sortable-ghost > *, .kcard.sortable-ghost > *, .frequent-chip.sortable-ghost > *{ visibility:hidden; }
+  body.theme-dark .task-card.sortable-ghost, body.theme-dark .kcard.sortable-ghost, body.theme-dark .frequent-chip.sortable-ghost{ background:rgba(255,255,255,.07) !important; box-shadow:none !important; }
   tr.sortable-ghost > td, tbody.sortable-ghost > tr > td{ background:rgba(240,162,26,.10) !important; }
   tr.sortable-ghost > td > *, tbody.sortable-ghost > tr > td > *{ visibility:hidden; }
   .drop-settle{ animation:cwSettle .42s cubic-bezier(.2,1.3,.4,1); }
@@ -4787,7 +4498,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .dm-card .dm-note.pn{ background:#FFF1B8; color:#5C4A00; border-left:3px solid #F2D46B; }
   body.theme-dark .dm-card .dm-note.pn{ background:rgba(242,212,107,.16); color:#F6DD86; }
   @media (prefers-reduced-motion:reduce){ .sortable-fallback{ rotate:none; animation:none; } .drop-settle, .kb-flip-next .kanban-column, .kb-flip-prev .kanban-column{ animation:none; } }
-  .pl-tab td.pl-job, .task-card, .kcard, .mtb-card{ -webkit-user-select:none; user-select:none; }
+  .pl-tab td.pl-job, .task-card, .kcard{ -webkit-user-select:none; user-select:none; }
   .pl-tab td.pl-job input, .pl-tab td.pl-job .pl-addin, .pl-tab td.pl-job .pl-renin{ -webkit-user-select:text; user-select:text; }
   /* ＋ Add a job / ＋ Add a section: compact pills, not full width */
   /* (2026-10-28) quiet text buttons with a round +, lined up with the job names — no dashed or outlined pills */
@@ -4862,56 +4573,113 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   body:has(#taskDetailModal.open) .scrim{ background:rgba(14,18,24,.55) !important; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
 
   /* ===== Maintenance v4 (2026-10-28, option B "Clean board", mockup 8SjHbZda5DBe225emGhoCZ) ===== */
-  #reportsDrawer .rp-view-seg{ display:none !important; }
+  
   #rpSubLine b{ color:var(--ink); font-weight:700; }
   .rp-head-btn.mts-btn{ display:inline-flex; align-items:center; gap:6px; color:var(--ink); }
-  #mtBoard .mtb-card.mt4{ flex-shrink:0; flex-direction:column; align-items:stretch; gap:0; padding:0; overflow:hidden; cursor:pointer; border-radius:12px; }
-  #mtBoard .mtb-card.mt4:not(.mtb-locked){ cursor:grab; }
-  #mtBoard .mtb-list{ gap:10px; }
-  .mt4-strip{ display:block; height:84px; background:var(--surface-soft); }
-  .mt4-strip img{ width:100%; height:100%; object-fit:cover; display:block; }
-  .mt4-in{ padding:10px 12px 11px; display:flex; flex-direction:column; gap:4px; min-width:0; }
-  .mt4-t{ display:flex; align-items:center; gap:8px; font:700 14px 'Inter',sans-serif; color:var(--ink); min-width:0; }
+
   .mt4-urg{ font:800 10px 'Inter',sans-serif; font-style:normal; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:5px; background:var(--danger-soft); color:var(--danger); }
-  .mt4-ok{ margin-left:auto; color:var(--success); font-weight:800; }
-  .mt4-sub{ font-size:12.5px; color:var(--muted); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
-  .mt4-ft{ display:flex; align-items:center; gap:8px; margin-top:4px; font-size:12px; color:var(--muted); min-height:30px; }
-  .mt4-ft .task-avatar{ width:22px; height:22px; font-size:9.5px; margin:0; border:none; flex-shrink:0; }
-  .mt4-who{ min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .mt4-age{ font:700 11.5px 'Inter',sans-serif; padding:2px 8px; border-radius:99px; background:var(--surface-soft); color:var(--muted); white-space:nowrap; }
-  .mt4-age.warn{ background:color-mix(in srgb, var(--primary) 16%, transparent); color:var(--primary-dark); }
-  .mt4-ft .rp-tasktag{ margin-left:auto; }
-  .mt4-btn{ margin-left:auto; height:30px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12.5px 'Inter',sans-serif; cursor:pointer; white-space:nowrap; flex-shrink:0; }
-  .mt4-btn.pri{ background:var(--primary); border-color:var(--primary); color:#241A08; }
-  .mt4-btn:hover{ filter:brightness(.96); }
-  #mtBoard .mtb-card.mt4.done .mt4-in{ padding-block:9px; }
-  #mtBoard .mtb-card.mt4.done .mt4-ft{ min-height:0; margin-top:0; }
-  .mtb-head .mt4-old{ border:none; background:transparent; cursor:pointer; color:var(--primary-dark); font-weight:700; padding:0; font-family:inherit; }
+
   /* narrower columns + summary at a glance (option 2, mockup H6uUDyL2qRz2uqb5swTHdS) */
-  @media (min-width:1025px){
-    #reportsDrawer.view-board #mtBoard{ grid-template-columns:repeat(3, minmax(250px, 300px)); justify-content:start; gap:22px; }
-    #reportsDrawer.view-board #mtBoard{ align-self:stretch; max-height:100%; overflow-y:auto; padding-bottom:90px; box-sizing:border-box; }
-    #reportsDrawer.view-board #mtBoard .mtb-col{ max-height:none; } #reportsDrawer.view-board #mtBoard .mtb-list{ overflow:visible; }   /* the whole board scrolls, not each column */
-    /* fill the page and scroll (it grew with its cards, so the bottom ones were out of reach) */
-    .mt-glance{ display:none; }
-    .mt4-strip{ height:72px; }
+
+  /* ===== Maintenance v5 (2026-12-23, option A, canvas UzxEsxeygZASQ3giiMAk8Y): the list, with the report beside it ===== */
+  #reportsDrawer{ --m5-red:#B3261E; --m5-redbg:#FCE8E6; --m5-amb:#7A4B00; --m5-sel:#FFF7E6; --m5-ok:#1E9E74; }
+  body.theme-dark #reportsDrawer{ --m5-red:#FFB1A8; --m5-redbg:#4A2430; --m5-amb:#FFD386; --m5-sel:rgba(240,162,26,.12); --m5-ok:#35B48A; }
+  #reportsDrawer #rpSubLine{ display:block; font:500 14px/20px Inter,system-ui,sans-serif; color:var(--muted); margin-top:2px; }
+  #reportsDrawer .rp-head{ min-height:80px; padding:0 24px; box-sizing:border-box; gap:12px; flex-shrink:0; }
+  #reportsDrawer .rp-head h2{ font:700 22px/28px Sora,sans-serif; }
+  #reportsDrawer .rp-head-btn, #reportsDrawer .rp-search{ height:44px; border-radius:8px; font-size:14px; }
+  #reportsDrawer .rp-head-btn{ font-weight:700; }
+  #reportsDrawer .rp-ic{ width:44px; } #reportsDrawer .rp-close{ width:44px; height:44px; border-radius:8px; }
+  #reportsDrawer #rpSumMenu{ display:none; }
+  .m5-body{ flex:1; min-height:0; display:flex; }
+  .m5-side{ width:480px; flex:none; border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; box-sizing:border-box; }
+  .m5-chips{ flex:none; display:flex; flex-wrap:wrap; gap:8px; padding:16px 24px 8px; }
+  .m5-chip{ all:unset; box-sizing:border-box; cursor:pointer; flex:none; height:40px; padding:0 16px; border-radius:20px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 14px/38px Inter,system-ui,sans-serif; white-space:nowrap; }
+  .m5-chip b{ font-weight:500; margin-left:2px; font-variant-numeric:tabular-nums; }
+  .m5-chip.on{ background:#16191B; border-color:#16191B; color:#fff; }
+  body.theme-dark .m5-chip.on{ background:#EDF1F9; border-color:#EDF1F9; color:#0F1729; }
+  .m5-chip:focus-visible, .m5-open:focus-visible, .m5-btn:focus-visible, .m5-fold:focus-visible, .m5-back:focus-visible{ outline:2px solid #F0A21A; outline-offset:2px; }
+  .m5-open:focus-visible{ outline-offset:-3px; }
+  .m5-list{ flex:1; min-height:0; overflow-y:auto; padding:8px 24px 32px; display:flex; flex-direction:column; gap:16px; }
+  .m5-grp{ flex:none; display:flex; flex-direction:column; gap:8px; }
+  .m5-grp h3, .m5-fold{ margin:0; font:700 15px/24px Inter,system-ui,sans-serif; color:var(--ink); }
+  .m5-grp h3 span, .m5-fold span{ margin-left:4px; font:500 14px/20px Inter,system-ui,sans-serif; color:var(--muted); }
+  .m5-rows{ border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow:hidden; }
+  .m5-row{ display:flex; align-items:center; }
+  .m5-row + .m5-row{ border-top:1px solid var(--line); }
+  .m5-row.on{ background:var(--m5-sel); }
+  .m5-open{ all:unset; box-sizing:border-box; cursor:pointer; flex:1; min-width:0; display:flex; align-items:center; gap:12px; padding:12px; }
+  .m5-open:hover .m5-t{ text-decoration:underline; text-underline-offset:3px; }
+  .m5-th{ flex:none; width:64px; height:64px; border-radius:8px; overflow:hidden; background:var(--surface-soft); color:var(--muted); display:grid; place-items:center; }
+  .m5-th img{ width:100%; height:100%; object-fit:cover; display:block; } .m5-th svg{ width:24px; height:24px; }
+  .m5-row.done .m5-th{ width:48px; height:48px; }
+  .m5-tx{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .m5-t{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; font:700 16px/22px Inter,system-ui,sans-serif; color:var(--ink); }
+  .m5-p{ font:500 14px/20px Inter,system-ui,sans-serif; color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+  .m5-w{ font:500 13px/18px Inter,system-ui,sans-serif; color:var(--muted); } .m5-w.warn{ color:var(--m5-amb); }
+  .m5-urg, .m5-new{ flex:none; padding:2px 8px; border-radius:6px; font:700 12px/16px Inter,system-ui,sans-serif; white-space:nowrap; background:var(--m5-redbg); color:var(--m5-red); }
+  .m5-new{ background:var(--surface-soft); color:var(--ink); }
+  .m5-btn{ flex:none; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 14px/20px Inter,system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
+  .m5-btn svg{ width:18px; height:18px; } .m5-btn:hover{ border-color:var(--ink); }
+  .m5-row > .m5-btn, .m5-row > .rp-tasktag{ margin-right:12px; flex:none; }
+  .m5-old{ align-self:flex-start; }
+  .m5-fold{ all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; min-height:48px; font:700 15px/24px Inter,system-ui,sans-serif; color:var(--ink); }
+  .m5-fold span{ flex:1; } .m5-fold svg{ width:20px; height:20px; transition:transform .15s; } .m5-fold[aria-expanded="true"] svg{ transform:rotate(180deg); }
+  .m5-empty, .m5-none{ display:flex; flex-direction:column; align-items:center; gap:8px; padding:40px 16px; text-align:center; font:500 14px/20px Inter,system-ui,sans-serif; color:var(--muted); }
+  .m5-empty b{ font:700 16px/22px Inter,system-ui,sans-serif; color:var(--ink); }
+  .m5-detail{ flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
+  .m5-dh{ flex:none; padding:24px 24px 0; min-width:0; }
+  .m5-dh h3{ margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; font:700 26px/32px Sora,sans-serif; color:var(--ink); overflow-wrap:anywhere; }
+  .m5-dh p{ margin:4px 0 0; font:500 16px/24px Inter,system-ui,sans-serif; color:var(--muted); }
+  .m5-back{ display:none; }
+  #rpDetail .rpd-scroll{ padding:24px; gap:24px; }
+  .m5-steps{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .m5-steps li{ border-top:6px solid var(--line); border-radius:3px; padding-top:8px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .m5-steps li.on{ border-color:#F0A21A; } .m5-steps li.ok{ border-color:var(--m5-ok); }
+  .m5-steps b{ font:700 14px/20px Inter,system-ui,sans-serif; color:var(--ink); } .m5-steps span{ font:500 13px/18px Inter,system-ui,sans-serif; color:var(--muted); overflow-wrap:anywhere; }
+  .m5-cols{ display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; max-width:920px; }
+  .m5-main{ min-width:0; display:flex; flex-direction:column; gap:16px; }
+  .m5-cols.nomap .m5-main{ max-width:640px; }
+  #rpDetail .rpd-photo{ border:0; border-radius:12px; background:var(--surface-soft); aspect-ratio:4/3; }
+  #rpDetail .rpd-photo img{ width:100%; height:100%; min-height:0; max-height:none; object-fit:contain; }
+  #rpDetail .rpd-photo:has(.rpd-photo-note:not([hidden])){ aspect-ratio:auto; }
+  .m5-note{ margin:0; font:500 16px/24px Inter,system-ui,sans-serif; color:var(--ink); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .m5-by{ margin:0; font:500 14px/20px Inter,system-ui,sans-serif; color:var(--muted); }
+  .m5-map{ max-width:360px; } .m5-map svg{ display:block; width:100%; height:auto; border-radius:12px; }
+  .m5-field{ display:flex; flex-direction:column; gap:8px; } .m5-field label{ font:700 14px/20px Inter,system-ui,sans-serif; color:var(--ink); } .m5-field label span{ font-weight:500; color:var(--muted); }
+  #rpDetail .rpd-textarea{ border-radius:8px; font:500 16px/24px Inter,system-ui,sans-serif; }
+  #rpDetail .rpd-actions{ flex:none; padding:12px 24px; border-top:1px solid var(--line); background:var(--surface); }
+  #rpDetail .rpd-act{ height:44px; border-radius:8px; font-size:14px; }
+  @media (min-width:1200px){
+    /* room enough: the buttons sit beside the title, the drawing beside the photo */
+    .m5-detail{ display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr); }
+    #rpDetail .rpd-scroll{ grid-column:1 / -1; grid-row:2; }
+    #rpDetail .rpd-actions{ grid-column:2; grid-row:1; border:0; background:none; padding:24px 24px 0 0; }
+    #rpDetail .rpd-act{ flex:none; }
+    .m5-cols:not(.nomap){ grid-template-columns:minmax(0,1fr) 320px; grid-template-rows:auto 1fr; } .m5-map{ grid-column:2; grid-row:1 / span 2; }
   }
-  @media (min-width:1360px){ #reportsDrawer.view-board #mtBoard{ grid-template-columns:repeat(3, 300px) minmax(240px, 290px); } .mt-glance{ display:flex; } }
-  .mt-glance{ flex-direction:column; gap:8px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; margin-left:6px; position:sticky; top:0; }
-  .mt-glance h4{ margin:4px 0 0; font:700 11.5px 'Inter',sans-serif; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
-  .mt-glance h4:first-child{ margin-top:0; }
-  .mtg-tiles{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .mtg-tiles div{ background:var(--surface-soft); border-radius:9px; padding:8px 10px; display:flex; flex-direction:column; min-width:0; }
-  .mtg-tiles b{ font:800 18px 'Sora',sans-serif; color:var(--ink); font-variant-numeric:tabular-nums; }
-  .mtg-tiles b.ok{ color:var(--success); } .mtg-tiles b.bad{ color:var(--danger); }
-  .mtg-tiles span{ font-size:11.5px; color:var(--muted); }
-  .mtg-bar{ display:grid; grid-template-columns:minmax(0,1.2fr) minmax(30px,1fr) 18px; gap:8px; align-items:center; font-size:12px; color:var(--ink); }
-  .mtg-bar span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .mtg-bar i{ height:7px; border-radius:99px; background:var(--surface-soft); overflow:hidden; }
-  .mtg-bar em{ display:block; height:100%; border-radius:99px; background:var(--primary); }
-  .mtg-bar b{ text-align:right; font-variant-numeric:tabular-nums; }
-  .mtg-btn{ margin-top:6px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:700 12.5px 'Inter',sans-serif; cursor:pointer; }
-  .mtg-btn:hover{ background:var(--surface-soft); }
+  @media (max-width:1199px){ .m5-side{ width:400px; } .m5-chips{ padding:16px 16px 8px; } .m5-list{ padding:8px 16px 32px; } }
+  @media (min-width:761px){ #rpDetail .rpd-more-menu{ top:calc(100% + 6px); bottom:auto; } }
+  /* the buttons go under the title: at the bottom the Production | Tasks switch would sit on them */
+  @media (min-width:761px) and (max-width:1199px){ #rpDetail .rpd-actions{ order:1; border:0; background:none; padding:16px 24px 0; } #rpDetail .rpd-act{ flex:none; } #rpDetail .rpd-scroll{ order:2; } }
+  @media (min-width:761px) and (max-width:1024px){ .m5-list, #rpDetail .rpd-scroll{ padding-bottom:104px; } .m5-side{ width:352px; } #reportsDrawer .rp-head{ padding:12px 16px; } }
+  @media (max-width:760px){
+    #reportsDrawer .rp-head{ padding:12px 8px 12px 16px; min-height:0; gap:4px; }
+    #reportsDrawer .rp-head .rp-ic, #reportsDrawer .rp-close{ border-color:transparent; background:none; width:44px; padding:0; justify-content:center; }
+    #reportsDrawer .rp-head .mts-btn{ display:none; } #reportsDrawer #rpSumMenu{ display:block; }
+    #reportsDrawer:not(.rp-search-open) .rp-head{ flex-wrap:nowrap; } #reportsDrawer #rpSubLine{ font-size:13px; line-height:18px; }
+    .m5-side{ width:100%; border:0; } .m5-detail{ display:none; }
+    .m5-chips{ flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:12px 16px 4px; } .m5-chips::-webkit-scrollbar{ display:none; } .m5-chip{ height:44px; line-height:42px; border-radius:22px; }
+    .m5-list{ padding:8px 16px 104px; }
+    /* a report is its own page: the way back at the top, the next step at the bottom */
+    #reportsDrawer.show-detail .rp-head, #reportsDrawer.show-detail .m5-side{ display:none; }
+    #reportsDrawer.show-detail .m5-detail{ display:flex; }
+    .m5-dh{ padding:0 16px 16px; border-bottom:1px solid var(--line); background:var(--surface); }
+    .m5-back{ all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:4px; min-height:48px; margin-left:-6px; padding-right:12px; font:700 15px/22px Inter,system-ui,sans-serif; color:var(--ink); } .m5-back svg{ width:24px; height:24px; }
+    .m5-dh h3{ font-size:22px; line-height:28px; }
+    #rpDetail .rpd-scroll{ padding:16px 16px 24px; gap:16px; } .m5-cols{ gap:16px; } .m5-map{ max-width:none; }
+    #rpDetail .rpd-actions{ padding:12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); } #rpDetail .rpd-act{ height:48px; }
+  }
   /* summary window */
   @media (min-width:761px){ .form-modal.mts-modal{ width:760px; } #reportsDrawer #rpSubLine{ display:block; } }
   .mts-body{ display:flex; flex-direction:column; gap:16px; }
@@ -4973,8 +4741,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   @media (min-width:1025px){
     body .calendar-wrap{ padding-bottom:36px !important; }
     body #mlogPage .mlog-main, body #mlogPage .prep-main{ padding-bottom:28px !important; }
-    body #reportsDrawer.mt-page .rp-body{ padding-bottom:36px !important; }
-    body #reportsDrawer.view-board #mtBoard{ padding-bottom:36px; }
+
   }
 
   /* ── Shed prep 2026-11-11: stages, Not needed, due today / no day, sign-off window, countdown card ── */
@@ -5742,36 +5509,15 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     <button type="button" class="rp-head-btn mts-btn" id="rpSumBtn" title="See the numbers for a period and download them as a PDF"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></button>
     <button type="button" class="rp-head-btn primary" id="rpNewBtn" title="Report a problem yourself — a photo is optional">＋ New report</button>
     <div class="rp-more"><button type="button" class="rp-head-btn rp-ic" id="rpMoreBtn" aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More">⋯</button>
-      <div class="rp-more-menu" id="rpMoreMenu" role="menu" hidden><button type="button" role="menuitem" id="rpTypesBtn" title="Choose what workers can pick under “What's the problem?”">Problem types</button><button type="button" role="menuitem" class="rp-alert-btn" id="rpAlertBtn" hidden>Turn on alerts</button></div></div>
+      <div class="rp-more-menu" id="rpMoreMenu" role="menu" hidden><button type="button" role="menuitem" id="rpSumMenu" title="See the numbers for a period and download them as a PDF">Summary</button><button type="button" role="menuitem" id="rpTypesBtn" title="Choose what workers can pick under “What's the problem?”">Problem types</button><button type="button" role="menuitem" class="rp-alert-btn" id="rpAlertBtn" hidden>Turn on alerts</button></div></div>
     <button type="button" class="rp-close" id="closeReports" aria-label="Close" title="Close">✕</button>
   </div>
-  <div class="rp-filters" id="rpFilters"><div class="rp-chips" id="rpChips" role="group" aria-label="Show"></div><select id="rpPlaceSel" class="rp-place" aria-label="Place" title="Show one place"><option value="">All places</option></select><span class="rp-fsp"></span><div class="rp-view-seg" id="rpViewSeg" role="group" aria-label="View"><button type="button" data-rpv="board" class="active">Board</button><button type="button" data-rpv="list">List</button></div></div>
-  <div class="rp-stages" id="rpStages" role="tablist" aria-label="Stage"></div>
-  <div class="rp-kpis" id="rpSummary" hidden></div>
-  <div class="rp-body">
-    <section class="mt-board" id="mtBoard" aria-label="Maintenance board"></section>
-    <section class="rp-list-pane" aria-label="Report list">
-      <div class="reports-toolbar">
-        <div class="reports-filter-row" id="reportsFilterRow">
-          <button type="button" data-status="active" class="active">Active</button>
-          <button type="button" data-status="Open">Open</button>
-          <button type="button" data-status="In Progress">In progress</button>
-          <button type="button" data-status="Resolved">Fixed</button>
-          <button type="button" data-status="all">All</button>
-        </div>
-        <div class="rp-tool-right">
-          <select id="reportsShedFilter" aria-label="Place" title="Show one place"><option value="">All places</option></select>
-          <select id="reportsSortSelect" aria-label="Sort" title="Sort">
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-          </select>
-        </div>
-      </div>
-      <div class="rp-thead" aria-hidden="true"><span>Problem</span><span>Place</span><span>Reported</span><span>Status</span><span>Task</span></div>
-      <div class="reports-list" id="reportsList"></div>
+  <div class="m5-body">
+    <section class="m5-side" aria-label="Report list">
+      <div class="m5-chips" id="rpChips" role="group" aria-label="Show"></div>
+      <div class="m5-list" id="mtList"></div>
     </section>
-    <div class="rpd-backdrop" id="rpdBackdrop" aria-hidden="true"></div>
-    <section class="rp-detail-pane" id="rpDetail" aria-label="Report details"></section>
+    <section class="m5-detail" id="rpDetail" aria-label="Report details"></section>
   </div>
   <button type="button" class="rp-fab" id="rpFab" aria-label="New report">＋ Report</button>
 </div>
@@ -6527,9 +6273,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   let deleteAllPending = false;
   let overdueModalOpen = false;
 
-  let reportsFilterStatus = 'active';
-  let rpListShowFixed = false;
-  let reportsSortMode = 'newest';
   let reportsSearchQuery = '';
   let reportsShedFilter = '';
   let currentReportId = null;
@@ -8013,149 +7756,51 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const ms = $('#moreReportsSub'); if(ms) ms.textContent = count ? `${count} open${urgentN ? ` · ${urgentN} urgent` : ''}` : 'Problems sent in by workers';
     if(typeof updateOverdueBadge === 'function') updateOverdueBadge();
   }
-  // Maintenance v3 (2026-10-19, mockup DFfbVq9eALAobZyoTSYiK2): filters for Board and List, stage tabs on tablet and phone
+  // Maintenance v5 (2026-12-23, option A of canvas UzxEsxeygZASQ3giiMAk8Y): one list grouped by what happens next,
+  // the report open beside it (its own page on a phone)
   let mtFilter = (()=>{ try{ const v = localStorage.getItem('cw-mt-filter'); return v === 'urgent' || v === 'mine' ? v : 'all'; }catch(e){ return 'all'; } })();
-  let mtStage = (()=>{ try{ const v = localStorage.getItem('cw-mt-stage'); return v === 'prog' || v === 'fixed' ? v : 'open'; }catch(e){ return 'open'; } })();
-  const mtWide = ()=> cwMQ('(min-width:1025px)').matches;
+  const mtWide = ()=> cwMQ('(min-width:761px)').matches;   // list and report side by side
   function mtIsMine(r){
     const m = (managerName() || '').trim().toLowerCase(); if(!m) return false;
     const t = r.linkedTaskId && tasks.find(x=> x.id === r.linkedTaskId);
     return String(r.assignee || '').trim().toLowerCase() === m || !!(t && (t.assignees || []).some(a=> String(a).trim().toLowerCase() === m));
   }
+  // one place at a time: a shed, or a place around the farm
+  const mtPlaceKey = r=> r.shed ? 'Shed ' + r.shed : reportPlace(r);
   function mtPass(r){
     if(mtFilter === 'urgent' && !(r.urgent && r.status !== 'Resolved')) return false;
     if(mtFilter === 'mine' && !mtIsMine(r)) return false;
-    if(reportsShedFilter && !(reportsShedFilter === '__farm' ? !r.shed : String(r.shed) === String(reportsShedFilter))) return false;
-    return true;
+    if(reportsShedFilter && mtPlaceKey(r) !== reportsShedFilter) return false;
+    const q = (reportsSearchQuery || '').trim().toLowerCase();
+    return !q || [rpTypeName(r), reportPlace(r), r.notes, r.createdBy, r.assignee, r.resolvedBy, r.code].join(' ').toLowerCase().includes(q);
   }
+  function setHtml(el, html){ if(el._html === html && el.firstChild) return false; el._html = html; el.innerHTML = html; return true; }   // no photo flicker when nothing changed
   function renderMtFilters(){
     const box = $('#rpChips'); if(!box) return;
-    const live = reports.filter(r=> r.status !== 'Resolved' && !rpArchived(r));
-    const urg = live.filter(r=> r.urgent).length, mine = managerName() ? reports.filter(r=> r.status !== 'Resolved' && mtIsMine(r)).length : 0;
+    const live = reports.filter(r=> r.status !== 'Resolved');
     if(mtFilter === 'mine' && !managerName()) mtFilter = 'all';
-    const chip = (k, label, n, cls)=> `<button type="button" class="rp-chip${cls ? ' ' + cls : ''}${mtFilter === k ? ' on' : ''}" data-mtf="${k}" aria-pressed="${mtFilter === k}">${label}${n != null ? ` <b>${n}</b>` : ''}</button>`;
-    box.innerHTML = chip('all', 'All', reports.filter(r=> !rpArchived(r)).length) + chip('urgent', 'Urgent', urg, 'urg') + (managerName() ? chip('mine', 'Mine', mine) : '');
-    const sel = $('#rpPlaceSel');
-    if(sel){
-      const sheds = [...new Set(reports.map(r=> r.shed).filter(Boolean))].sort((a,b)=> String(a).localeCompare(String(b), undefined, { numeric:true }));
-      sel.innerHTML = '<option value="">All places</option>' + sheds.map(x=> `<option value="${escapeHtmlAttr(x)}">Shed ${escapeHtml(String(x))}</option>`).join('') + (reports.some(r=> !r.shed) ? '<option value="__farm">Around the farm</option>' : '');
-      sel.value = reportsShedFilter || '';
-    }
+    const places = new Map(); live.forEach(r=> places.set(mtPlaceKey(r), (places.get(mtPlaceKey(r)) || 0) + 1));
+    if(reportsShedFilter && !places.has(reportsShedFilter)) places.set(reportsShedFilter, 0);
+    const names = [...places.keys()].sort((a, b)=> (/^Shed /.test(b) ? 1 : 0) - (/^Shed /.test(a) ? 1 : 0) || a.localeCompare(b, undefined, { numeric:true }));
+    const chip = (attr, on, label, n, tip)=> `<button type="button" class="m5-chip${on ? ' on' : ''}" ${attr} aria-pressed="${on}" title="${escapeHtmlAttr(tip)}">${escapeHtml(label)} <b>${n}</b></button>`;
+    setHtml(box, chip('data-mtf="all"', mtFilter === 'all' && !reportsShedFilter, 'All', live.length, 'Show every report')
+      + chip('data-mtf="urgent"', mtFilter === 'urgent' && !reportsShedFilter, 'Urgent', live.filter(r=> r.urgent).length, 'Show only urgent reports')
+      + (managerName() ? chip('data-mtf="mine"', mtFilter === 'mine' && !reportsShedFilter, 'Mine', live.filter(mtIsMine).length, 'Show only the ones you are on') : '')
+      + names.map(p=> chip(`data-mtp="${escapeHtmlAttr(p)}"`, reportsShedFilter === p, p, places.get(p), 'Show only ' + p)).join(''));
   }
-  function renderReportsSummary(){
-    renderMtFilters();
-    const el = $('#rpSummary'); if(!el) return;
-    const now = Date.now(), today = dateKey(new Date());
-    const live = reports.filter(r => r.status !== 'Resolved');
-    const open = reports.filter(r => r.status === 'Open').length;
-    const urgent = live.filter(r => r.urgent).length;
-    const prog = reports.filter(r => r.status === 'In Progress');
-    const noTask = prog.filter(r => !(r.linkedTaskId && tasks.some(t => t.id === r.linkedTaskId))).length;
-    const overdue = live.filter(r => { const t = r.linkedTaskId && tasks.find(x => x.id === r.linkedTaskId); return t && t.status !== 'done' && t.date && t.date < today; }).length;
-    const fixedWeek = reports.filter(r => r.status === 'Resolved' && Date.parse(r.resolvedAt || '') >= now - 7 * 864e5);
-    const who = {}; fixedWeek.forEach(r => { const n = r.resolvedBy || 'you'; who[n] = (who[n] || 0) + 1; });
-    const whoTxt = Object.entries(who).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, c]) => `${c} by ${n}`).join(' · ');
-    const spans = reports.filter(r => r.status === 'Resolved' && r.createdAt && r.resolvedAt && Date.parse(r.resolvedAt) >= now - 30 * 864e5)
-      .map(r => (Date.parse(r.resolvedAt) - Date.parse(r.createdAt)) / 864e5).filter(d => d >= 0);
-    const avg = spans.length ? spans.reduce((a, b) => a + b, 0) / spans.length : null;
-    const avgTxt = avg == null ? '—' : avg < 1 ? `${Math.max(1, Math.round(avg * 24))} h` : `${avg.toFixed(1)} days`;
-    // One quiet line of numbers (the old five boxes took half the screen)
-    const stat = (val, lbl, cls, tip) => `<span class="rp-stat${cls ? ' ' + cls : ''}" title="${escapeHtmlAttr(tip)}"><b>${val}</b> ${lbl}</span>`;
-    el.innerHTML =
-      stat(open, 'open' + (urgent ? ` <em class="rp-stat-urg">${urgent} urgent</em>` : ''), 'open', 'Reported, waiting for your decision') +
-      stat(prog.length, 'in progress', 'prog', noTask ? `${noTask} repair job${noTask === 1 ? '' : 's'} (no task)` : 'Being worked on') +
-      (overdue ? stat(overdue, 'overdue', 'late', 'Problems whose task is past its day and not done') : '') +
-      stat(fixedWeek.length, 'fixed this week', 'fixed', whoTxt || 'Fixed in the last 7 days') +
-      stat(avgTxt, 'average to fix', '', 'From the report to fixed, for problems fixed in the last 30 days');
-    const ab = $('#rpAlertBtn');
-    if(ab){
-      const supported = 'Notification' in window;
-      ab.hidden = !supported || Notification.permission === 'denied';
-      const on = supported && Notification.permission === 'granted';
-      ab.classList.toggle('on', on);
-      ab.textContent = on ? 'Alerts on' : 'Turn on alerts';
-      ab.title = on ? 'This device gets an alert for new and fixed problems' : 'Get an alert on this device for new and fixed problems';
-    }
+  function renderRpAlertBtn(){
+    const ab = $('#rpAlertBtn'); if(!ab) return;
+    const supported = 'Notification' in window;
+    ab.hidden = !supported || Notification.permission === 'denied';
+    const on = supported && Notification.permission === 'granted';
+    ab.classList.toggle('on', on);
+    ab.textContent = on ? 'Alerts on' : 'Turn on alerts';
+    ab.title = on ? 'This device gets an alert for new and fixed problems' : 'Get an alert on this device for new and fixed problems';
   }
-  function renderReportsList(){
-    const list = $('#reportsList');
-    if(!list) return;
-    list.innerHTML = '';
-
-    const shedSelect = $('#reportsShedFilter');
-    if(shedSelect){
-      const currentVal = shedSelect.value;
-      const sheds = [...new Set(reports.map(r => r.shed).filter(Boolean))]
-        .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
-      const anyFarm = reports.some(r => !r.shed);
-      shedSelect.innerHTML = '<option value="">All places</option>' +
-        sheds.map(s => `<option value="${escapeHtmlAttr(s)}">Shed ${escapeHtmlAttr(s)}</option>`).join('') +
-        (anyFarm ? '<option value="__farm">Around the farm</option>' : '');
-      shedSelect.value = currentVal;
-    }
-
-    const counts = { active: reports.filter(r => r.status !== 'Resolved').length, Open: reports.filter(r => r.status === 'Open').length, 'In Progress': reports.filter(r => r.status === 'In Progress').length, Resolved: reports.filter(r => r.status === 'Resolved').length, all: reports.length };
-    const names = { active:'Active', Open:'Open', 'In Progress':'In progress', Resolved:'Fixed', all:'All' };
-    BODY.querySelectorAll('#reportsFilterRow button').forEach(b => { b.innerHTML = `${names[b.dataset.status]} <span class="rp-cnt">${counts[b.dataset.status] || 0}</span>`; });
-    let filtered = reports.slice();
-    if(reportsFilterStatus !== 'all' && reportsFilterStatus !== 'active') filtered = filtered.filter(r => r.status === reportsFilterStatus);
-    filtered = filtered.filter(r => mtFilter === 'all' || (mtFilter === 'urgent' ? r.urgent && r.status !== 'Resolved' : mtIsMine(r)));
-    if(reportsShedFilter){
-      filtered = filtered.filter(r => reportsShedFilter === '__farm' ? !r.shed : String(r.shed) === String(reportsShedFilter));
-    }
-    if(reportsSearchQuery){
-      const q = reportsSearchQuery.toLowerCase();
-      filtered = filtered.filter(r =>
-        (r.code || '').toLowerCase().includes(q) ||
-        String(r.shed || '').toLowerCase().includes(q) ||
-        (r.location || '').toLowerCase().includes(q) ||
-        (r.problemType || '').toLowerCase().includes(q) ||
-        (r.notes || '').toLowerCase().includes(q) ||
-        (r.createdBy || '').toLowerCase().includes(q)
-      );
-    }
-    // Grouped like a to-do list: Open (needs a decision) → In progress → Fixed (folded while showing Active)
-    const pin = r => (r.urgent && r.status !== 'Resolved') ? 0 : 1;
-    const byMode = (a, b) => pin(a) - pin(b) || (reportsSortMode === 'oldest'
-      ? (a.createdAt || '').localeCompare(b.createdAt || '')
-      : (b.createdAt || '').localeCompare(a.createdAt || ''));
-    const showArchived = reportsFilterStatus === 'Resolved' || reportsFilterStatus === 'all';
-    const groups = [
-      { key:'open', title:'Open · needs a decision', list: filtered.filter(r => r.status === 'Open').sort(byMode) },
-      { key:'prog', title:'In progress', list: filtered.filter(r => r.status === 'In Progress').sort((a, b) => (rpHasTask(a) ? 1 : 0) - (rpHasTask(b) ? 1 : 0) || byMode(a, b)) },
-      { key:'fixed', title: showArchived ? 'Fixed' : `Fixed · last ${RP_ARCHIVE_DAYS} days`, list: filtered.filter(r => r.status === 'Resolved' && (showArchived || !rpArchived(r))).sort((a, b) => String(b.resolvedAt || '').localeCompare(String(a.resolvedAt || ''))) }
-    ].filter(g => g.list.length);
-    if(!groups.length){
-      list.innerHTML = `<div class="rp-empty-list">${reports.length ? 'No reports match these filters.' : 'No reports yet. Workers send them from the Crew app.'}</div>`;
-      return;
-    }
-    groups.forEach(g => {
-      const folded = g.key === 'fixed' && reportsFilterStatus === 'active' && !rpListShowFixed;
-      const head = document.createElement('div');
-      head.className = `tr-grp tr-${g.key}`;
-      head.innerHTML = `<span class="tr-dot"></span><span class="tr-gt"></span><span class="tr-gn">${g.list.length}</span>${g.key === 'fixed' && reportsFilterStatus === 'active' ? `<button type="button" class="tr-fold" data-tr-fold>${folded ? 'Show ▾' : 'Hide ▴'}</button>` : ''}`;
-      head.querySelector('.tr-gt').textContent = g.title;
-      list.appendChild(head);
-      if(!folded) g.list.forEach(r => list.appendChild(buildReportCard(r)));
-    });
-  }
-  // Problem-type icon for a report (emoji, matches the report form)
   // A report without a photo shows the maintenance (wrench) icon
   const RP_WRENCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>';
-  function reportTypeIcon(){ return RP_WRENCH; }
-  function reportDayGroup(r){
-    if(r.urgent && r.status !== 'Resolved') return 'Urgent';
-    if(!r.createdAt) return 'Earlier';
-    const d = dateKey(new Date(r.createdAt)), today = dateKey(new Date());
-    if(d === today) return 'Today';
-    if(d === addDaysStr(today, -1)) return 'Yesterday';
-    if(d >= addDaysStr(today, -6)) return 'This week';
-    return 'Earlier';
-  }
   function rpAgeDays(r){ const from = Date.parse(r.startedAt || r.createdAt || ''); return from ? Math.floor((Date.now() - from) / 864e5) : null; }
-  function rpAgeText(d){ return d == null ? '' : d < 1 ? 'today' : d === 1 ? '1 day' : `${d} days`; }
   function rpThumbHtml(r, cls){ const ph = rpPhoto(r); return `<span class="${cls}${ph ? '' : ' none'}">${ph ? `<img alt="" loading="lazy" src="${escapeHtmlAttr(ph)}">` : RP_WRENCH}</span>`; }
-  function rpWhoHtml(name){ return name ? `<span class="task-avatar" style="background:${colorForAssignee(name)}" title="${escapeHtmlAttr(name)}">${escapeHtml(initialsForAssignee(name))}</span>` : '<span class="task-avatar rp-anyone" title="Anyone">?</span>'; }
   function rpShortDate(iso){ const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString(undefined, { day:'numeric', month:'short' }) : ''; }
   function rpTaskTag(task){
     const today = dateKey(new Date());
@@ -8163,124 +7808,83 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const when = task.status === 'done' ? 'done' : !task.date ? 'Backlog' : task.date === today ? 'today' : formatShort(task.date);
     return `<span class="rp-tasktag${late ? ' late' : ''}" title="This problem is a task${(task.assignees || []).length ? ' for ' + escapeHtmlAttr(task.assignees.join(', ')) : ''}">Task · ${escapeHtml(when)}</span>`;
   }
-  // One row of the List view: photo · problem · who/when · age · one-tap actions
-  function buildReportCard(r){
-    const sc = rpStatusClass(r);
-    const urgent = r.urgent && sc !== 'resolved';
-    const seen = seenReportIds();
-    const isNew = !!seen && !seen.has(r.id) && sc !== 'resolved';
-    const task = rpHasTask(r) ? tasks.find(t => t.id === r.linkedTaskId) : null;
-    const age = rpAgeDays(r);
-    const el = document.createElement('div');
-    el.setAttribute('role', 'button'); el.tabIndex = 0;
-    el.className = `tr-row tr-${sc}${urgent ? ' urgent' : ''}${r.id === currentReportId ? ' selected' : ''}`;
-    el.dataset.id = r.id;
-    el.title = 'Open this problem';
-    let meta, ageHtml = '', act;
-    if(sc === 'resolved'){
-      meta = `<span class="tr-m">${escapeHtml(r.resolvedBy || (r.autoResolved ? 'Task done' : 'Manager'))}<small>${escapeHtml(rpShortDate(r.resolvedAt))}</small></span>`;
-      act = `<span class="tr-fixed">✓ Fixed${rpArchived(r) ? ' · archived' : ''}</span>`;
-    } else if(r.status === 'In Progress'){
-      meta = task ? `<span class="tr-m">${escapeHtml((task.assignees || []).join(', ') || 'No one yet')}<small>task</small></span>`
-                  : `<span class="tr-m tr-who">${rpWhoHtml(r.assignee)}${escapeHtml(r.assignee || 'Anyone')}</span>`;
-      ageHtml = `<span class="tr-age${age >= 3 ? ' warn' : ''}" title="In progress since ${escapeHtmlAttr(rpShortDate(r.startedAt || r.createdAt))}">${escapeHtml(rpAgeText(age))}</span>`;
-      act = task ? rpTaskTag(task) : `<button type="button" class="tr-btn ok" data-tr-fix title="Tap when this repair is done — it moves to Fixed">Mark fixed</button>`;
-    } else {
-      meta = `<span class="tr-m">${escapeHtml(r.createdBy || 'Unknown')}<small>${escapeHtml(r.createdAt ? formatTimeAgo(new Date(r.createdAt)) : '')}</small></span>`;
-      ageHtml = `<span class="tr-age${age >= 2 ? ' warn' : ''}">${isNew ? 'new' : escapeHtml(rpAgeText(age))}</span>`;
-      const sug = typeRoute(r.problemType);
-      act = `<button type="button" class="tr-btn${sug === 'task' ? ' pri' : ''}" data-tr-task title="Make a task (with the photo)">Make a task</button><button type="button" class="tr-btn${sug === 'repair' ? ' pri' : ''}" data-tr-start title="Move to In progress as a repair job">Start repair</button>`;
-    }
-    const sub = [reportPlace(r), (r.notes || '').replace(/\s+/g, ' ').trim()].filter(Boolean).join(' · ');
-    el.innerHTML = `${rpThumbHtml(r, 'tr-th')}<span class="tr-txt"><span class="tr-t1"><b></b>${urgent ? '<span class="rp-tag urgent">Urgent</span>' : ''}</span><span class="tr-t2"></span></span>${meta}${ageHtml || '<span></span>'}<span class="tr-act">${act}</span>`;
-    el.querySelector('.tr-t1 b').textContent = rpTypeName(r);
-    el.querySelector('.tr-t2').textContent = sub;
-    const im = el.querySelector('.tr-th img'); if(im) im.addEventListener('error', ()=>{ im.parentElement.classList.add('none'); im.parentElement.innerHTML = RP_WRENCH; });
-    el.addEventListener('click', (e) => {
-      if(e.target.closest('[data-tr-task]')){ e.stopPropagation(); openAssignTaskFromReport(r.id); return; }
-      if(e.target.closest('[data-tr-start]')){ e.stopPropagation(); askStartRepair(r.id); return; }
-      if(e.target.closest('[data-tr-fix]')){ e.stopPropagation(); mtMove(r.id, 'fixed'); return; }
-      openReportDetailModal(r.id);
-    });
-    el.addEventListener('keydown', (e) => { if((e.key === 'Enter' || e.key === ' ') && e.target === el){ e.preventDefault(); openReportDetailModal(r.id); } });
-    return el;
-  }
   // The next step for a report, in the bar at the bottom: one main button, one more, the rest under ⋯
   function rpdActionsHtml(r, sc, task){
-    const B = (attr, label, cls)=> `<button type="button" class="rpd-act${cls ? ' ' + cls : ''}" ${attr}>${label}</button>`;
+    const TIP = { 'Reopen':'Put it back to Needs a decision', 'Mark fixed':'Tap when the job is done', 'Open task':'See the task made from this report', 'Change who':'Choose who is on this repair', 'Make a task':'Make a task from it, with the photo', 'Start repair':'Start it as a repair job' };
+    const B = (attr, label, cls)=> `<button type="button" class="rpd-act${cls ? ' ' + cls : ''}" ${attr} title="${TIP[label] || label}">${label}</button>`;
     const M = (attr, label, cls)=> `<button type="button" role="menuitem" class="${cls || ''}" ${attr}>${label}</button>`;
     let main = '', more = [];
     if(sc === 'resolved'){ main = B('data-rp-status="Open"', 'Reopen'); }
-    else if(task){ main = B('data-rp-viewtask', 'Open task', 'pri'); more.push(M('data-rp-fix', 'Mark fixed')); }
-    else if(isRepairInProgress(r)){ main = B('data-rp-fix', 'Mark fixed', 'pri') + B('data-rp-start', 'Change who'); more.push(M('data-rp-status="Open"', 'Back to Open')); }
+    else if(task){ main = B('data-rp-fix', 'Mark fixed', 'pri') + B('data-rp-viewtask', 'Open task'); }
+    else if(isRepairInProgress(r)){ main = B('data-rp-fix', 'Mark fixed', 'pri') + B('data-rp-start', 'Change who'); more.push(M('data-rp-status="Open"', 'Not started')); }
     else { const tk = typeRoute(r.problemType) === 'task'; main = tk ? B('data-rp-assign', 'Make a task', 'pri') + B('data-rp-start', 'Start repair') : B('data-rp-start', 'Start repair', 'pri') + B('data-rp-assign', 'Make a task'); more.push(M('data-rp-fix', 'Mark fixed')); }
+    if(sc !== 'resolved') more.push(r.urgent ? M('data-rp-urgent="0"', 'Not urgent') : M('data-rp-urgent="1"', 'Mark as urgent'));
     more.push(M('data-rp-delete', 'Delete report', 'danger'));
     return `<div class="rpd-actrow">${main}<div class="rpd-more"><button type="button" class="rpd-act rpd-more-btn" data-rp-more aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More">⋯</button><div class="rpd-more-menu" role="menu" hidden>${more.join('')}</div></div></div>`;
   }
   function rpMorePhotosHtml(r){ const a = (r.photoUrls || []).slice(1); return a.length ? `<div class="rpd-more-ph">${a.map((u, i)=> `<a href="${escapeHtmlAttr(u)}" target="_blank" rel="noopener" title="Open photo ${i + 2} full size"><img alt="Report photo ${i + 2}" loading="lazy" src="${escapeHtmlAttr(u)}"></a>`).join('')}</div>` : ''; }
   function rpSpotHtml(r){ const m = PWReport.mapHtml(r, { dark: BODY.classList.contains('theme-dark') }); return m ? `<div class="rpd-block"><span class="rpd-lbl">Where in the shed</span><div class="rpd-map">${m}</div></div>` : ''; }
+  // the shed with its pin; a report with no spot, or from around the farm, shows the farm from above
+  function rpMapHtml(r){ return PWReport.mapHtml(r, { dark: BODY.classList.contains('theme-dark') }) || PWReport.farmHtml(r); }
+  // Reported → Being fixed → Fixed, with who and when under each
+  function rpStepsHtml(r, task, sc){
+    const at = sc === 'resolved' ? 2 : sc === 'progress' ? 1 : 0;
+    const who = task ? (task.assignees || []).join(', ') : r.assignee;
+    const from = r.startedAt || (task && task.createdAt) || '';
+    const day = iso=> { const d = iso ? new Date(iso) : null; if(!d || isNaN(d)) return ''; const k = dateKey(d); return k === dateKey(new Date()) ? 'Today' : k === addDaysStr(dateKey(new Date()), -1) ? 'Yesterday' : rpShortDate(iso); };
+    const mid = at === 0 ? 'Not yet' : task && task.status !== 'done' ? [!task.date ? 'In the Backlog' : task.date === dateKey(new Date()) ? 'Task for today' : 'Task for ' + formatShort(task.date), who].filter(Boolean).join(', ')
+      : [day(from), at === 1 ? who || 'anyone' : who].filter(Boolean).join(', ') || (at === 2 ? '—' : 'Started');
+    const steps = [['Reported', [day(r.createdAt), r.createdBy ? 'by ' + r.createdBy : ''].filter(Boolean).join(', ')], ['Being fixed', mid],
+      ['Fixed', at < 2 ? 'Not yet' : [day(r.resolvedAt), r.resolvedBy ? 'by ' + r.resolvedBy : r.autoResolved ? 'task done' : ''].filter(Boolean).join(', ')]];
+    return `<ol class="m5-steps">${steps.map(([t, d], i)=> `<li class="${i <= at ? (at === 2 ? 'ok' : 'on') : ''}"${i === at ? ' aria-current="step"' : ''}><b>${t}</b><span>${escapeHtml(d)}</span></li>`).join('')}</ol>`;
+  }
+  let rpdKey = '';   // what the open report was drawn from: nothing changed = not drawn again (keeps the scroll, no photo flicker)
   function renderReportDetail(){
     const pane = $('#rpDetail'); if(!pane) return;
     const r = reports.find(x => x.id === currentReportId);
     $('#reportsDrawer').classList.toggle('show-detail', !!r);
-    if(!r){
-      pane.innerHTML = `<div class="rpd-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><div>${reports.length ? 'Select a problem to see its photo, note, task and history' : 'No problems reported yet. Workers report them from the Crew app.'}</div></div>`;
-      return;
-    }
-    const sc = rpStatusClass(r);
-    const photo = rpPhoto(r);
-    const task = r.linkedTaskId ? tasks.find(t => t.id === r.linkedTaskId) : null;
-    const st = (v, label) => `<button type="button" class="rpd-seg-btn${r.status === v ? ' active' : ''}" data-rp-status="${v}" title="Set to ${label}">${label}</button>`;
+    const task = r && r.linkedTaskId ? tasks.find(t => t.id === r.linkedTaskId) : null;
+    const key = r ? JSON.stringify([r, task, BODY.classList.contains('theme-dark'), dateKey(new Date())]) : 'none' + reports.length;
+    if(key === rpdKey && pane.firstChild) return;
+    const old = pane.querySelector('.rpd-scroll'), top = old && pane.dataset.id === (r ? r.id : '') ? old.scrollTop : 0;
+    rpdKey = key; pane.dataset.id = r ? r.id : '';
+    if(!r){ pane.innerHTML = reports.length ? '<div class="m5-none">Choose a report to see it here.</div>' : ''; return; }
+    const sc = rpStatusClass(r), photo = rpPhoto(r), map = rpMapHtml(r);
+    const when = r.createdAt ? fmtDateTime12(new Date(r.createdAt), { weekday:'short', month:'short', day:'numeric' }) : '';
     pane.innerHTML = `
-      <div class="rpd-head">
-        <button type="button" class="rpd-backlink" data-rp-back>‹ Maintenance</button>
-        <div class="rpd-head-row"><span class="rp-st st-${sc}"></span>${r.urgent && sc !== 'resolved' ? '<span class="rp-tag urgent">Urgent</span>' : ''}<span class="rpd-sp"></span><button type="button" class="rpd-x" data-rp-back aria-label="Close details" title="Close details">✕</button></div>
-        <h3 class="rpd-type"></h3>
-        <div class="rpd-sub"></div>
+      <div class="m5-dh">
+        <button type="button" class="m5-back" data-rp-back title="Back to the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Maintenance</button>
+        <h3>${escapeHtml(rpTypeName(r))}${r.urgent && sc !== 'resolved' ? '<span class="m5-urg">Urgent</span>' : ''}</h3>
+        <p>${escapeHtml(reportPlace(r))}</p>
       </div>
       <div class="rpd-scroll">
-        ${photo ? `<a class="rpd-photo" target="_blank" rel="noopener" title="Open full size"><img alt="Report photo"><span class="rpd-photo-note" hidden>Photo not available yet — it uploads when the worker's phone has signal.</span></a>` : ''}
-        ${rpMorePhotosHtml(r)}
-        ${r.notes ? `<div class="rpd-block"><span class="rpd-lbl">Worker's note</span><div class="rpd-note" data-rp-text="notes"></div></div>` : ''}
-        ${rpSpotHtml(r)}
-        ${task || isRepairInProgress(r) ? `<div class="rpd-block">
-          <span class="rpd-lbl">${task ? 'Task' : 'Repair'}</span>
-          ${task ? `<div class="rpd-task"><div class="rpd-task-text"><b class="rpd-task-name"></b><span class="rpd-task-meta"></span></div></div>`
-                 : `<div class="rpd-task"><div class="rpd-task-text"><b>Repair job · ${escapeHtml(r.assignee || 'anyone')}</b><span class="rpd-task-meta">On the board — workers fix it from “Check maintenance”</span></div></div>`}
-        </div>` : ''}
-        <div class="rpd-block"><span class="rpd-lbl">History</span><div class="rpd-hist"></div></div>
-        <div class="rpd-controls">
-          <div class="rpd-field"><span class="rpd-lbl">Priority</span><div class="rpd-seg"><button type="button" class="rpd-seg-btn${!r.urgent ? ' active' : ''}" data-rp-urgent="0">Normal</button><button type="button" class="rpd-seg-btn${r.urgent ? ' active' : ''}" data-rp-urgent="1">Urgent</button></div></div>
+        ${rpStepsHtml(r, task, sc)}
+        <div class="m5-cols${map ? '' : ' nomap'}">
+          <div class="m5-main">
+            ${photo ? `<a class="rpd-photo" href="${escapeHtmlAttr(photo)}" target="_blank" rel="noopener" title="Open full size"><img alt="Photo of the problem"><span class="rpd-photo-note" hidden>Photo not available yet. It comes when the worker's phone has signal.</span></a>` : ''}
+            ${rpMorePhotosHtml(r)}
+            ${r.notes ? `<p class="m5-note">${escapeHtml(r.notes)}</p>` : ''}
+            <p class="m5-by">${escapeHtml(['Reported', r.createdBy ? 'by ' + r.createdBy : ''].filter(Boolean).join(' ') + (when ? ', ' + when : ''))}</p>
+            ${sc === 'resolved' ? `<div class="m5-field"><label for="rpdResolutionNotes">What fixed it? <span>The worker sees this.</span></label><textarea class="rpd-textarea" id="rpdResolutionNotes" rows="2" maxlength="500" placeholder="Replaced the valve"></textarea></div>` : ''}
+          </div>
+          ${map ? `<div class="m5-map">${map}</div>` : ''}
+          <div class="m5-main">
+            <div class="m5-field"><label for="rpdManagerNotes">Your notes <span>Only you see this.</span></label><textarea class="rpd-textarea" id="rpdManagerNotes" rows="2" maxlength="500" placeholder="Parts ordered, who to call"></textarea></div>
+            <div class="rpd-saved" id="rpdSaved" aria-live="polite"></div>
+          </div>
         </div>
-        ${sc === 'resolved' ? `<div class="rpd-field"><label class="rpd-lbl" for="rpdResolutionNotes">What fixed it? <span>(the worker sees this)</span></label><textarea class="rpd-textarea" id="rpdResolutionNotes" rows="2" maxlength="500" placeholder="e.g. Replaced the valve"></textarea></div>` : ''}
-        <div class="rpd-field">
-          <label class="rpd-lbl" for="rpdManagerNotes">Manager notes <span>(only you see this)</span></label>
-          <textarea class="rpd-textarea" id="rpdManagerNotes" rows="3" maxlength="500" placeholder="Parts ordered, who to call…"></textarea>
-        </div>
-        <div class="rpd-saved" id="rpdSaved" aria-live="polite"></div>
       </div>
-      <div class="rpd-foot rpd-actions">${rpdActionsHtml(r, sc, task)}
+      <div class="rpd-actions">${rpdActionsHtml(r, sc, task)}
         <div class="rpd-confirm" hidden><span>${sc !== 'resolved' ? "This problem isn't fixed yet. " : ''}Delete it for good?</span><button type="button" class="rpd-btn" data-rp-delcancel>Cancel</button><button type="button" class="rpd-btn danger" data-rp-delyes>Delete</button></div>
       </div>`;
-    pane.querySelector('.rp-st').textContent = sc === 'resolved' ? 'Fixed' : (RP_STATUS_LABEL[r.status] || 'Open');
-    pane.querySelector('.rpd-type').textContent = rpTypeName(r);
-    const fmtWhen = iso => iso ? fmtDateTime12(new Date(iso), { weekday:'short', month:'short', day:'numeric' }) : '';
-    pane.querySelector('.rpd-sub').textContent = [reportPlace(r), r.createdBy ? 'reported by ' + r.createdBy : '', fmtWhen(r.createdAt)].filter(Boolean).join(' · ');
-    const noteEl = pane.querySelector('[data-rp-text="notes"]'); if(noteEl) noteEl.textContent = r.notes;
     if(photo){
       const a = pane.querySelector('.rpd-photo'), img = a.querySelector('img'), note = a.querySelector('.rpd-photo-note');
-      a.href = photo;
-      img.onerror = ()=>{ if(!(r.photoUrls || []).length){ a.remove(); return; } img.hidden = true; note.hidden = false; a.removeAttribute('href'); };
+      img.onerror = ()=>{ if(!(r.photoUrls || []).length){ a.remove(); return; } img.hidden = true; note.hidden = false; a.removeAttribute('href'); rpdKey = ''; };   // try again at the next refresh
       img.src = photo;
     }
-    if(task){
-      pane.querySelector('.rpd-task-name').textContent = task.name;
-      const who = (task.assignees || []).join(', ');
-      pane.querySelector('.rpd-task-meta').textContent = [task.status === 'done' ? 'Done' : task.date ? formatFull(task.date) : 'In the Backlog, no day yet', who || 'no one yet', task.priority === 'high' ? 'high priority' : ''].filter(Boolean).join(' · ');
-    }
-    pane.querySelector('.rpd-hist').innerHTML = rpdHistHtml(r, task, sc, fmtWhen);
     pane.querySelector('#rpdManagerNotes').value = r.managerNotes || '';
     const rn = pane.querySelector('#rpdResolutionNotes'); if(rn) rn.value = r.resolutionNotes || '';
+    pane.querySelector('.rpd-scroll').scrollTop = top;
   }
   // History: reported → task → fixed (Maintenance and the Shed prep report pop-up)
   function rpdHistHtml(r, task, sc, fmtWhen){
@@ -8291,82 +7895,54 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     else steps.push({ cls:'wait', text: task ? `Fixed — when ${(task.assignees || []).length ? escapeHtml(task.assignees.join(' or ')) + ' ticks' : 'someone ticks'} the task` : 'Fixed — not yet', when:'' });
     return steps.map(x => `<div class="rpd-step ${x.cls}"><span class="rpd-dot"></span><span>${x.text}${x.when ? ` <span class="rpd-when">· ${escapeHtml(x.when)}</span>` : ''}</span></div>`).join('');
   }
-  // ----- Maintenance board: Open → In progress → Fixed (drag cards between columns) -----
-  let rpView = 'board';   // 2026-10-28 (option B, mockup 8SjHbZda5DBe225emGhoCZ): the board is the only view; the List switch is gone
-  let mtShowOld = false;  // Fixed column: also show jobs fixed more than 30 days ago
-  let mtSortables = [];
-  // Board card (2026-10-28, option B): photo strip, problem + urgent, place · note, then who/when and one button
-  function mtCardHtml(r, col){
-    const task = rpHasTask(r) ? tasks.find(t=> t.id === r.linkedTaskId) : null;
-    const urgent = r.urgent && col !== 'fixed';
-    const ph = rpPhoto(r);
-    const sub = [reportPlace(r), r.notes].filter(Boolean).join(' · ');
-    let ft;
+  // ----- The list: Needs a decision → Being fixed → Fixed (folded) -----
+  let mtShowFixed = false, mtShowOld = false;   // Fixed opened; jobs fixed more than 30 days ago shown too
+  const MT_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function mtRowHtml(r, col){
+    const task = rpHasTask(r) ? tasks.find(t=> t.id === r.linkedTaskId) : null, d = rpAgeDays(r);
+    const days = d == null ? '' : d < 1 ? 'today' : d === 1 ? '1 day' : d + ' days', warn = col !== 'fixed' && d >= 3;
+    let who, btn = '';
     if(col === 'open'){
-      const sug = typeRoute(r.problemType);
-      ft = `<span class="mt4-who">${escapeHtml([r.createdBy, r.createdAt ? formatTimeAgo(new Date(r.createdAt)) : ''].filter(Boolean).join(' · '))}</span>`
-        + (sug === 'task' ? `<button type="button" class="mt4-btn pri" data-mtb-task title="Make a task (with the photo)">Make a task</button>` : `<button type="button" class="mt4-btn pri" data-mtb-start title="Start a repair job">Start repair</button>`);
+      who = [r.createdBy, r.createdAt ? formatTimeAgo(new Date(r.createdAt)) : ''];
+      btn = typeRoute(r.problemType) === 'task' ? '<button type="button" class="m5-btn" data-mtb-task title="Make a task from it, with the photo">Make task</button>' : '<button type="button" class="m5-btn" data-mtb-start title="Start it as a repair job">Start</button>';
     } else if(col === 'prog'){
-      const d = rpAgeDays(r), who = task ? (task.assignees || [])[0] : r.assignee;
-      ft = `${rpWhoHtml(who)}<span class="mt4-who">${escapeHtml(who || 'Anyone')}</span>`
-        + (task ? rpTaskTag(task) : `<span class="mt4-age${d >= 3 ? ' warn' : ''}" title="Being fixed since ${escapeHtmlAttr(rpShortDate(r.startedAt || r.createdAt))}">${d == null ? '' : d < 1 ? 'today' : d + (d === 1 ? ' day' : ' days')}</span><button type="button" class="mt4-btn pri" data-mtb-fix title="Tap when this repair is done — it moves to Fixed">Mark fixed</button>`);
-    } else {
-      ft = `<span class="mt4-who">${escapeHtml(['Fixed' + (r.resolvedBy ? ' by ' + r.resolvedBy : ''), rpShortDate(r.resolvedAt)].filter(Boolean).join(' · '))}</span>`;
-    }
-    return `<div class="mtb-card mt4${col === 'prog' && task ? ' mtb-locked' : ''}${urgent ? ' urgent' : ''}${col === 'fixed' ? ' done' : ''}${r.id === currentReportId ? ' selected' : ''}" data-id="${escapeHtmlAttr(r.id)}" title="${escapeHtmlAttr(rpTypeName(r) + (urgent ? ' · urgent' : '') + ' — tap for details')}">
-      ${ph && col !== 'fixed' ? `<span class="mt4-strip"><img alt="" loading="lazy" src="${escapeHtmlAttr(ph)}"></span>` : ''}<div class="mt4-in"><b class="mt4-t">${escapeHtml(rpTypeName(r))}${urgent ? '<span class="mt4-urg">Urgent</span>' : ''}${col === 'fixed' ? '<span class="mt4-ok" aria-label="Fixed">✓</span>' : ''}</b>${sub ? `<span class="mt4-sub">${escapeHtml(sub)}</span>` : ''}<div class="mt4-ft">${ft}</div></div>
-    </div>`;
+      who = [task ? (task.assignees || []).join(', ') || 'No one yet' : r.assignee || 'Anyone', days];
+      btn = task ? rpTaskTag(task) : `<button type="button" class="m5-btn" data-mtb-fix title="Tap when this repair is done">${MT_OK}Fixed</button>`;
+    } else who = [r.resolvedBy || (r.autoResolved ? 'Task done' : 'Manager'), rpShortDate(r.resolvedAt)];
+    const seen = seenReportIds(), isNew = !!seen && !seen.has(r.id) && col !== 'fixed';
+    return `<div class="m5-row${r.id === currentReportId ? ' on' : ''}${col === 'fixed' ? ' done' : ''}" data-id="${escapeHtmlAttr(r.id)}">
+      <button type="button" class="m5-open" title="Open this report"${r.id === currentReportId ? ' aria-current="true"' : ''}>${rpThumbHtml(r, 'm5-th')}<span class="m5-tx"><span class="m5-t">${escapeHtml(rpTypeName(r))}${r.urgent && col !== 'fixed' ? '<span class="m5-urg">Urgent</span>' : ''}${isNew ? '<span class="m5-new">New</span>' : ''}</span><span class="m5-p">${escapeHtml([reportPlace(r), (r.notes || '').replace(/\s+/g, ' ').trim()].filter(Boolean).join(' · '))}</span><span class="m5-w${warn ? ' warn' : ''}">${escapeHtml(who.filter(Boolean).join(', '))}</span></span></button>${btn}</div>`;
   }
-  function renderMtBoard(){
-    const box = $('#mtBoard'); if(!box) return;
-    $('#reportsDrawer').classList.toggle('view-board', rpView === 'board' || !mtWide());
-    $('#reportsDrawer').classList.toggle('rp-nosel', !reports.some(r=> r.id === currentReportId));
-    BODY.querySelectorAll('#rpViewSeg button').forEach(b=> b.classList.toggle('active', b.dataset.rpv === rpView));
-    const wide = mtWide();
-    $('#reportsDrawer').classList.toggle('mt-narrow', !wide);
-    if(rpView !== 'board' && wide){ box.innerHTML = ''; $('#rpStages').innerHTML = ''; return; }
-    const q = (reportsSearchQuery || '').trim().toLowerCase();
-    const match = r=> mtPass(r) && (!q || [rpTypeName(r), reportPlace(r), r.notes, r.createdBy, r.assignee].join(' ').toLowerCase().includes(q));
-    const byNew = (a,b)=> String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
-    const open = reports.filter(r=> r.status === 'Open' && match(r)).sort((a,b)=> (b.urgent?1:0)-(a.urgent?1:0) || byNew(a,b));
-    const prog = reports.filter(r=> r.status === 'In Progress' && match(r)).sort((a,b)=> (rpHasTask(a)?1:0)-(rpHasTask(b)?1:0) || (b.urgent?1:0)-(a.urgent?1:0) || byNew(a,b));
-    const fixed = reports.filter(r=> r.status === 'Resolved' && (mtShowOld || !rpArchived(r)) && match(r)).sort((a,b)=> String(b.resolvedAt || '').localeCompare(String(a.resolvedAt || '')));
-    const archived = reports.filter(rpArchived).length;
-    renderMtSubLine();
-    const col = (key, title, list, hint, extra)=> `<div class="mtb-col mtb-${key}"><div class="mtb-head"><b>${title}</b><span class="mtb-count">${list.length}</span>${hint ? `<span class="mtb-hint">${hint}</span>` : ''}${extra || ''}</div><div class="mtb-list" data-col="${key}">${list.map(r=> mtCardHtml(r, key)).join('') || '<div class="mtb-empty">Nothing here</div>'}</div></div>`;
-    const stages = [['open','To decide',open],['prog','Being fixed',prog],['fixed','Fixed',fixed]];
-    $('#rpStages').innerHTML = wide ? '' : stages.map(([k,l,list])=> `<button type="button" role="tab" data-mts="${k}" aria-selected="${mtStage === k}" class="${mtStage === k ? 'on' : ''}"><span class="mts-l">${l}</span> <b>${list.length}</b></button>`).join('');
-    const colHtml = {
-      open: ()=> col('open', 'Needs a decision', open, ''),
-      prog: ()=> col('prog', 'Being fixed', prog, ''),
-      fixed: ()=> col('fixed', 'Fixed', fixed, '', archived ? `<button type="button" class="mtb-arch mt4-old" data-mtb-old title="${mtShowOld ? 'Show only the last ' + RP_ARCHIVE_DAYS + ' days' : 'Also show jobs fixed more than ' + RP_ARCHIVE_DAYS + ' days ago'}">${mtShowOld ? 'Hide older' : 'Older · ' + archived}</button>` : `<span class="mtb-arch">last ${RP_ARCHIVE_DAYS} days</span>`)
-    };
-    box.innerHTML = wide ? colHtml.open() + colHtml.prog() + colHtml.fixed() + mtGlanceHtml() : colHtml[mtStage]();
-    box.querySelectorAll('.mtb-th img').forEach(im=> im.addEventListener('error', ()=>{ const p = im.parentElement; p.classList.add('none'); p.innerHTML = RP_WRENCH; }));
-    box.querySelectorAll('.mt4-strip img').forEach(im=> im.addEventListener('error', ()=> im.parentElement.remove()));
-    mtSortables.forEach(x=>{ try{ x.destroy(); }catch(e){} }); mtSortables = [];
-    if(typeof Sortable !== 'undefined'){
-      box.querySelectorAll('.mtb-list').forEach(list=>{
-        mtSortables.push(Sortable.create(list, { ...HOLD_DRAG, group:'mtboard', animation:150, filter:'.mtb-locked, .mtb-empty, button', preventOnFilter:false, draggable:'.mtb-card:not(.mtb-locked)',
-          onEnd: ev=>{ const to = ev.to.dataset.col, from = ev.from.dataset.col, id = ev.item.dataset.id; if(to === from){ renderMtBoard(); return; } mtMove(id, to); } }));
-      });
-    }
+  function renderMtList(){
+    const box = $('#mtList'); if(!box) return;
+    const q = !!(reportsSearchQuery || '').trim(), hit = reports.filter(mtPass);
+    const byNew = (a, b)=> (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    const open = hit.filter(r=> r.status === 'Open').sort(byNew);
+    const prog = hit.filter(r=> r.status === 'In Progress').sort((a, b)=> (rpHasTask(a) ? 1 : 0) - (rpHasTask(b) ? 1 : 0) || byNew(a, b));
+    const allFixed = hit.filter(r=> r.status === 'Resolved').sort((a, b)=> String(b.resolvedAt || '').localeCompare(String(a.resolvedAt || '')));
+    const old = allFixed.filter(rpArchived).length, fixed = mtShowOld || q ? allFixed : allFixed.filter(r=> !rpArchived(r));   // a search looks through all of them
+    const unfold = mtShowFixed || (q && fixed.length > 0);
+    // side by side there is always a report open: the first one until another is chosen
+    if(mtWide() && !reports.some(r=> r.id === currentReportId)){ const first = open[0] || prog[0] || fixed[0]; currentReportId = first ? first.id : null; }
+    const grp = (title, list, col)=> list.length ? `<section class="m5-grp"><h3>${title} <span>${list.length}</span></h3><div class="m5-rows">${list.map(r=> mtRowHtml(r, col)).join('')}</div></section>` : '';
+    const filtered = q || reportsShedFilter || mtFilter !== 'all';
+    let html = grp('Needs a decision', open, 'open') + grp('Being fixed', prog, 'prog');
+    if(!html) html = !reports.length ? '<div class="m5-empty"><b>No reports yet</b><span>The crew send them from their app. You can add one with New report.</span></div>'
+      : filtered ? (fixed.length ? '' : '<div class="m5-empty"><b>No reports match</b><button type="button" class="m5-btn" data-mt-clear title="Show every report again">Show all</button></div>') : '<div class="m5-empty"><b>All done</b><span>Nothing is waiting to be fixed.</span></div>';
+    if(fixed.length || old) html += `<section class="m5-grp"><button type="button" class="m5-fold" data-mt-fold aria-expanded="${unfold}" title="${unfold ? 'Hide' : 'Show'} the fixed ones">Fixed <span>${fixed.length}${mtShowOld || q ? '' : ` in the last ${RP_ARCHIVE_DAYS} days`}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${unfold ? `${fixed.length ? `<div class="m5-rows">${fixed.map(r=> mtRowHtml(r, 'fixed')).join('')}</div>` : ''}${old && !q ? `<button type="button" class="m5-btn m5-old" data-mtb-old title="Jobs fixed more than ${RP_ARCHIVE_DAYS} days ago">${mtShowOld ? 'Hide older ones' : `Show ${old} older`}</button>` : ''}` : ''}</section>`;
+    if(setHtml(box, html)) box.querySelectorAll('.m5-th img').forEach(im=> im.addEventListener('error', ()=>{ const p = im.parentElement; p.classList.add('none'); p.innerHTML = RP_WRENCH; box._html = ''; }));
   }
   function mtMove(id, to){
-    const r = reports.find(x=> x.id === id); if(!r){ renderMtBoard(); return; }
-    if(rpHasTask(r) && to !== 'fixed'){ showToast('This one is a task — it moves when the task is done or deleted.', true); renderMtBoard(); return; }
-    if(rpHasTask(r)){ const tk = tasks.find(t=> t.id === r.linkedTaskId); if(tk && tk.status !== 'done') toggleDone(tk.id); else renderMtBoard(); return; }
-    if(to === 'prog'){ askStartRepair(id); return; }
-    if(to === 'open'){ r.status = 'Open'; delete r.assignee; r.resolvedAt = null; r.autoResolved = false; delete r.resolvedBy; touchReport(r, 'moved back to Open'); return; }
-    if(to === 'fixed'){ r.status = 'Resolved'; r.resolvedAt = new Date().toISOString(); r.autoResolved = false; r.resolvedBy = 'Manager'; markResolvedSeen(r); touchReport(r, 'fixed'); showToast('Moved to Fixed.'); }
+    const r = reports.find(x=> x.id === id); if(!r || to !== 'fixed') return;
+    if(rpHasTask(r)){ const tk = tasks.find(t=> t.id === r.linkedTaskId); if(tk && tk.status !== 'done') toggleDone(tk.id); return; }
+    r.status = 'Resolved'; r.resolvedAt = new Date().toISOString(); r.autoResolved = false; r.resolvedBy = 'Manager'; markResolvedSeen(r); touchReport(r, 'fixed'); showToast('Moved to Fixed.');
   }
   // ---- Maintenance summary + PDF (2026-10-28) ----
   function mtFmtSpan(days){ return days == null ? '—' : days < 1 ? Math.max(1, Math.round(days * 24)) + ' h' : (Math.round(days * 10) / 10) + (days < 1.05 ? ' day' : ' days'); }
   function renderMtSubLine(){
     const el = $('#rpSubLine'); if(!el) return;
-    const open = reports.filter(r=> r.status === 'Open').length, prog = reports.filter(r=> r.status === 'In Progress').length;
-    const fixed = reports.filter(r=> r.status === 'Resolved' && Date.parse(r.resolvedAt || '') >= Date.now() - 30 * 864e5).length;
-    el.innerHTML = `<b>${open}</b> to decide · <b>${prog}</b> being fixed · <b>${fixed}</b> fixed in the last 30 days`;
+    const live = reports.filter(r=> r.status !== 'Resolved'), urg = live.filter(r=> r.urgent).length, open = live.filter(r=> r.status === 'Open').length;
+    el.textContent = live.length ? [urg ? urg + ' urgent' : '', open + ' to decide', (live.length - open) + ' being fixed'].filter(Boolean).join(', ') : 'Nothing waiting to be fixed';
   }
   let mtsPeriod = (()=>{ try{ const v = localStorage.getItem('cw-mts-period'); return ['30','month','90','all'].includes(v) ? v : '30'; }catch(e){ return '30'; } })();
   function mtSummaryData(per){
@@ -8388,16 +7964,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     return { label, from, reported, fixed, open, avg, spanOf,
       urgent: open.filter(r=> r.urgent).length,
       byType, byPlace: group(reported, reportPlace), byFixer: group(fixed, r=> r.resolvedBy || 'Manager') };
-  }
-  // Summary at a glance (2026-10-28, option 2 of mockup H6uUDyL2qRz2uqb5swTHdS): the spare space right of the board, wide screens only
-  function mtGlanceHtml(){
-    const D = mtSummaryData('30');
-    const bars = (title, list)=>{ if(!list.length) return ''; const top = list[0].n || 1;
-      return `<h4>${title}</h4>${list.slice(0, 3).map(x=> `<div class="mtg-bar"><span>${escapeHtml(x.name)}</span><i><em style="width:${Math.round(x.n / top * 100)}%"></em></i><b>${x.n}</b></div>`).join('')}`; };
-    return `<aside class="mt-glance" aria-label="Last 30 days"><h4>Last 30 days</h4>
-      <div class="mtg-tiles"><div><b>${D.reported.length}</b><span>reported</span></div><div><b class="ok">${D.fixed.length}</b><span>fixed</span></div><div><b class="${D.open.length ? 'bad' : ''}">${D.open.length}</b><span>still open</span></div><div><b>${mtFmtSpan(D.avg).replace(' days', ' d').replace(' day', ' d')}</b><span>avg to fix</span></div></div>
-      ${bars('Most reported', D.byType)}${bars('By place', D.byPlace)}
-      <button type="button" class="mtg-btn" data-mtg-sum>Full summary · PDF</button></aside>`;
   }
   function openMtSummary(){ renderMtSummary(); $('#mtSumModal').classList.add('open'); }
   function closeMtSummary(){ $('#mtSumModal').classList.remove('open'); }
@@ -8494,13 +8060,11 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     $('#startRepairModal').classList.add('open');
     setTimeout(()=> $('#srWhoInput').focus(), 120);
   }
-  function closeStartRepair(){ $('#startRepairModal').classList.remove('open'); srReportId = null; renderMtBoard(); }
+  function closeStartRepair(){ $('#startRepairModal').classList.remove('open'); srReportId = null; }
   // Re-render without wiping a note the manager is typing
   function renderReportsView(){
     if(!$('#reportsDrawer').classList.contains('open')) return;
-    renderReportsSummary();
-    renderReportsList();
-    renderMtBoard();
+    renderMtFilters(); renderRpAlertBtn(); renderMtSubLine(); renderMtList();
     const ae = document.activeElement;
     if(!(ae && ae.tagName === 'TEXTAREA' && ae.closest('#rpDetail'))) renderReportDetail();
   }
@@ -8520,7 +8084,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     renderReportsView();
     const sc = $('#rpDetail .rpd-scroll'); if(sc) sc.scrollTop = 0;
   }
-  $('#rpdBackdrop').addEventListener('click', ()=> closeReportDetailOnly());
   function closeReportDetailOnly(){
     currentReportId = null;
     renderReportsView();
@@ -8629,7 +8192,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     r.status = 'In Progress'; r.route = 'repair'; r.assignee = String(who || '').trim(); r.startedAt = new Date().toISOString();
     r.autoResolved = false; r.resolvedAt = null; delete r.resolvedBy;
     touchReport(r, `repair started${r.assignee ? ' — ' + r.assignee : ''}`);
-    showToast(`On the Maintenance board${r.assignee ? ' · ' + r.assignee : ''}. Workers see it in “Check maintenance”.`);
+    showToast(`On the Maintenance list${r.assignee ? ' · ' + r.assignee : ''}. Workers see it in “Check maintenance”.`);
   }
   function rpTypeName(r){ return String((r && r.problemType) || 'Report').replace(/^Other\s*—\s*/i, '').trim() || 'Report'; }
   function reportPlace(r){ return r.shed ? `Shed ${r.shed}` : (r.location || 'Around the farm'); }
@@ -16956,9 +16519,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(!e.target.closest('.rp-more')) mtMenu(false);
     if(!e.target.closest('.rpd-more')) BODY.querySelectorAll('.rpd-more-menu').forEach(m=>{ m.hidden = true; });
   });
-  $('#rpChips').addEventListener('click', (e)=>{ const b = e.target.closest('[data-mtf]'); if(!b) return; mtFilter = b.dataset.mtf; try{ localStorage.setItem('cw-mt-filter', mtFilter); }catch(err){} renderReportsView(); });
-  $('#rpPlaceSel').addEventListener('change', (e)=>{ reportsShedFilter = e.target.value; const s2 = $('#reportsShedFilter'); if(s2) s2.value = reportsShedFilter; renderReportsView(); });
-  $('#rpStages').addEventListener('click', (e)=>{ const b = e.target.closest('[data-mts]'); if(!b) return; mtStage = b.dataset.mts; try{ localStorage.setItem('cw-mt-stage', mtStage); }catch(err){} renderMtBoard(); });
+  $('#rpChips').addEventListener('click', (e)=>{
+    const b = e.target.closest('.m5-chip'); if(!b) return;
+    if(b.dataset.mtp != null){ reportsShedFilter = reportsShedFilter === b.dataset.mtp ? '' : b.dataset.mtp; mtFilter = 'all'; }
+    else { mtFilter = b.dataset.mtf; reportsShedFilter = ''; }
+    try{ localStorage.setItem('cw-mt-filter', mtFilter); }catch(err){}
+    currentReportId = null; $('#mtList').scrollTop = 0; renderReportsView();
+  });
   $('#rpSearchToggle').addEventListener('click', ()=>{ const d = $('#reportsDrawer'); d.classList.toggle('rp-search-open'); if(d.classList.contains('rp-search-open')) setTimeout(()=> $('#reportsSearchInput').focus(), 30); });
   $('#rpFab').addEventListener('click', openNewReport);
   { let wasWide = mtWide(); window.addEventListener('resize', ()=>{ const w = mtWide(); if(w !== wasWide){ wasWide = w; if($('#reportsDrawer').classList.contains('open')) renderReportsView(); } }); }
@@ -17211,25 +16778,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   });
 
   // ---------- Reports module listeners ----------
-  $('#reportsFilterRow').addEventListener('click', (e)=>{
-    const btn = e.target.closest('button');
-    if(!btn) return;
-    reportsFilterStatus = btn.dataset.status;
-    BODY.querySelectorAll('#reportsFilterRow button').forEach(b => b.classList.toggle('active', b === btn));
-    renderReportsList();
-  });
-  $('#reportsSearchInput').addEventListener('input', (e)=>{
-    reportsSearchQuery = e.target.value;
-    renderReportsList();
-  });
-  $('#reportsShedFilter').addEventListener('change', (e)=>{
-    reportsShedFilter = e.target.value;
-    renderReportsList();
-  });
-  $('#reportsSortSelect').addEventListener('change', (e)=>{
-    reportsSortMode = e.target.value;
-    renderReportsList();
-  });
+  $('#reportsSearchInput').addEventListener('input', (e)=>{ reportsSearchQuery = e.target.value; currentReportId = null; renderReportsView(); });
   // Reports window: one click handler for the detail pane and header
   $('#reportsDrawer').addEventListener('click', async (e)=>{
     const id = currentReportId;
@@ -17238,7 +16787,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(t.id === 'rpAlertBtn'){
       if(!('Notification' in window)) return;
       try{ await Notification.requestPermission(); }catch(err){}
-      renderReportsSummary();
+      renderRpAlertBtn();
       if(Notification.permission === 'granted') showToast('Alerts on — you will be notified of new reports on this device.');
       return;
     }
@@ -17260,7 +16809,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       try{ await navigator.clipboard.writeText(code); showToast('Code copied.'); }catch(err){ showToast('Copy failed.', true); }
       return;
     }
-    const confirmRow = $('#rpDetail .rpd-confirm'), delBtn = $('#rpDetail .rpd-delete');
+    const confirmRow = $('#rpDetail .rpd-confirm');
     if(t.hasAttribute('data-rp-delete')){ confirmRow.hidden = false; const row = $('#rpDetail .rpd-actrow'); if(row) row.hidden = true; return; }
     if(t.hasAttribute('data-rp-delcancel')){ confirmRow.hidden = true; const row = $('#rpDetail .rpd-actrow'); if(row) row.hidden = false; return; }
     if(t.hasAttribute('data-rp-delyes')){ deleteReportConfirmed(id); return; }
@@ -17383,17 +16932,17 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   $('#fabReportBtn').addEventListener('click', openNewReport);
   $('#topReportBtn').addEventListener('click', openNewReport);
   $('#rpSumBtn').addEventListener('click', ()=> openMtSummary());
+  $('#rpSumMenu').addEventListener('click', ()=>{ mtMenu(false); openMtSummary(); });
   $('#closeMtSum').addEventListener('click', closeMtSummary);
   $('#mtsCloseBtn').addEventListener('click', closeMtSummary);
   $('#mtsPeriod').addEventListener('click', (e)=>{ const b = e.target.closest('[data-p]'); if(!b) return; mtsPeriod = b.dataset.p; try{ localStorage.setItem('cw-mts-period', mtsPeriod); }catch(err){} renderMtSummary(); });
   $('#mtsPdfBtn').addEventListener('click', ()=> mtSummaryPdf());
-  $('#rpViewSeg').addEventListener('click', (e)=>{ const b = e.target.closest('[data-rpv]'); if(!b) return; rpView = b.dataset.rpv; try{ localStorage.setItem('cluckwise-mt-view', rpView); }catch(err){} renderReportsView(); });
-  $('#reportsList').addEventListener('click', (e)=>{ if(e.target.closest('[data-tr-fold]')){ rpListShowFixed = !rpListShowFixed; renderReportsList(); } });
-  $('#mtBoard').addEventListener('click', (e)=>{
-    if(e.target.closest('[data-mtb-old]')){ mtShowOld = !mtShowOld; renderMtBoard(); return; }
-    if(e.target.closest('[data-mtg-sum]')){ mtsPeriod = '30'; openMtSummary(); return; }
-    const card = e.target.closest('.mtb-card'); if(!card) return;
-    const id = card.dataset.id;
+  $('#mtList').addEventListener('click', (e)=>{
+    if(e.target.closest('[data-mt-fold]')){ mtShowFixed = !mtShowFixed; if(!mtShowFixed) mtShowOld = false; renderMtList(); return; }
+    if(e.target.closest('[data-mtb-old]')){ mtShowOld = !mtShowOld; renderMtList(); return; }
+    if(e.target.closest('[data-mt-clear]')){ mtFilter = 'all'; reportsShedFilter = ''; reportsSearchQuery = ''; $('#reportsSearchInput').value = ''; try{ localStorage.removeItem('cw-mt-filter'); }catch(err){} renderReportsView(); return; }
+    const row = e.target.closest('.m5-row'); if(!row) return;
+    const id = row.dataset.id;
     if(e.target.closest('[data-mtb-fix]')){ mtMove(id, 'fixed'); return; }
     if(e.target.closest('[data-mtb-start]')){ askStartRepair(id); return; }
     if(e.target.closest('[data-mtb-task]')){ openAssignTaskFromReport(id); return; }
@@ -17952,7 +17501,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(cwAway()) return;
     if(e.key==='Escape'){
       // In the Reports window on a phone, Esc goes back from a report to the list
-      if($('#reportsDrawer').classList.contains('open') && currentReportId && (cwVW() <= 760 || rpView === 'board')){
+      if($('#reportsDrawer').classList.contains('open') && currentReportId && !mtWide()){
         closeReportDetailOnly();
         return;
       }

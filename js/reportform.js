@@ -138,6 +138,16 @@
     return `<svg class="rf-map" viewBox="0 0 358 548" role="group" aria-label="${esc(w.where)}">${g.join('')}</svg>`;
   }
 
+  // for the report's own page when there is no spot in a shed: the farm from above with a pin on the place
+  function farmHtml(report){
+    if(!report || !drawnFarm(report.shed)) return '';
+    const loc = String(report.location || ''), sl = /^Silos (\d+)/.exec(loc), at = report.shed ? [24 + 44.3 * (report.shed - 1), 222]
+      : sl ? [24 + 44.3 * (Math.floor((sl[1] - 1) / 3) * 2 + .5), 62] : ({ [T.en.office]: [43, 452], [T.en.tanks]: [133, 456], 'Generator shed': [224, 452], [T.en.gas]: [315, 456] })[loc];
+    if(!at || !(at[0] < 358)) return '';
+    return farmSvg('en').replace(/ (tabindex|role|data-rf-place|aria-label|class)="[^"]*"/g, '').replace('<svg', `<svg class="rf-map" role="img" aria-label="${esc((report.shed ? 'Shed ' + report.shed : loc) + ' on the farm')}"`).replace('</svg>', PIN(at[0], at[1]) + '</svg>');
+  }
+  const drawnFarm = shed=> !shed || (+shed >= 1 && +shed <= 8);
+
   // ---------- photos: a JPEG of about 150–300 KB (the photo server takes JPEG only, at most 800 KB) ----------
   function shrink(file){
     return new Promise((resolve, reject)=>{
@@ -376,5 +386,5 @@
   }
   // settings that arrive after it opened (ProdWise: Tasks was still loading)
   function update(o){ if(!root || !s || s.sent) return; const nm = opts.name; Object.assign(opts, o); if(nm) opts.name = nm; if(!s.t) render({ keep: true }); }
-  window.PWReport = { TYPES, open, close, update, isOpen: ()=> !!root, shrink, spotAt, spotText, typeLabel, placeText, savedPlace, mapHtml, PART, langs: Object.keys(T), words: T };
+  window.PWReport = { TYPES, open, close, update, isOpen: ()=> !!root, shrink, spotAt, spotText, typeLabel, placeText, savedPlace, mapHtml, farmHtml, PART, langs: Object.keys(T), words: T };
 })();

@@ -1391,6 +1391,14 @@ console.log('50. Report form (2026-12-23)');
   ok(['sw.js','cluckwise/sw.js'].every(f=>/js\/reportform\.js/.test(fs.readFileSync(path.join(ROOT,f),'utf8')))&&/reportform/.test(fs.readFileSync(path.join(ROOT,'js','tasksinline.js'),'utf8')),'the form is saved for use with no signal');
 }
 
+console.log('51. Maintenance list (2026-12-23, option A)');
+{ const h=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8'),r=run('farm map',`['Silos 4 to 6','Office','Water tanks','Generator shed','Gas tanks'].map(l=>PWReport.farmHtml({location:l})).concat(PWReport.farmHtml({shed:'8'}),PWReport.farmHtml({shed:'9'}),PWReport.farmHtml({location:'Around the farm'}))`);
+  ok(r&&r.slice(0,6).every(m=>/^<svg class="rf-map" role="img"/.test(m)&&/#F0A21A/.test(m)&&!/NaN|undefined|tabindex|data-rf/.test(m))&&r[6]===''&&r[7]==='','a report with no spot shows its place on the farm; an unknown place shows none');
+  ok(/id="mtList"/.test(h)&&!/mtBoard|renderMtBoard|reportsFilterRow/.test(h),'one list; the old board and its hidden list are gone');
+  ok(/reportsSearchQuery = e\.target\.value; currentReportId = null; renderReportsView\(\)/.test(h),'typing in the search box searches the list you see');
+  ok(/html\.cw-onerail body\.rail-page \.reports-modal\.mt-page/.test(h),'on a computer the page starts right beside the menu');
+}
+
 Promise.all(pending).then(()=>{
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
