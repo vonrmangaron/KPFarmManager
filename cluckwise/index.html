@@ -22,6 +22,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 <script src="../js/farmkey.js"></script>
 <script src="../js/notify.js"></script>
 <script src="../js/readings.js"></script>
+<script src="../js/prepcarry.js"></script>
 <script src="../js/reportform.js"></script>
 <script src="../js/plumo-face.js"></script>
 <script src="guide2.js"></script>
@@ -4831,6 +4832,10 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .kpc-cd span{ font:600 11px Inter,sans-serif; color:var(--muted); white-space:nowrap; }
   .kpc-bar{ height:8px; border-radius:4px; background:var(--kpc-track); overflow:hidden; }
   .kpc-bar i{ display:block; height:100%; background:var(--kpc-acc); border-radius:4px; }
+  .kpc-late{ align-self:flex-start; padding:4px 10px; border-radius:8px; background:#FFC56B; color:#1B1405; font:700 12px/16px Inter,sans-serif; } .kpc-late.red{ background:#C62828; color:#fff; }
+  body.theme-dark #calendarWrap .kcard.kprep .kpc-late:not(.red){ background:#1B1405; color:#FFC56B; }
+  #calendarWrap .day-cell .kpc-late, .calendar-grid .kpc-late{ display:none; } .task-body .kpc-late, .dm-tags .kpc-late, #detailChips .kpc-late{ margin-top:4px; }
+  .dt-earlier{ margin:0 0 8px; font:500 13px/20px Inter,sans-serif; color:var(--muted); }
   .kpc-cols{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .kpc-cols > div{ display:flex; flex-direction:column; gap:4px; min-width:0; }
   .kpc-cols small{ font:700 10px Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
@@ -5373,15 +5378,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     <label class="prep-tm-k prep-not-sec">How</label>
     <div class="prep-kind prep-not-sec" id="prepTaskKind" role="radiogroup" aria-label="Task or date only"><button type="button" data-prep-kind="task" role="radio"><b>Task list</b><span>Shows in the workers' tasks for that day</span></button><button type="button" data-prep-kind="date" role="radio"><b>Date only</b><span>Just a date on the checklist — no task</span></button></div>
     <label class="prep-tm-k">Day</label>
-    <div class="prep-chips" id="prepTaskDays"><button type="button" data-pday="0">Today</button><button type="button" data-pday="1">Tomorrow</button><input type="date" id="prepTaskDate" aria-label="Pick a day"></div>
+    <div class="prep-chips" id="prepTaskDays"><button type="button" data-pday="0">Today</button><button type="button" data-pday="1">Tomorrow</button><button type="button" id="prepTaskCo" title="The shed's clean-out day from Production" hidden></button><input type="date" id="prepTaskDate" aria-label="Pick a day"></div>
     <label class="prep-tm-k" for="prepTaskWho">Who</label>
     <div class="prep-who">
       <div class="assignee-chips" id="prepWhoChips"></div>
       <div class="ai-icon-row"><input type="text" id="prepTaskWho" class="st-input" list="assigneeList" placeholder="Type a name or tap one below" maxlength="40" autocomplete="off"><button class="btn-ghost-ai" id="prepWhoAdd" title="Add this person (or press Enter)" aria-label="Add this person" type="button">+</button></div>
       <div class="assignee-picks" id="prepWhoPicks" aria-label="Tap a name to add"></div>
     </div>
-    <label class="prep-tm-k prep-only-task">Repeat</label>
-    <div class="prep-chips prep-only-task" id="prepTaskRepeat"><button type="button" data-prep-rep="0" class="on">Once</button><button type="button" data-prep-rep="1">Every day until done</button></div>
     <div class="prep-tm-btns"><button type="button" class="btn-ghost prep-undate" id="prepTaskUndate" hidden>Remove date</button><button type="button" class="btn-ghost" data-prep-close>Cancel</button><button type="button" class="btn-ghost prep-sep" id="prepTaskSep" hidden>Make a separate task</button><button type="button" class="btn-app" id="prepTaskSave">Add to the task list</button></div>
   </div>
 </div>
@@ -6180,6 +6183,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   // The twin is a fresh open task, not linked to the original's repeat series or report.
   function duplicateTask(id){
     const t = tasks.find(x=> x.id === id); if(!t) return;
+    if(PrepCarry.isLog(t)){ showToast('This is a record of jobs done that day, so it has no copy.'); return; }
     const undoSnap = captureUndo();
     const copy = JSON.parse(JSON.stringify(t));
     ['seriesId','linkedReportId','completedAt','doneAt','doneBy','source','dayAge','batchNumber','shedNum'].forEach(k=> delete copy[k]);
@@ -7169,7 +7173,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   const subsOpen = new Set();   // cards whose steps are showing
   // ticked steps are shown at the bottom (2026-10-28); the saved order stays, so unticking puts a step back
   function subsShown(a){ a = Array.isArray(a) ? a : []; return a.filter(x=> !x.done).concat(a.filter(x=> x.done)); }
-  function subProgress(t){ const a = Array.isArray(t && t.subs) ? t.subs : []; return { done: a.filter(x=> x.done).length, total: a.length }; }
+  function subProgress(t){ const a = Array.isArray(t && t.subs) ? t.subs : []; const e = t && t.prep && window.PrepCarry ? PrepCarry.earlier(tasks, t) : 0; return { done: a.filter(x=> x.done).length + e, total: a.length + e }; }   // a shed prep card counts the jobs done on earlier days too
   function freshSubs(list){ return (list || []).map(x=> ({ id: uid(), t: x.t })); }
   function toggleSub(taskId, subId){
     const t = tasks.find(x=> x.id === taskId); const st = t && (t.subs || []).find(x=> x.id === subId); if(!st) return;
@@ -7177,6 +7181,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(st.done){ st.doneBy = managerName() || 'Manager'; st.doneAt = new Date().toISOString(); } else { delete st.doneBy; delete st.doneAt; }
     addHistory(st.done ? 'Step done' : 'Step reopened', `${taskLabel(t)} · ${st.t}`);
     if(st.prepUid && typeof reconcileShedPrep === 'function') reconcileShedPrep();
+    if(PrepCarry.isLog(t)){ reconcileShedPrep(); persist(); renderAll(); if(detailTaskId === t.id && $('#taskDetailModal').classList.contains('open')) closeOverlays(); if(!st.done) showToast(`"${st.t}" is back on today's card.`); return; }   // a finished day's record: the job went back to the open card
     const p = subProgress(t);
     if((st.done && p.done === p.total && t.status !== 'done') || (!st.done && t.status === 'done')) toggleDone(t.id);   // last step ticks the task; a reopened step reopens it (toggleDone saves)
     else { persist(); renderAll(); }
@@ -7293,6 +7298,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const t = { id: uid(), name, icon: icon || guessIcon(name), date: dateVal || null, status: 'open', createdAt: Date.now(), order: nextOrder(), assignees: [] };
     if(meta) Object.assign(t, meta);
     if(!t.cat){ const f = frequentTemplates.find(x=> x.cat && (x.name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase()); if(f) t.cat = f.cat; }
+    if(t.prep && t.prep.bundle && t.date){ const c = prepFind(t.prep.cid); if(c && prepCleanout(c) === t.date) t.prep.co = t.date; }   // waits on the clean-out day: follows it when Production changes it
     tasks.push(t);
     addHistory('Added', `"${name}" added to ${dateVal ? formatFull(dateVal) : 'backlog'}`);
     return t;
@@ -7360,6 +7366,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function toggleDone(id){
     const t = tasks.find(t=>t.id===id);
     if(!t) return;
+    if(PrepCarry.isLog(t)){ openTaskDetailModal(t.id); showToast('Untick the job that still needs doing. It goes back on the open card.'); return; }
     const undoTick = captureUndo();
     // The maintenance check is done only once every repair job in progress is fixed
     if(t.status !== 'done' && t.rdReq && RD.missing(t).length){   // readings first (2026-12-14)
@@ -8865,7 +8872,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       <div class="task-card-top">
         ${checkboxSelect ? `<input type="checkbox" class="bulk-select-cb" ${selectedIds.has(task.id)?'checked':''}>` : ''}
         ${iconSlotHtml}
-        <span class="task-body"><span class="task-name"></span>${prepLabelHtml(task)}${isMaintCheckTask(task) ? mcheckChipHtml(task) : ''}${task.seriesId ? '<span class="recur-pill" title="Part of a repeating series">🔁</span>' + (task.date ? batchChipsHtml(task.date) : '') : ''}${taskBatchChipHtml(task)}</span>
+        <span class="task-body"><span class="task-name"></span>${prepLabelHtml(task)}${task.prep ? prepLateHtml(task) : ''}${isMaintCheckTask(task) ? mcheckChipHtml(task) : ''}${task.seriesId ? '<span class="recur-pill" title="Part of a repeating series">🔁</span>' + (task.date ? batchChipsHtml(task.date) : '') : ''}${taskBatchChipHtml(task)}</span>
         ${buildAssigneeAvatarsHtml(task.assignees)}
         ${task.notes ? '<span class="task-note-dot" title="Has a note"></span>' : ''}
         ${showMenu ? '<button class="task-menu-btn" type="button" aria-label="Task menu" title="More options">⋯</button>' : ''}
@@ -11070,7 +11077,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function kPrepBodyHtml(task, c){
     const { p, bef, aft } = kPrepParts(task, c), pct = p.total ? Math.round(p.done / p.total * 100) : 0;
     const li = L=> L.slice(0, 3).map(x=> `<span>${escapeHtml(x.t)}</span>`).join('') + (L.length > 3 ? `<em>+${L.length - 3} more</em>` : '');
-    return `<div class="kpc-bar" role="img" aria-label="${p.done} of ${p.total} steps done"><i style="width:${pct}%"></i></div>
+    return `<div class="kpc-bar" role="img" aria-label="${p.done} of ${p.total} steps done"><i style="width:${pct}%"></i></div>${prepLateHtml(task)}
       ${bef.length || aft.length ? `<div class="kpc-cols">${bef.length ? `<div><small>Before chicks</small>${li(bef)}</div>` : ''}${aft.length ? `<div><small>After chicks</small>${li(aft)}</div>` : ''}</div>` : ''}`;
   }
   function buildKanbanCard(task){
@@ -11816,7 +11823,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       }
       const who = (t.assignees || []).join(', ');
       const meta = [isLate ? 'Overdue since ' + toDateObj(t.date).toLocaleDateString('en-GB', { weekday:'short' }) : who, t.seriesId ? 'repeats' : ''].filter(Boolean).join(' · ');
-      const tags = [isLate ? '<span class="ktag late">Overdue</span>' : '', isHi(t) ? '<span class="ktag hi">🔥 High</span>' : '', t.prep ? prepLabelHtml(t) : '', typeof isMaintTask === 'function' && isMaintTask(t) ? '<span class="ktag">Maintenance</span>' : ''].join('');
+      const tags = [isLate ? '<span class="ktag late">Overdue</span>' : '', isHi(t) ? '<span class="ktag hi">🔥 High</span>' : '', t.prep ? prepLabelHtml(t) + prepLateHtml(t) : '', typeof isMaintTask === 'function' && isMaintTask(t) ? '<span class="ktag">Maintenance</span>' : ''].join('');
       return `<div class="dm-card${isLate ? ' late' : ''}" ${open}><span class="dm-sb"></span><div class="dm-in">
         <div class="dm-top">${icon}<div class="dm-nmw"><div class="dm-nm">${escapeHtml(t.name)}</div>${meta ? `<span class="dm-meta">${escapeHtml(meta)}</span>` : ''}</div>${tick}</div>
         ${t.notes ? `<div class="dm-note">${escapeHtml(t.notes)}</div>` : ''}
@@ -12436,7 +12443,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         t.priority==='high' && st!=='done' ? '<span class="dchip hi">🔥 High</span>' : '',
         ...(t.assignees||[]).map(n=> `<span class="dchip who"><span class="task-avatar" style="background:${colorForAssignee(n)}">${escapeHtml(initialsForAssignee(n))}</span>${escapeHtml(n)}</span>`),
         activeBatch ? `<span class="dchip"><span class="batch-chip" style="background:${colorForBatchNumber(activeBatch.number)}">#${escapeHtml(activeBatch.number)}</span>Day ${escapeHtml(String(batchAgeOn(activeBatch, t.date)))}</span>` : '<span class="dchip">No batch</span>',
-        t.prep ? prepLabelHtml(t) : '',
+        t.prep ? prepLabelHtml(t) + prepLateHtml(t) : '',
         t.seriesId ? '<span class="dchip">🔁 Repeats</span>' : ''
       ].join(''); }
     openDrawer('#taskDetailModal');
@@ -12448,6 +12455,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     box.hidden = false;
     box.innerHTML = `<div class="ds-head"><span class="dlabel">Steps</span>${p.total ? `<span class="ds-n">${p.done} of ${p.total} done</span>` : ''}</div>
       ${p.total ? `<div class="tsubs-pb ds-pb"><i style="width:${Math.round(p.done / p.total * 100)}%"></i></div>` : ''}
+      ${(()=>{ const n = PrepCarry.earlier(tasks, t); return n ? `<p class="dt-earlier">${n} job${n === 1 ? ' was' : 's were'} done on earlier days. Open those days to see ${n === 1 ? 'it' : 'them'}.</p>` : ''; })()}
       <div class="ds-list">${subsShown(t.subs).map((x, i, a)=> `${x.sec && x.sec !== (a[i - 1] || {}).sec ? `<div class="tsubs-h">${escapeHtml(x.sec)}</div>` : ''}<div class="ds-row${x.done ? ' done' : ''}"><span class="tsub-n">${i + 1}</span><span class="ds-t"><span class="tsub-nm">${escapeHtml(x.t)}</span>${x.done && x.doneBy ? `<small>${escapeHtml(x.doneBy)}${x.doneAt ? ' · ' + escapeHtml(fmt12(new Date(x.doneAt))) : ''}</small>` : ''}</span><button type="button" class="tsub-cb" data-sub-tick="${escapeHtmlAttr(t.id + '|' + x.id)}" aria-pressed="${!!x.done}" aria-label="${escapeHtmlAttr((x.done ? 'Untick ' : 'Tick ') + x.t)}">${x.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : ''}</button><button type="button" class="ds-x" data-sub-del="${escapeHtmlAttr(t.id + '|' + x.id)}" title="Remove this step" aria-label="Remove ${escapeHtmlAttr(x.t)}">✕</button></div>`).join('')}
         <div class="ds-add"><span aria-hidden="true">＋</span><input type="text" id="detailSubInput" data-sub-add="${escapeHtmlAttr(t.id)}" maxlength="80" placeholder="Add a step" autocomplete="off"></div></div>
       ${p.total ? '<p class="ds-hint">Ticking the last step ticks the task. Unticking a step re-opens it.</p>' : ''}`;
@@ -13169,6 +13177,37 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     return n;
   }
   // Closures from Production, task ticks and dates into the checklists. True when something changed.
+  // ----- Prep cards and their day (2026-12-23) -----
+  // The shed's clean-out day from Production: a checklist started by hand before the shed closes puts its card there
+  function prepCleanout(c){
+    const L = []; batches.forEach(b=> (b.sheds || []).forEach(sh=>{ if(String(sh.shed) === String(c.shed) && sh.cleanout) L.push({ b: String(b.number), d: sh.cleanout }); }));
+    if(c.batch){ const x = L.find(y=> y.b === String(c.batch)); return x ? x.d : null; }
+    const run = prepShedRun(c.shed); return run && run.cleanout ? run.cleanout : null;
+  }
+  function prepCardDay(c, other){ const d = prepCleanout(c); return d && d >= dateKey(new Date()) ? d : other; }
+  function prepHistOnce(id, action, detail){ if(!history.some(h=> h.id === id)){ addHistory(action, detail); history[0].id = id; } }   // two devices write the same line once
+  function prepCarryOver(){
+    const today = dateKey(new Date()); let changed = false;
+    // a card waiting on the clean-out day follows when Production changes that day
+    tasks.forEach(t=>{ if(!t.prep || !t.prep.bundle || t.prep.log || t.status === 'done' || !t.date) return;
+      const c = shedPrep.find(x=> x.id === t.prep.cid), co = c && prepCleanout(c); if(!co) return;
+      if(t.prep.co && t.prep.co !== co && t.date === t.prep.co && t.date >= today && co >= today){ prepHistOnce(`pco-${t.id}-${co}`, 'Shed preparation', `Shed ${c.shed}: prep card moved to ${formatFull(co)}, the new clean-out day`); t.date = co; t.prep.co = co; changed = true; }
+      else if(t.date === co && t.prep.co !== co){ t.prep.co = co; changed = true; } });
+    const r = PrepCarry.run(tasks, today, shedPrep); tasks = r.tasks;
+    r.moved.forEach(m=>{ if(m.first && m.t.prep.plan) prepHistOnce(`pc-${m.t.id}-${m.t.prep.plan}`, 'Shed preparation', `Shed ${m.t.prep.shed}: not finished on ${formatFull(m.t.prep.plan)}, so the open jobs move on each day until done`); });
+    if(r.changed) changed = true;
+    if(changed){ clearTimeout(prepCarryOver.tm); prepCarryOver.tm = setTimeout(()=>{ const st = store(); if(st && st.loaded) persist(); }, 1500); }
+    return changed;
+  }
+  // left open past midnight: the new day starts by itself
+  { let was = dateKey(new Date()); setInterval(()=>{ const now = dateKey(new Date()); if(now === was) return; const ae = document.activeElement; if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      was = now; try{ if(reconcileShedPrep()) persist(); renderAll(); }catch(e){ console.warn('New day', e); } }, 30000); }
+  // "Planned Mon 22 Dec, 2 days late": red when jobs for before the chicks are open and the chicks are 2 days away or less
+  function prepLateHtml(t){
+    const l = PrepCarry.late(t); if(!l) return '';
+    const c = prepFind(t.prep.cid), n = c && c.nextPlacement ? prepDaysTo(c.nextPlacement) : null, red = n != null && n <= 2 && kPrepParts(t, c).bef.length > 0;
+    return `<span class="kpc-late${red ? ' red' : ''}" title="The jobs not done yet move to the next day by themselves">Planned ${escapeHtml(prepFmt(l.plan))}, ${l.days} day${l.days === 1 ? '' : 's'} late</span>`;
+  }
   function reconcileShedPrep(){
     let changed = false;
     const today = dateKey(new Date());
@@ -13190,6 +13229,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     { const live = prepLiveLists(), jn = new Map(), key = (sec, u)=> prepNorm(sec.t) + '|' + (u === sec ? '' : prepNorm(u.t));
       live.forEach(c=> prepUnits(c).forEach(({ sec, u })=>{ if(!u.jnote) return; const k = key(sec, u), o = jn.get(k); if(!o || (u.jnote.at || '') > (o.at || '')) jn.set(k, u.jnote); }));
       live.forEach(c=> prepUnits(c).forEach(({ sec, u })=>{ const n = jn.get(key(sec, u)); if(n && (!u.jnote || u.jnote.at !== n.at || u.jnote.t !== n.t)){ u.jnote = Object.assign({}, n); changed = true; } })); }
+    if(prepCarryOver()) changed = true;
     // One prep card per shed (2026-11-11): two open cards for one checklist (two devices, or made before this rule) become
     // one — the oldest keeps its day and people and takes the others' open steps. Same choice on every device.
     shedPrep.forEach(c=>{
@@ -13200,7 +13240,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       keep.subs = keep.subs || [];
       L.slice(1).forEach(t=> (t.subs || []).forEach(x=>{ if(!x.done && !keep.subs.some(y=> y.prepUid && y.prepUid === x.prepUid)) keep.subs.push(Object.assign({}, x, { id: x.id + '-m' })); }));
       keep.prep.uids = keep.subs.map(x=> x.prepUid).filter(Boolean);
-      tasks = tasks.filter(t=> !gone.has(t.id));
+      tasks = tasks.filter(t=> !gone.has(t.id)); tasks.forEach(t=>{ if(PrepCarry.isLog(t) && gone.has(t.prep.of)) t.prep.of = keep.id; });
       prepUnits(c).forEach(({ u })=>{ if(!gone.has(u.taskId)) return;
         if(keep.subs.some(x=> x.prepUid === u.id)){ u.taskId = keep.id; u.taskDate = keep.date; } else { delete u.taskId; delete u.taskDate; delete u.taskWho; } });
       addHistory('Shed preparation', `Shed ${c.shed}: ${gone.size + 1} prep cards merged into "${keep.name}"`);
@@ -13221,6 +13261,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       }
       prepUnits(c).forEach(({ u })=>{
         if(!u.taskId) return;
+        { const has = x=> x.prep && x.prep.bundle && x.prep.cid === c.id && (x.subs || []).some(y=> y.prepUid === u.id), cur = tasks.find(x=> x.id === u.taskId);   // its step went to a day record, or came back
+          if(!cur || (cur.prep && cur.prep.bundle && !has(cur))){ const n = tasks.find(x=> x.status !== 'done' && has(x)) || tasks.find(has); if(n){ u.taskId = n.id; changed = true; } } }
         const t = tasks.find(x=> x.id === u.taskId) || (typeof archivedTasks !== 'undefined' ? archivedTasks.find(x=> x.id === u.taskId) : null);
         if(!t){ delete u.taskId; delete u.taskDate; delete u.taskWho; changed = true; return; }
         // a task made from several jobs: each job follows its own step
@@ -13235,8 +13277,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         else if((t.prepNote || '') !== nt){ if(nt) t.prepNote = nt; else delete t.prepNote; changed = true; }
       });
     });
-    // "every day until done": an open prep task moves to today
-    tasks.forEach(t=>{ if(t.prep && t.prep.daily && t.status !== 'done' && t.date && t.date < today){ t.date = today; changed = true; } });
     if(prepSyncStructure()) changed = true;   // every shed follows the one checklist (2026-10-24)
     return changed;
   }
@@ -14118,7 +14158,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         { ic:'＋', label:'Start the checklist early', act: ()=> startPrepChecklist(sh, null) },
         { ic:'↧', label: prepOnlyShed === sh ? 'Show every shed' : 'Show only this shed', act: ()=>{ prepOnlyShed = prepOnlyShed === sh ? null : sh; keepScroll(renderPrepBoard); } }]); return true; }
       const pr = prepProgress(c), left = pr.total - pr.done;
-      plMenu(b, `Shed ${sh}`, [c.closedAt ? 'Closed ' + prepFmt(c.closedAt) : 'Started early', c.nextPlacement ? 'chicks ' + prepFmt(c.nextPlacement) : ''].filter(Boolean).join(' · '), [
+      plMenu(b, `Shed ${sh}`, [c.closedAt ? 'Closed ' + prepFmt(c.closedAt) : 'Started early' + (prepCardDay(c, '') ? ', clean-out ' + prepFmt(prepCardDay(c, '')) : ''), c.nextPlacement ? 'chicks ' + prepFmt(c.nextPlacement) : ''].filter(Boolean).join(' · '), [
         c.status === 'ready' ? { ic:'↺', label:'Reopen', act: ()=> plAct('unready', c.id) }
           : { ic:'✓', label:'Ready for placement', note: prepBeforeOpen(c).length ? prepBeforeOpen(c).length + ' open' : '', act: ()=> plAct('ready', c.id) },
         { info:true, ic:'📅', label: c.nextPlacement ? 'Chicks ' + prepFmt(c.nextPlacement) + ' (from Production)' : 'Chicks date comes from Production' },
@@ -14290,6 +14330,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     box.innerHTML = knownPeople().filter(n=> !taken.has(n.toLowerCase())).map(n=> `<button type="button" class="assignee-pick" data-prep-pick="${escapeHtmlAttr(n)}"><span class="ap-dot" style="background:${colorForAssignee(n)}"></span>${escapeHtml(n)}</button>`).join('');
   }
   function prepWhoAdd(name){ name = String(name || '').trim(); if(!name) return; if(!prepWho.some(n=> n.toLowerCase() === name.toLowerCase())) prepWho.push(name); $('#prepTaskWho').value = ''; prepWhoRender(); }
+  function prepCoChip(c){ const b = $('#prepTaskCo'), d = prepCardDay(c, ''); b.hidden = !d; b.dataset.pco = d; b.textContent = d ? 'Clean-out, ' + prepFmt(d) : ''; }
   function openPrepTaskModal(cid, id, separate){
     const c = prepFind(cid), u = c && prepUnit(c, id); if(!u) return;
     prepTaskFor = { cid, id, separate: !!separate }; prepTaskRep = false;
@@ -14298,7 +14339,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     $('#prepTaskName').textContent = u.t; $('#prepTaskName').hidden = false;
     ['#prepTaskTitleK','#prepTaskTitleIn','#prepTaskPrevK','#prepTaskPrev'].forEach(x=> $(x).hidden = true);
     $('#prepTaskLab').textContent = `🧹 Shed ${c.shed} · Preparation`;
-    $('#prepTaskDate').value = u.due || addDaysStr(dateKey(new Date()), 1);
+    $('#prepTaskDate').value = u.due || prepCardDay(c, addDaysStr(dateKey(new Date()), 1)); prepCoChip(c);
     prepWhoSet(u.due ? (u.dueWho || '') : '');
     $('#prepTaskUndate').hidden = !u.due;
     try{ refreshAssigneeDatalist(); }catch(e){}
@@ -14314,7 +14355,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const lst = prepOpenTaskList(c);
     if(lst){ const snap = captureUndo(), r = prepUpdateTaskList(lst, c, picked); offerUndo(`Task list "${lst.name}"`, snap, { quiet:true }); persist(); renderAll(); prepListToast(lst, r); return; }
     const snap = captureUndo(), today = dateKey(new Date());
-    const date = sec.due && sec.due >= today ? sec.due : today;
+    const date = sec.due && sec.due >= today ? sec.due : prepCardDay(c, today);
     const who = sec.dueWho ? String(sec.dueWho).split(/\s*,\s*/).filter(Boolean) : [];
     const title = `Shed ${c.shed} – Preparation`;   // one card per shed: it collects every section (2026-11-11)
     const t = addTask(title, '🧹', date, { assignees: who, prep: { cid: c.id, uid: picked[0].u.id, uids: picked.map(x=> x.u.id), shed: c.shed, bundle: true, daily: false },
@@ -14333,8 +14374,10 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   }
   function prepUpdateTaskList(t, c, picked){
     const subs = t.subs || [], off = subs.filter(x=> x.done).length, who = (t.assignees || []).join(', ');
+    const dn = subs.filter(x=> x.done); if(dn.length) PrepCarry.keepDone(tasks, t, dateKey(new Date()));   // they stay on the day they were done
     t.subs = subs.filter(x=> !x.done).concat(picked.map(x=> ({ id: uid(), t: x.u === x.sec ? x.sec.t : x.u.t, sec: x.sec.t, prepUid: x.u.id })));
     t.prep.uids = t.subs.map(x=> x.prepUid).filter(Boolean); if(t.prep.uids.length) t.prep.uid = t.prep.uids[0];
+    if(dn.length) tasks = PrepCarry.run(tasks, dateKey(new Date()), shedPrep).tasks;
     picked.forEach(x=>{ x.u.taskId = t.id; x.u.taskDate = t.date; x.u.taskWho = who; delete x.u.due; delete x.u.dueWho; });
     prepHist(c, `Shed ${c.shed}: "${t.name}" updated — ${picked.length} added${off ? `, ${off} done step${off === 1 ? '' : 's'} taken off` : ''}`);
     return { added: picked.length, off, total: t.subs.length };
@@ -14373,7 +14416,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     let last = null;
     $('#prepTaskPrev').innerHTML = picked.map(x=>{ const h = x.sec.id !== last ? `<div class="prep-tprev-h">${escapeHtml(x.sec.t)}</div>` : ''; last = x.sec.id; return h + `<div class="prep-tprev-i">${escapeHtml(x.u === x.sec ? x.sec.t : x.u.t)}</div>`; }).join('');
     $('#prepTaskLab').textContent = `🧹 Shed ${c.shed} · Preparation`;
-    $('#prepTaskDate').value = addDaysStr(dateKey(new Date()), 1); prepWhoSet('');
+    $('#prepTaskDate').value = prepCardDay(c, addDaysStr(dateKey(new Date()), 1)); prepCoChip(c); prepWhoSet('');
     try{ refreshAssigneeDatalist(); }catch(e){}
     prepSyncTaskModal(); prepListModalSetup(c);
     $('#prepTaskModal').classList.add('open');
@@ -14398,7 +14441,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function prepSyncTaskModal(){
     const v = $('#prepTaskDate').value, t0 = dateKey(new Date());
     BODY.querySelectorAll('#prepTaskDays [data-pday]').forEach(b=> b.classList.toggle('on', addDaysStr(t0, +b.dataset.pday) === v));
-    BODY.querySelectorAll('#prepTaskRepeat [data-prep-rep]').forEach(b=> b.classList.toggle('on', (b.dataset.prepRep === '1') === prepTaskRep));
+    { const b = $('#prepTaskCo'); b.classList.toggle('on', !b.hidden && b.dataset.pco === v); }
     const isTask = prepTaskKind === 'task';
     BODY.querySelectorAll('#prepTaskKind [data-prep-kind]').forEach(b=>{ const on = b.dataset.prepKind === prepTaskKind; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     BODY.querySelectorAll('#prepTaskModal .prep-only-task').forEach(x=> x.hidden = !isTask);
@@ -16588,7 +16631,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   $('#prepTaskDate').addEventListener('change', prepSyncTaskModal);
   $('#prepTaskKind').addEventListener('click', (e)=>{ const b = e.target.closest('[data-prep-kind]'); if(!b) return; prepTaskKind = b.dataset.prepKind; prepSyncTaskModal(); });
   $('#prepTaskUndate').addEventListener('click', undatePrepItem);
-  $('#prepTaskRepeat').addEventListener('click', (e)=>{ const b = e.target.closest('[data-prep-rep]'); if(!b) return; prepTaskRep = b.dataset.prepRep === '1'; prepSyncTaskModal(); });
+  $('#prepTaskCo').addEventListener('click', (e)=>{ $('#prepTaskDate').value = e.currentTarget.dataset.pco; prepSyncTaskModal(); });
   $('#prepTaskSave').addEventListener('click', savePrepTask);
   $('#prepTaskSep').addEventListener('click', ()=>{ if(!prepTaskFor) return; prepTaskFor.separate = true; savePrepTask(); });
   $('#prepSecSave').addEventListener('click', savePrepSec);

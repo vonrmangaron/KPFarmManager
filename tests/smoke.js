@@ -1406,6 +1406,37 @@ console.log('51. Maintenance page (2026-12-23, photo cards)');
   ok(/html\.cw-onerail body\.rail-page \.reports-modal\.mt-page/.test(h),'on a computer the page starts right beside the menu');
 }
 
+console.log('54. Shed prep cards move to the next day (2026-12-23)');
+{ const W={},box=vm.createContext({window:W,console,fetch:()=>{throw new Error('no network')}});['prepcarry','farmsync'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(ROOT,'js',f+'.js'),'utf8'),box));const P=W.PrepCarry;
+
+const chk=(m,c,x)=>ok(c,m+(c?'':' '+JSON.stringify(x)));const J=x=>JSON.parse(JSON.stringify(x));
+const at=(d,h)=>new Date(`2026-12-${d}T${h||'10'}:00:00`).toISOString(),D=d=>'2026-12-'+d;
+const mk=(date,done,x)=>Object.assign({id:'c1',name:'Shed 3 – Preparation',icon:'b',date,status:'open',createdAt:1,order:0,assignees:['Ana'],prep:{cid:'p1',uid:'u0',uids:[],shed:'3',bundle:true},subs:Array.from({length:10},(_,i)=>Object.assign({id:'s'+i,t:'Job '+i,prepUid:'u'+i},done[i]?{done:true,doneBy:i%2?'Ben':'Ana',doneAt:done[i]}:{}))},x);
+const show=l=>l.map(t=>`${t.date.slice(8)}${t.status[0]}${t.subs.length}`).sort().join(' ');
+const stable=(m,l,d)=>{const a=J(l),r=P.run(J(l),d,null);chk(m+': running again changes nothing',!r.changed&&JSON.stringify(r.tasks)===JSON.stringify(a),r.changed);};
+let d6={0:at(21),1:at(21),2:at(21),3:at(21),4:at(21),5:at(21)};
+let r=P.run([mk(D(21),d6)],D(22),null),l=r.tasks;chk('6 stay on Monday, 4 move',show(l)==='21d6 22o4',show(l));chk('name, who, late label',l[1].name==='Shed 3 prep, 6 jobs done'&&l[1].doneBy==='Ana, Ben'&&P.late(l[0]).days===1&&P.late(l[0]).plan===D(21)&&P.earlier(l,l[0])===6,[l[1],P.late(l[0])]);stable('Tuesday',l,D(22));
+[6,7,8].forEach(i=>Object.assign(l[0].subs.find(x=>x.id==='s'+i),{done:true,doneAt:at(22),doneBy:'Ben'}));l=P.run(l,D(23),null).tasks;chk('3 stay on Tuesday, 1 moves',show(l)==='21d6 22d3 23o1',show(l));chk('2 days late',P.late(l.find(t=>t.id==='c1')).days===2&&P.earlier(l,l.find(t=>t.id==='c1'))===9);
+{const a=J(l),x=a.find(t=>t.id.endsWith('21')).subs[2];x.done=false;const b=P.run(a,D(23),null).tasks;chk('untick on Monday goes back on today',show(b)==='21d5 22d3 23o2',show(b));stable('untick',b,D(23));}
+{const a=J(l),c=a.find(t=>t.id==='c1');Object.assign(c.subs[0],{done:true,doneAt:at(22,17),doneBy:'Ana'});c.status='done';c.doneAt=at(22,17);const b=P.run(a,D(23),null).tasks;chk('last job done Tuesday with no signal: Tuesday, one card',show(b)==='21d6 22d4',show(b));stable('late last',b,D(23));}
+{const a=J(l),c=a.find(t=>t.id==='c1');c.subs[0].done=true;c.subs[0].doneAt=at(23);chk('all ticked, still being saved: left alone',!P.run(a,D(23),null).changed);c.status='done';chk('finished today stays today',!P.run(a,D(23),null).changed&&show(a)==='21d6 22d3 23d1');}
+r=P.run([mk(D(21),{})],D(22),null);chk('nothing ticked: whole card moves, nothing left',show(r.tasks)==='22o10',show(r.tasks));
+r=P.run([mk(D(26),{0:at(21)})],D(22),null);chk('a card for a later day stays',!r.changed);r=P.run([mk(null,{})],D(22),null);chk('Backlog stays',!r.changed);
+{const a=[mk(D(24),{},{prep:{cid:'p1',uid:'u',uids:[],shed:'3',bundle:true,plan:D(20),at:D(22)}})];const b=P.run(a,D(25),null).tasks[0];chk('moved by hand: new plan day',b.prep.plan===D(24)&&P.late(b).days===1,b.prep);}
+{const a=mk(D(19),Object.fromEntries([...Array(10)].map((_,i)=>[i,at(i<5?17:18)])),{status:'done'});chk('old finished cards are left alone',!P.run([a],D(23),null).changed);const c=mk(D(21),Object.fromEntries([...Array(10)].map((_,i)=>[i,at(i<6?21:22)])),{status:'done'});const b=P.run([c],D(22),null).tasks;chk('finished this morning before ProdWise was opened',show(b)==='21d6 22d4',show(b));}
+const CL=(x)=>[Object.assign({id:'p1',shed:'3',createdAt:5,nextPlacement:D(28)},x)];chk('an archived or older checklist does not follow',!P.run([mk(D(21),{})],D(22),CL({archived:true})).changed&&!P.run([mk(D(21),{})],D(22),CL().concat({id:'p2',shed:'3',createdAt:9})).changed&&P.run([mk(D(21),{})],D(22),CL()).changed);
+{const day=['31'];const a=mk('2026-12-31',{0:at(31)});const b=P.run([a],'2027-01-01',null).tasks;chk('over New Year',b.some(t=>t.date==='2027-01-01'&&t.subs.length===9),b.map(t=>t.date));}
+// two devices, through the real merge
+const FS=W.FarmSync,OPT={key:p=>p==='tasks'?(x=>x.id):null,order:'ours',removeWins:true},mg=(b,o,t)=>{const m=FS.clone(FS.merge3({tasks:b},{tasks:o},{tasks:t},OPT));P.keepPicked(b,o,t,m.tasks);return m.tasks;};
+{const base=[mk(D(21),d6)],A=P.run(J(base),D(22),null).tasks,B=P.run(J(base),D(22),null).tasks;chk('both devices move it: one card, one day',show(mg(base,A,B))==='21d6 22o4',show(mg(base,A,B)));
+const F=J(base);F[0].date=D(25);chk('a day the manager picked wins (this device moved it)',mg(base,A,F).find(t=>t.id==='c1').date===D(25));chk('and the other way round',mg(base,F,A).find(t=>t.id==='c1').date===D(25));
+const T=J(base);Object.assign(T[0].subs[7],{done:true,doneAt:at(21,16),doneBy:'Ben'});const m=P.run(mg(base,A,T),D(22),null).tasks;chk('a late Monday tick from another phone goes to Monday',show(m)==='21d7 22o3',show(m));}
+
+  const h=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8'),v=fs.readFileSync(path.join(ROOT,'cluckwise','viewer.html'),'utf8');
+  ok([fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),h,v,fs.readFileSync(path.join(ROOT,'sw.js'),'utf8'),fs.readFileSync(path.join(ROOT,'cluckwise','sw.js'),'utf8')].every(x=>/js\/prepcarry\.js/.test(x)),'both apps load it, also with no signal');
+  ok(/prepCardDay\(c, addDaysStr/.test(h)&&/t\.prep\.co = t\.date/.test(h)&&!/prepTaskRepeat/.test(h),'a checklist started by hand puts its card on the clean-out day');
+}
+
 console.log('53. Silo forecast page (2026-12-23)');
 { try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','siloforecast.js'),'utf8'),ctx,{filename:'siloforecast.js'});passed++;}catch(e){failed++;console.log('  ✗ siloforecast.js:',e.message);}
   const r=run('silo forecast',`(()=>{const T=dateOnly(new Date()),sh=farmData.sheds,keep=sh.map(s=>({...s})),kl=farmLoads,ks=siloData,kp=predState.siloConfidencePct,kn=predState.nextSilo;

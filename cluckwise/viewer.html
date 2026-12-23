@@ -918,6 +918,7 @@
   .join-overlay{ background:var(--page-glow); }
   .prep-lab{ display:inline-flex; align-items:center; gap:4px; font:800 10.5px Inter,system-ui,sans-serif; padding:2px 8px; border-radius:999px; background:#F0A21A; color:#16191B; white-space:nowrap; margin:3px 0 0; }
   .task-body .prep-lab{ align-self:flex-start; }
+  .prep-late{ display:inline-flex; align-self:flex-start; margin-top:4px; padding:4px 8px; border-radius:8px; background:#FFF1D6; color:#7A4A00; font:700 13px/16px Inter,system-ui,sans-serif; } body.theme-dark .prep-late{ background:rgba(240,162,26,.18); color:#FFC876; }
   /* Phone notifications (2026-10-26): the setup card, and NEW / MOVED on tasks changed since you last looked */
   .nt-card{ display:flex; flex-direction:column; gap:10px; margin:0 0 12px; padding:14px; border-radius:14px; background:var(--surface); border:1px solid var(--line); border-left:4px solid #F0A21A; }
   .nt-card[hidden]{ display:none; }
@@ -1049,6 +1050,7 @@
 </script>
 <script src="../js/core.js"></script>
 <script src="../js/readings.js"></script>
+<script src="../js/prepcarry.js"></script>
 <script src="../js/reportform.js"></script>
 <script src="../js/farmkey.js"></script>
 <script src="../js/notify.js"></script>
@@ -1409,8 +1411,11 @@
     joinFailed:'Hindi makasali ngayon. Tingnan ang internet at subukan ulit.', joinWelcome:'Maligayang pagdating, {n}! Konektado ka na sa {f}.',
     connectedAs:'Konektado sa "{f}" bilang {n}', leaveFarm:'Umalis sa bukid na ito', leaveConfirm:'Umalis sa bukid na ito? Kakailanganin mo ang password para makasali ulit.'
   });
+  Object.assign(TRANSLATIONS.en, { prepLate1:'Planned {d}, 1 day late', prepLateN:'Planned {d}, {n} days late' });
   Object.assign(TRANSLATIONS.en, { reportProblem:'Report', report:'Report', inDays:'in {n} days', prepWeek:'prep week' });
+  Object.assign(TRANSLATIONS.es, { prepLate1:'Previsto {d}, 1 día tarde', prepLateN:'Previsto {d}, {n} días tarde' });
   Object.assign(TRANSLATIONS.es, { reportProblem:'Reportar', report:'Reportar', inDays:'en {n} días', prepWeek:'semana de preparación' });
+  Object.assign(TRANSLATIONS.tl, { prepLate1:'Nakaplano {d}, 1 araw nang late', prepLateN:'Nakaplano {d}, {n} araw nang late' });
   Object.assign(TRANSLATIONS.tl, { reportProblem:'Mag-report', report:'Mag-report', inDays:'{n} araw pa', prepWeek:'linggo ng paghahanda' });
   TRANSLATIONS.id = {
     today:'Hari ini', thisWeek:'Minggu ini', upcoming:'Mendatang',
@@ -1515,6 +1520,7 @@
   Object.assign(TRANSLATIONS.en, {"mcTitleDay": "Maintenance", "mcSub": "Repair jobs in progress. Tap Mark fixed when a job is done.", "mcEmpty": "No repair jobs in progress.", "mcAllDone": "All repair jobs fixed.", "mcFixedBtn": "Mark fixed", "mcUndo": "Undo", "mcJob": "Repair job", "mcDueToday": "Due today", "mcOverdue": "Overdue · was due {d}", "mcDueOn": "Due {d}", "mcLocked": "Finish the {n} repair job(s) first"});
   Object.assign(TRANSLATIONS.es, {"mcTitleDay": "Mantenimiento", "mcSub": "Reparaciones en curso. Toca Marcar arreglado cuando termines una.", "mcEmpty": "No hay reparaciones en curso.", "mcAllDone": "Todas las reparaciones arregladas.", "mcFixedBtn": "Marcar arreglado", "mcUndo": "Deshacer", "mcJob": "Reparación", "mcDueToday": "Para hoy", "mcOverdue": "Atrasado · era para {d}", "mcDueOn": "Para {d}", "mcLocked": "Termina primero las {n} reparación(es)"});
   Object.assign(TRANSLATIONS.tl, {"mcTitleDay": "Maintenance", "mcSub": "Mga repair na ginagawa pa. I-tap ang Markahang naayos kapag tapos.", "mcEmpty": "Walang repair na ginagawa.", "mcAllDone": "Naayos na lahat ng repair.", "mcFixedBtn": "Markahang naayos", "mcUndo": "Ibalik", "mcJob": "Repair", "mcDueToday": "Ngayong araw", "mcOverdue": "Lampas na · dapat noong {d}", "mcDueOn": "Sa {d}", "mcLocked": "Tapusin muna ang {n} repair"});
+  Object.assign(TRANSLATIONS.id, { prepLate1:'Rencana {d}, terlambat 1 hari', prepLateN:'Rencana {d}, terlambat {n} hari' });
   Object.assign(TRANSLATIONS.id, {"mcTitleDay": "Perawatan", "mcSub": "Perbaikan yang sedang berjalan. Ketuk Tandai selesai jika sudah beres.", "mcEmpty": "Tidak ada perbaikan yang berjalan.", "mcAllDone": "Semua perbaikan selesai.", "mcFixedBtn": "Tandai selesai", "mcUndo": "Batal", "mcJob": "Perbaikan", "mcDueToday": "Hari ini", "mcOverdue": "Terlambat · seharusnya {d}", "mcDueOn": "Untuk {d}", "mcLocked": "Selesaikan dulu {n} perbaikan"});
   Object.assign(TRANSLATIONS.en, {"navGuide": "Guide", "issTitle": "Issues", "issMine": "Mine", "issAll": "All farm", "issOpenN": "{n} open", "issNone": "No open issues", "issNoneMine": "You haven't sent any reports yet.", "issOpen": "Open", "issProgress": "In progress", "issResolved": "Resolved", "issFixed": "Fixed"});
   Object.assign(TRANSLATIONS.es, {"navGuide": "Guía", "issTitle": "Problemas", "issMine": "Míos", "issAll": "Toda la granja", "issOpenN": "{n} abiertos", "issNone": "No hay problemas abiertos", "issNoneMine": "Aún no has enviado reportes.", "issOpen": "Abierto", "issProgress": "En curso", "issResolved": "Resuelto", "issFixed": "Solución"});
@@ -2466,7 +2472,8 @@
         if(n === 'manager' || n === 'farm manager') return true; if(!mgr) return false;
         return n === mgr || n === mgr.split(' ')[0] || n.split(' ')[0] === mgr; };
       tasks = tasks.filter(tk=> !(tk.assignees.length && tk.assignees.every(isMgr)));
-      applyPendingTicksOverlay();
+      crewShedPrep = Array.isArray(parsed.shedPrep) ? parsed.shedPrep : null;
+      carryPrep(); applyPendingTicksOverlay(); carryPrep();   // yesterday's unfinished shed prep cards show today, even before ProdWise is opened
       if(parsed.settings){
         syncedDisplay = {
           theme: parsed.settings.theme || 'light',
@@ -2570,12 +2577,15 @@
       else localStorage.removeItem(ticksStorageKey());
     }catch(e){}
   }
+  let crewShedPrep = null;
+  function carryPrep(){ try{ tasks = PrepCarry.run(tasks, dateKey(new Date()), crewShedPrep).tasks; }catch(e){ console.warn('Shed prep', e); } }
   function applyPendingTicksOverlay(){
+    const who = loadTickWho();
     pendingTicks.forEach((status, id)=>{
-      if(id.startsWith('sub:')){ const [, tid, sid] = id.split(':'); const tk = tasks.find(x=> x.id === tid); const st = tk && (tk.subs || []).find(x=> x.id === sid); if(st) st.done = status === 'done'; return; }
+      if(id.startsWith('sub:')){ const [, tid, sid] = id.split(':'); const h = PrepCarry.findSub(tasks, tid, sid); if(h){ h.st.done = status === 'done'; if(h.st.done && who[id]){ h.st.doneBy = who[id].by; h.st.doneAt = who[id].at; } } return; }
       if(id.startsWith('rd:')){ const [, tid, rid] = id.split(':'); const tk = tasks.find(x=> x.id === tid); if(tk) RD.set(tk, rid, String(status).slice(2), (loadTickWho()[id] || {}).by || ''); return; }
       const tk = tasks.find(x=> x.id === id);
-      if(tk) tk.status = status;
+      if(tk && !PrepCarry.isLog(tk)){ tk.status = status; if(status === 'done' && who[id]){ tk.doneBy = who[id].by; tk.doneAt = who[id].at; } }
     });
   }
   // A task made from a problem report: the report follows it (done -> Resolved,
@@ -2679,6 +2689,7 @@
     else { delete st.doneBy; delete st.doneAt; who[key] = null; }
     saveTickWho(who);
     pendingTicks.set(key, done ? 'done' : 'open'); savePendingTicks();
+    if(PrepCarry.isLog(tk)){ carryPrep(); vsClose(); renderAll(); scheduleTickFlush(900); return; }   // unticked on a past day's record: it goes back on today's card
     const all = (tk.subs || []).every(x=> x.done);
     if(done && all && tk.status !== 'done'){ setTaskStatusLocal(tid, 'done'); return; }
     if(!done && tk.status === 'done'){ setTaskStatusLocal(tid, 'open'); return; }
@@ -2692,6 +2703,8 @@
   }
   // ticked steps are shown at the bottom (2026-10-28); the saved order stays, so unticking puts a step back
   function subsShown(a){ a = Array.isArray(a) ? a : []; return a.filter(x=> !x.done).concat(a.filter(x=> x.done)); }
+  // "Planned Mon 22 Dec, 2 days late": a shed prep card that moved on because it wasn't finished
+  function prepLateText(tk){ const l = PrepCarry.late(tk); return l ? t(l.days === 1 ? 'prepLate1' : 'prepLateN').replace('{d}', toDateObj(l.plan).toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' })).replace('{n}', l.days) : ''; }
   function subsBlockEl(tk){
     const a = subsShown(tk.subs); if(!a.length) return null;
     const done = a.filter(x=> x.done).length, open = viewerSubsIsOpen(tk);
@@ -2747,12 +2760,13 @@
     // typing a reading: leave the boxes alone (keyboard stays up), just refresh the hints
     if(!arguments[0] && ov.contains(document.activeElement) && document.activeElement.classList.contains('trd-in')){ RD.refresh(ov, tasks, tk); vsDoneBtn(tk); return; }
     if(!(tk.subs || []).length){ vsRenderReads(ov, tk); return; }
-    const a = subsShown(tk.subs), d = a.filter(x=> x.done).length, all = tk.status === 'done';
+    const a = subsShown(tk.subs), er = PrepCarry.earlier(tasks, tk), d = a.filter(x=> x.done).length + er, tot = a.length + er, all = tk.status === 'done';
     const keep = ov.querySelector('.vs-list') ? ov.querySelector('.vs-list').scrollTop : 0;
     const meta = [tk.prep ? `Shed ${tk.prep.shed} · Preparation` : '', (tk.assignees || []).join(', ')].filter(Boolean).join(' · ');
     ov.innerHTML = `<div class="vs-sheet"><div class="vs-grab" aria-hidden="true"></div>
       <div class="vs-head"><div class="vs-ht"><h3>${escapeHtml(tk.name)}</h3>${meta ? `<p>${escapeHtml(meta)}</p>` : ''}</div><button type="button" class="vs-x" data-vs-close aria-label="Close">✕</button></div>
-      <div class="vs-prog"><span class="vs-bar"><i style="width:${Math.round(d / a.length * 100)}%"></i></span><small>${escapeHtml(t('vsOf').replace('{d}', d).replace('{n}', a.length))}</small></div>
+      <div class="vs-prog"><span class="vs-bar"><i style="width:${Math.round(d / tot * 100)}%"></i></span><small>${escapeHtml(t('vsOf').replace('{d}', d).replace('{n}', tot))}</small></div>
+      ${prepLateText(tk) ? `<span class="prep-late">${escapeHtml(prepLateText(tk))}</span>` : ''}
       ${tk.notes ? `<div class="vs-note">📝 ${escapeHtml(tk.notes)}</div>` : ''}${tk.prepNote ? `<div class="vs-note">📝 ${escapeHtml(tk.prepNote)}</div>` : ''}
       ${all ? `<div class="vs-alldone">✓ ${escapeHtml(t('vsDoneNote'))}</div>` : ''}
       <div class="vs-list">${a.map((x, i)=> `${x.sec && x.sec !== (a[i - 1] || {}).sec ? `<div class="vs-sec">${escapeHtml(x.sec)}</div>` : ''}<button type="button" class="vs-step${x.done ? ' done' : ''}" data-vs-tick="${escapeHtml(x.id)}" aria-pressed="${!!x.done}"><span class="vs-n">${i + 1}</span><span class="vs-t"><span class="vs-nm">${escapeHtml(x.t)}</span>${x.note ? `<small>📝 ${escapeHtml(x.note)}</small>` : ''}${x.done && x.doneBy ? `<small>${escapeHtml(x.doneBy)}${x.doneAt ? ' · ' + escapeHtml(new Date(x.doneAt).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit', hour12:true })) : ''}</small>` : ''}</span><span class="vs-box" aria-hidden="true">${x.done ? VS_TICK : ''}</span></button>`).join('')}</div></div>`;
@@ -2870,7 +2884,8 @@
       const result = await res.json();
       const freshSha = result.sha;
       const freshContent = result.data;
-      const freshTasks = freshContent.tasks || [];
+      const day = dateKey(new Date()), lists = freshContent.shedPrep;
+      let freshTasks = PrepCarry.run(freshContent.tasks || [], day, lists).tasks;
       const who = loadTickWho();
       batch.forEach((newStatus, id)=>{
         if(id.startsWith('rd:')){   // a reading typed on this phone (2026-12-14): status is 'v:<number>' ('v:' = cleared)
@@ -2880,7 +2895,7 @@
           freshTasks[i] = nt; return;
         }
         if(id.startsWith('sub:')){
-          const [, tid, sid] = id.split(':'); const i = freshTasks.findIndex(tk=> tk.id === tid); if(i === -1) return;
+          const [, tid, sid] = id.split(':'); const h = PrepCarry.findSub(freshTasks, tid, sid), i = h ? freshTasks.indexOf(h.t) : -1; if(i === -1) return;   // the step may be on a day's record by now
           const subs = (freshTasks[i].subs || []).map(x=> ({ ...x })); const st = subs.find(x=> x.id === sid); if(!st) return;
           const w = who[id]; st.done = newStatus === 'done';
           if(st.done && w){ st.doneBy = w.by; st.doneAt = w.at; } else if(!st.done){ delete st.doneBy; delete st.doneAt; }
@@ -2888,13 +2903,14 @@
           return;
         }
         const idx = freshTasks.findIndex(tk=>tk.id===id);
-        if(idx===-1) return;
+        if(idx===-1 || PrepCarry.isLog(freshTasks[idx])) return;
         const upd = Object.assign({}, freshTasks[idx], { status:newStatus });
         const w = who[id];
         if(newStatus === 'done' && w){ upd.doneBy = w.by; upd.doneAt = w.at; }
         else if(newStatus !== 'done'){ delete upd.doneBy; delete upd.doneAt; }
         freshTasks[idx] = upd;
       });
+      freshTasks = PrepCarry.run(freshTasks, day, lists).tasks;
       const merged = Object.assign({}, freshContent, { tasks:freshTasks });
       // Belt & suspenders: reports are no longer in the main file, but if an old
       // main file still carries a `reports` field, drop it so we don't push stale data.
@@ -3168,11 +3184,12 @@
     // no tick button of its own — a ring shows how far along it is, and the last step ticks it
     const sb = Array.isArray(tk.subs) && tk.subs.length ? true : null;
     if(sb){
-      const a = tk.subs, n = a.length, dn = a.filter(x=> x.done).length;
+      const a = tk.subs, er = PrepCarry.earlier(tasks, tk), n = a.length + er, dn = a.filter(x=> x.done).length + er;
       card.classList.add('has-subs');
       const chip = document.createElement('span'); chip.className = 'subs-chip';
       chip.textContent = `☰ ${n} step${n === 1 ? '' : 's'}${tk.status === 'done' ? '' : dn ? ` · ${dn} done` : ''} · ${t('vsTapOpen')}`;
       card.querySelector('.task-name').after(chip);
+      const lt = prepLateText(tk); if(lt){ const l = document.createElement('span'); l.className = 'prep-late'; l.textContent = lt; chip.after(l); }
       card.setAttribute('role', 'button'); card.setAttribute('aria-haspopup', 'dialog');
       card.addEventListener('click', (e)=>{
         if(e.target.closest('.task-photo, a')) return;
@@ -3225,10 +3242,10 @@
       statusBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     }
     if(sb && !mcheck){
-      const a = tk.subs, dn = a.filter(x=> x.done).length, all = tk.status === 'done';
+      const a = tk.subs, er = PrepCarry.earlier(tasks, tk), dn = a.filter(x=> x.done).length + er, all = tk.status === 'done';
       statusBtn.className = 'task-status-btn sub-ring' + (all ? ' done' : '');
-      statusBtn.innerHTML = vsRingSvg(dn, a.length, all);
-      statusBtn.title = all ? t('vsAllDone') : `${dn}/${a.length} · ${t('vsTapOpen')}`;
+      statusBtn.innerHTML = vsRingSvg(dn, a.length + er, all);
+      statusBtn.title = all ? t('vsAllDone') : `${dn}/${a.length + er} · ${t('vsTapOpen')}`;
       statusBtn.setAttribute('aria-label', statusBtn.title);
     }
     statusBtn.addEventListener('click', (e)=>{

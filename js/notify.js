@@ -120,6 +120,7 @@
   // Compare the tasks with the last copy we saw; first call (or after a sync from elsewhere) only remembers.
   const pick = t => ({ d: t.date || null, a: (Array.isArray(t.assignees) ? t.assignees : []).map(String), n: String(t.name || ''), s: t.status || '' });
   let base = null;
+  const auto = t => !!(t.prep && t.prep.at && t.prep.at === t.date);   // a shed prep card the app carried to today (js/prepcarry.js): no "moved" alert every morning
   function taskBaseline(tasks){ base = new Map(); (tasks || []).forEach(t => { if(t && t.id) base.set(t.id, pick(t)); }); }
   function taskChanges(tasks){
     if(!base){ taskBaseline(tasks); return []; }
@@ -134,7 +135,7 @@
       const wasA = new Set(was.a.map(nk)), added = now.a.filter(n => !wasA.has(nk(n))), stay = now.a.filter(n => wasA.has(nk(n)));
       if(added.length) out.push({ ...ev, kind:'new', to: added });
       if(!stay.length) return;
-      if(was.d !== now.d) out.push({ ...ev, kind:'moved', to: stay });
+      if(was.d !== now.d && !auto(t)) out.push({ ...ev, kind:'moved', to: stay });
       else if(was.n !== now.n) out.push({ ...ev, kind:'changed', to: stay });
     });
     return out;
@@ -184,7 +185,7 @@
       if(!t || !t.id || t.status === 'done' || !(t.assignees || []).some(n => nk(n) === nk(me))) return;
       const was = seen[t.id];
       if(was === undefined) out.set(t.id, 'new');
-      else if(was !== (t.date || '')) out.set(t.id, 'moved');
+      else if(was !== (t.date || '') && !auto(t)) out.set(t.id, 'moved');
     });
     return out;
   }

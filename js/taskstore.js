@@ -31,6 +31,7 @@
   const OPTS = { key: p=> KEYS[p] || null, order:'ours', removeWins:true };
   function merge(base, local, server){
     const m = normalize(FarmSync.clone(FarmSync.merge3(normalize(base), normalize(local), normalize(server), OPTS)));
+    if(window.PrepCarry) m.tasks = PrepCarry.keepPicked((base || {}).tasks, (local || {}).tasks, (server || {}).tasks, m.tasks);
     m.history = m.history.sort((a, b)=> (b.ts || 0) - (a.ts || 0)).slice(0, HISTORY_MAX);
     return m;
   }
