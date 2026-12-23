@@ -1102,8 +1102,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     .fab-delete{ display:none; }
     .fab-viewer{ display:none; }
     .fab-refresh{ display:none; }
-    .fab-add{ display:flex; position:fixed; right:16px; bottom:74px; z-index:37; width:56px; height:56px; border-radius:50%; background:var(--primary); color:#fff; border:none; font-size:26px; align-items:center; justify-content:center; box-shadow:var(--shadow-lg); cursor:pointer; }
-    .fab-notif{ display:flex; position:fixed; right:84px; bottom:74px; z-index:37; width:56px; height:56px; border-radius:50%; background:var(--danger); color:#fff; border:none; font-size:24px; align-items:center; justify-content:center; box-shadow:var(--shadow-lg); cursor:pointer; }
+    .fab-add{ display:flex; position:fixed; right:16px; bottom:80px; z-index:37; width:56px; height:56px; border-radius:50%; background:var(--primary); color:#fff; border:none; font-size:26px; align-items:center; justify-content:center; box-shadow:var(--shadow-lg); cursor:pointer; }
+    .fab-notif{ display:flex; position:fixed; right:84px; bottom:80px; z-index:37; width:56px; height:56px; border-radius:50%; background:var(--danger); color:#fff; border:none; font-size:24px; align-items:center; justify-content:center; box-shadow:var(--shadow-lg); cursor:pointer; }
     .fab-notif.has-alert{ animation:fab-jump 1.4s ease-in-out infinite; }
     @keyframes fab-jump{ 0%,100%{transform:translateY(0);} 20%{transform:translateY(-10px);} 35%{transform:translateY(0);} 45%{transform:translateY(-5px);} 55%{transform:translateY(0);} }
     .fab-notif .notif-badge{ top:-2px; right:-2px; }
@@ -2201,20 +2201,26 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .fab-report{ position:fixed; bottom:24px; right:228px; z-index:45; width:56px; height:56px; border-radius:50%; border:none; background:linear-gradient(135deg, #D9822B, #B85E1A); color:#fff; cursor:pointer; box-shadow:var(--shadow-lg); display:flex; align-items:center; justify-content:center; }
   .fab-report:hover{ filter:brightness(1.08); transform:scale(1.06); }
   .fab-report:active{ transform:scale(.96); }
-  @media (max-width: 760px){ .fab-report{ right:152px; bottom:74px; z-index:37; } }
+  @media (max-width: 760px){ .fab-report{ right:152px; bottom:80px; z-index:37; } }
   .nr-opt{ font-weight:500; color:var(--muted); }
 
   /* ---------- Reports list: cards with a type icon, status on the right, note preview, day groups ---------- */
 
   /* ---------- Standard tab bar: 50px row of icon + label, colour-only active state, home-bar space on iPhone ---------- */
   @media (max-width: 760px){
-    .bottom-nav{ padding:0 2px; min-height:52px; }
-    html.has-home-bar .bottom-nav{ padding-bottom:30px; }
-    .bottom-nav button{ gap:3px; padding:7px 2px 5px; border-radius:0; font-size:10.5px; font-weight:600; }
+    .bottom-nav{ --nav:#16191B; background:var(--nav); padding:0 8px; min-height:64px; border-radius:20px 20px 0 0; box-shadow:0 -2px 8px rgba(0,0,0,.12); }
+    body.theme-dark .bottom-nav{ --nav:#1C2A46; background:var(--nav); }
+    html.has-home-bar .bottom-nav{ padding-bottom:20px; }
+    .bottom-nav button{ flex:1 1 0; min-width:0; height:64px; gap:4px; padding:6px 0 0; border-radius:0; font:700 12px/16px 'Inter',sans-serif; white-space:nowrap; color:#C9CDCF; }
+    .bottom-nav button .bn-icon{ width:52px; height:32px; border-radius:16px; display:flex; align-items:center; justify-content:center; transition:background-color .18s ease-out; }
     .bottom-nav .bn-svg{ width:24px; height:24px; }
-    .bottom-nav button.active{ background:none; color:var(--primary); }
+    .bottom-nav button.active{ background:none; color:#FFC56B; }
+    .bottom-nav button.active .bn-icon{ background:rgba(240,162,26,.18); }
+    .bottom-nav .bn-badge{ top:-2px; right:4px; box-shadow:0 0 0 2px var(--nav); }
     .bottom-nav button.active::after{ display:none; }
-    html.has-home-bar .shell{ padding-bottom:86px; }
+    html.has-home-bar .shell{ padding-bottom:84px; }
+    .toast{ bottom:80px; }   /* above the menu, not on it */
+    html.has-home-bar .toast{ bottom:100px; }
     html.has-home-bar .fab-add, html.has-home-bar .fab-notif, html.has-home-bar .fab-report{ bottom:100px; }
   }
 
@@ -2434,7 +2440,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .fab-toggle.has-alert .ft-dot{ display:block; }
   .fab-dock.open .ft-dot{ display:none; }
   @media (max-width: 760px){
-    .fab-dock{ right:16px; bottom:74px; z-index:37; }
+    .fab-dock{ right:16px; bottom:80px; z-index:37; }
     html.has-home-bar .fab-dock{ bottom:100px; }
   }
 
