@@ -1434,6 +1434,12 @@ const T=J(base);Object.assign(T[0].subs[7],{done:true,doneAt:at(21,16),doneBy:'B
 
   const h=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8'),v=fs.readFileSync(path.join(ROOT,'cluckwise','viewer.html'),'utf8');
   ok([fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),h,v,fs.readFileSync(path.join(ROOT,'sw.js'),'utf8'),fs.readFileSync(path.join(ROOT,'cluckwise','sw.js'),'utf8')].every(x=>/js\/prepcarry\.js/.test(x)),'both apps load it, also with no signal');
+  { vm.runInContext(fs.readFileSync(path.join(ROOT,'js','prepcard.js'),'utf8'),box);const C=W.PrepCard,card=mk(D(23),{0:at(23)}),cl={sections:[{id:'s',t:'Cleaning',items:[{id:'u0',t:'Wash'},{id:'u1',t:'Lime'}]},{id:'x',t:'Pans',items:[{id:'u2',t:'Wash'}]}]};
+    const rec=Object.assign(mk(D(21),d6),{id:'c1-d21',status:'done'});rec.prep=Object.assign({},rec.prep,{log:true,of:'c1'});rec.subs=rec.subs.slice(0,6);const n=C.count([card,rec],card);chk('prep card counts the earlier days',n.done===7&&n.total===16&&n.left===9,n);
+    chk('a job for after the chicks is known, and comes last',C.isAfter(cl,{prepUid:'u1'},['cleaning|lime'])&&!C.isAfter(cl,{prepUid:'u0'},['cleaning|lime'])&&!C.isAfter(null,{prepUid:'u1'},['cleaning|lime'])&&C.onCard({subs:[{id:'a'},{id:'b'},{id:'c',done:true}]},x=>x.id==='a').map(x=>x.id).join('')==='ba');
+    const sb=[{t:'Wash',sec:'Cleaning'},{t:'Wash',sec:'Pans'},{t:'Lime',sec:'Cleaning'}];chk('same name twice: the section is shown',C.twin({subs:sb},sb[0])==='Cleaning'&&C.twin({subs:sb},sb[2])==='');chk('names are escaped',!/<img/.test(C.row({t:'<img>'},{attr:'x',mh:1,fs:1,bs:1})+C.band({no:'<img>',title:'<img>',sub:'<img>'})+C.day('<img>',[{t:'<img>',doneBy:'<img>'}])));
+    ok([fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),h,v,fs.readFileSync(path.join(ROOT,'sw.js'),'utf8'),fs.readFileSync(path.join(ROOT,'cluckwise','sw.js'),'utf8')].every(x=>/js\/prepcard\.js/.test(x))&&/CW_SHARED_CSS=.*'pkCss'/.test(fs.readFileSync(path.join(ROOT,'js','tasksinline.js'),'utf8')),'the prep card look is loaded by both apps and reaches Tasks');
+    const wd=[...v.matchAll(/TRANSLATIONS\.(\w+), (\{"pkPrep.*?\})\);/g)].map(m=>Object.keys(JSON.parse(m[2])).join());ok(wd.length===4&&new Set(wd).size===1,'prep card words in all four languages'); }
   ok(/prepCardDay\(c, addDaysStr/.test(h)&&/t\.prep\.co = t\.date/.test(h)&&!/prepTaskRepeat/.test(h),'a checklist started by hand puts its card on the clean-out day');
 }
 

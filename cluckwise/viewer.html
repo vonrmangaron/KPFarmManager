@@ -983,6 +983,31 @@
   .vs-step:active .vs-box{ transform:scale(.92); }
   body.theme-dark .vs-box{ border-color:#3C4869; }
   body.vs-lock{ overflow:hidden; }
+  /* Shed prep card and its page (2026-12-23, look shared with ProdWise: js/prepcard.js) */
+  .task-card.pk{ padding:0; gap:0; border:1px solid var(--pk-line); border-radius:16px; background:var(--pk-card); color:var(--pk-ink); overflow:hidden; opacity:1; box-shadow:0 1px 2px rgba(20,25,30,.06), 0 4px 16px rgba(20,25,30,.06); }
+  .task-card.pk.nt-changed{ box-shadow:0 0 0 2px #F0A21A; }
+  .pk .nt-tag{ margin:2px 0; }
+  .pk-open{ all:unset; box-sizing:border-box; display:block; width:100%; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .pc-head{ display:flex; flex-direction:column; gap:12px; padding:16px 16px 0; }
+  .pc-line{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; min-height:28px; }
+  .pc-line h4{ margin:0; font:700 20px/28px Sora,Inter,sans-serif; color:var(--pk-ink); }
+  .pc-note{ display:flex; align-items:flex-start; gap:8px; padding:12px; border-radius:12px; background:var(--pk-soft); font:700 15px/20px Inter,sans-serif; color:var(--pk-ink); white-space:pre-line; overflow-wrap:anywhere; } .pc-note svg{ width:20px; height:20px; color:var(--pk-mut); }
+  .pc-jobs{ padding:8px 16px 0; } .pc-job{ border-bottom:1px solid var(--pk-line); }
+  .pc-foot{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; padding:0 16px; font:500 14px/20px Inter,sans-serif; color:var(--pk-mut); }
+  .pc-link{ all:unset; box-sizing:border-box; flex:none; min-height:44px; display:inline-flex; align-items:center; cursor:pointer; font:700 15px/20px Inter,sans-serif; color:var(--pk-ink); text-decoration:underline; text-underline-offset:4px; }
+  .pc-good{ display:flex; align-items:center; gap:12px; margin:16px; padding:12px 16px; border-radius:12px; background:var(--pk-grnbg); color:var(--pk-grn); font:700 16px/24px Inter,sans-serif; } .pc-pg .pc-good{ margin:0; }
+  .vs-ov.pc-ov{ align-items:stretch; }
+  .pc-pg{ width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; background:var(--pk-card); color:var(--pk-ink); }
+  .vs-ov.open .pc-pg{ animation:vsUp .22s cubic-bezier(.2,.8,.2,1); }
+  .pc-pg > .pk-band{ flex:none; padding:calc(12px + env(safe-area-inset-top, 0px)) 16px 12px 4px; gap:8px; }
+  .pc-pg .pk-id{ padding-left:4px; } .pc-pg .pk-id h3{ font-size:20px; line-height:28px; } .pc-pg .pk-cd b{ font-size:24px; line-height:28px; } .pc-pg .pk-id small{ font-size:14px; }
+  .pc-back{ all:unset; box-sizing:border-box; flex:none; width:44px; height:44px; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:#fff; }
+  .pc-scroll{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; box-sizing:border-box; padding:16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); display:flex; flex-direction:column; gap:24px; }
+  .pc-scroll > *{ flex:none; } .pc-top{ display:flex; flex-direction:column; gap:12px; }
+  .pc-fold{ all:unset; box-sizing:border-box; width:100%; min-height:48px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font:700 16px/24px Inter,sans-serif; color:var(--pk-ink); } .pc-fold[aria-expanded="true"] svg{ transform:rotate(180deg); }
+  .pc-days{ display:flex; flex-direction:column; gap:16px; padding-top:8px; }
+  @media (min-width:700px){ .vs-ov.pc-ov{ align-items:center; } .pc-pg{ width:560px; height:min(800px,88vh); border-radius:16px; overflow:hidden; } .pc-pg > .pk-band{ padding-top:12px; } }
+  @media (prefers-reduced-motion:reduce){ .vs-ov.open .pc-pg{ animation:none; } }
   .task-card.nt-changed{ box-shadow:inset 4px 0 0 #F0A21A; }
   .nt-tag{ display:inline-flex; align-self:flex-start; align-items:center; margin-left:7px; vertical-align:2px; font:800 10.5px Inter,system-ui,sans-serif; letter-spacing:.04em; padding:2px 7px; border-radius:6px; background:#F0A21A; color:#16191B; }
   .task-card.nt-flash{ animation:ntFlash 1.6s ease-out 2; }
@@ -1051,6 +1076,7 @@
 <script src="../js/core.js"></script>
 <script src="../js/readings.js"></script>
 <script src="../js/prepcarry.js"></script>
+<script src="../js/prepcard.js"></script>
 <script src="../js/reportform.js"></script>
 <script src="../js/farmkey.js"></script>
 <script src="../js/notify.js"></script>
@@ -2473,6 +2499,7 @@
         return n === mgr || n === mgr.split(' ')[0] || n.split(' ')[0] === mgr; };
       tasks = tasks.filter(tk=> !(tk.assignees.length && tk.assignees.every(isMgr)));
       crewShedPrep = Array.isArray(parsed.shedPrep) ? parsed.shedPrep : null;
+      crewPrepAfter = parsed.settings && Array.isArray(parsed.settings.prepAfter) ? parsed.settings.prepAfter : [];
       carryPrep(); applyPendingTicksOverlay(); carryPrep();   // yesterday's unfinished shed prep cards show today, even before ProdWise is opened
       if(parsed.settings){
         syncedDisplay = {
@@ -2577,7 +2604,7 @@
       else localStorage.removeItem(ticksStorageKey());
     }catch(e){}
   }
-  let crewShedPrep = null;
+  let crewShedPrep = null, crewPrepAfter = [];   // the shed prep checklists; the jobs that come after the chicks
   function carryPrep(){ try{ tasks = PrepCarry.run(tasks, dateKey(new Date()), crewShedPrep).tasks; }catch(e){ console.warn('Shed prep', e); } }
   function applyPendingTicksOverlay(){
     const who = loadTickWho();
@@ -2689,6 +2716,7 @@
     else { delete st.doneBy; delete st.doneAt; who[key] = null; }
     saveTickWho(who);
     pendingTicks.set(key, done ? 'done' : 'open'); savePendingTicks();
+    if(PrepCard.isCard(tk)){ if(done) PrepCard.hold(sid, ()=>{ if(!document.querySelector('.join-overlay.open')) renderAll(); }); else PrepCard.drop(sid); }
     if(PrepCarry.isLog(tk)){ carryPrep(); vsClose(); renderAll(); scheduleTickFlush(900); return; }   // unticked on a past day's record: it goes back on today's card
     const all = (tk.subs || []).every(x=> x.done);
     if(done && all && tk.status !== 'done'){ setTaskStatusLocal(tid, 'done'); return; }
@@ -2717,6 +2745,72 @@
       const st = a.find(x=> x.id === b.dataset.sid); if(st) setSubLocal(tk.id, st.id, !st.done); }));
     return box;
   }
+  // ---- Shed prep card and its page (2026-12-23, js/prepcard.js) ----
+  Object.assign(TRANSLATIONS.en, {"pkPrep": "Shed {s} prep", "pkLeft1": "1 job left", "pkLeftN": "{n} jobs left", "pkAll": "All done", "pkGood": "All jobs done. Good work!", "pkDay1": "1 day", "pkDayN": "{n} days", "pkToday": "Today", "pkCome": "chicks come", "pkTo": "to chicks, {d}", "pkSince": "since chicks came", "pkNoDate": "No chicks date yet", "pkComeOn": "Chicks come {d}", "pkCameOn": "Chicks came {d}", "pkLate1": "1 day late", "pkLateN": "{n} days late", "pkAfter": "After chicks", "pkBefH": "Before the chicks", "pkAftH": "After the chicks", "pkDone1": "Done before today, 1 job", "pkDoneN": "Done before today, {n} jobs", "pkOpen": "Open", "pkSee": "See all {n} jobs", "pkFew": "Show fewer", "pkYou": "For you", "pkYouAnd": "You and {x}", "pkFor": "For {x}", "pkBack": "Back", "pkRec1": "Shed {s} prep, 1 job done", "pkRecN": "Shed {s} prep, {n} jobs done", "pkUndo": "Untick a job that still needs doing. It goes back on the open card.", "pkTip": "The jobs not done yet move to the next day by themselves"});
+  Object.assign(TRANSLATIONS.es, {"pkPrep": "Preparar galpón {s}", "pkLeft1": "Falta 1 trabajo", "pkLeftN": "Faltan {n} trabajos", "pkAll": "Todo hecho", "pkGood": "Todo hecho. ¡Buen trabajo!", "pkDay1": "1 día", "pkDayN": "{n} días", "pkToday": "Hoy", "pkCome": "llegan los pollitos", "pkTo": "para los pollitos, {d}", "pkSince": "desde que llegaron", "pkNoDate": "Sin fecha de pollitos", "pkComeOn": "Los pollitos llegan el {d}", "pkCameOn": "Los pollitos llegaron el {d}", "pkLate1": "1 día tarde", "pkLateN": "{n} días tarde", "pkAfter": "Después", "pkBefH": "Antes de los pollitos", "pkAftH": "Después de los pollitos", "pkDone1": "Hecho antes de hoy, 1 trabajo", "pkDoneN": "Hecho antes de hoy, {n} trabajos", "pkOpen": "Abrir", "pkSee": "Ver los {n} trabajos", "pkFew": "Ver menos", "pkYou": "Para ti", "pkYouAnd": "Tú y {x}", "pkFor": "Para {x}", "pkBack": "Volver", "pkRec1": "Galpón {s}, 1 trabajo hecho", "pkRecN": "Galpón {s}, {n} trabajos hechos", "pkUndo": "Desmarca un trabajo que aún falta. Vuelve a la tarjeta abierta.", "pkTip": "Los trabajos sin hacer pasan solos al día siguiente"});
+  Object.assign(TRANSLATIONS.tl, {"pkPrep": "Paghahanda ng Shed {s}", "pkLeft1": "1 gawain pa", "pkLeftN": "{n} gawain pa", "pkAll": "Tapos na lahat", "pkGood": "Tapos na lahat. Magaling!", "pkDay1": "1 araw", "pkDayN": "{n} araw", "pkToday": "Ngayon", "pkCome": "dating ng sisiw", "pkTo": "bago ang sisiw, {d}", "pkSince": "mula nang dumating", "pkNoDate": "Wala pang petsa ng sisiw", "pkComeOn": "Darating ang sisiw: {d}", "pkCameOn": "Dumating ang sisiw: {d}", "pkLate1": "1 araw nang late", "pkLateN": "{n} araw nang late", "pkAfter": "Pagkatapos", "pkBefH": "Bago dumating ang sisiw", "pkAftH": "Pagdating ng sisiw", "pkDone1": "Tapos bago ngayon, 1 gawain", "pkDoneN": "Tapos bago ngayon, {n} gawain", "pkOpen": "Buksan", "pkSee": "Tingnan lahat, {n} gawain", "pkFew": "Bawasan", "pkYou": "Para sa iyo", "pkYouAnd": "Ikaw at si {x}", "pkFor": "Para kay {x}", "pkBack": "Bumalik", "pkRec1": "Shed {s}, 1 gawain tapos", "pkRecN": "Shed {s}, {n} gawain tapos", "pkUndo": "Alisin ang tsek ng gawaing hindi pa tapos. Babalik ito sa bukas na card.", "pkTip": "Kusang lilipat sa susunod na araw ang mga hindi pa tapos"});
+  Object.assign(TRANSLATIONS.id, {"pkPrep": "Persiapan kandang {s}", "pkLeft1": "Sisa 1 tugas", "pkLeftN": "Sisa {n} tugas", "pkAll": "Semua selesai", "pkGood": "Semua selesai. Kerja bagus!", "pkDay1": "1 hari", "pkDayN": "{n} hari", "pkToday": "Hari ini", "pkCome": "anak ayam datang", "pkTo": "ke anak ayam, {d}", "pkSince": "sejak anak ayam datang", "pkNoDate": "Belum ada tanggal", "pkComeOn": "Anak ayam datang {d}", "pkCameOn": "Anak ayam sudah datang {d}", "pkLate1": "Terlambat 1 hari", "pkLateN": "Terlambat {n} hari", "pkAfter": "Sesudahnya", "pkBefH": "Sebelum anak ayam datang", "pkAftH": "Setelah anak ayam datang", "pkDone1": "Selesai sebelumnya, 1 tugas", "pkDoneN": "Selesai sebelumnya, {n} tugas", "pkOpen": "Buka", "pkSee": "Lihat semua {n} tugas", "pkFew": "Lebih sedikit", "pkYou": "Untuk Anda", "pkYouAnd": "Anda dan {x}", "pkFor": "Untuk {x}", "pkBack": "Kembali", "pkRec1": "Kandang {s}, 1 tugas selesai", "pkRecN": "Kandang {s}, {n} tugas selesai", "pkUndo": "Hapus centang tugas yang belum selesai. Tugas kembali ke kartu yang terbuka.", "pkTip": "Tugas yang belum selesai pindah sendiri ke hari berikutnya"});
+  const pkT = (k, o)=> Object.entries(o || {}).reduce((s, [a, b])=> s.replace('{' + a + '}', b), t(k));
+  const pkN = (k, n, o)=> pkT(k + (n === 1 ? '1' : 'N'), Object.assign({ n }, o));
+  const pkDate = (k, o)=>{ try{ return toDateObj(k).toLocaleDateString({ es:'es', tl:'fil', id:'id' }[settings.lang] || 'en-GB', o); }catch(e){ return k; } };
+  const pkList = tk=> (crewShedPrep || []).find(c=> c.id === tk.prep.cid) || null;
+  const pkDays = c=> c && c.nextPlacement ? Math.round((toDateObj(c.nextPlacement) - toDateObj(dateKey(new Date()))) / 86400000) : null;
+  function pkCd(c){
+    const n = pkDays(c); if(n == null) return { big:'', small: t('pkNoDate') };
+    return n === 0 ? { big: t('pkToday'), small: t('pkCome') } : { big: pkN('pkDay', Math.abs(n)), small: n > 0 ? pkT('pkTo', { d: pkDate(c.nextPlacement, { day:'numeric', month:'short' }) }) : t('pkSince') };
+  }
+  function pkLate(tk, c){
+    const l = PrepCarry.late(tk); if(!l) return '';
+    const n = pkDays(c), red = n != null && n <= 2 && (tk.subs || []).some(x=> !x.done && !PrepCard.isAfter(c, x, crewPrepAfter));
+    return PrepCard.late(pkN('pkLate', l.days), red, prepLateText(tk) + '. ' + t('pkTip'));
+  }
+  function pkWho(tk){
+    const a = (tk.assignees || []).filter(Boolean), me = myName(), mine = n=>{ const x = n.trim().toLowerCase(); return !!me && (x === me || x === me.split(' ')[0]); };
+    const rest = a.filter(n=> !mine(n)).join(', '); return !a.length ? '' : a.some(mine) ? (rest ? pkT('pkYouAnd', { x: rest }) : t('pkYou')) : pkT('pkFor', { x: rest });
+  }
+  const pkNote = tk=>{ const n = [tk.notes, tk.prepNote].filter(Boolean).join('\n'); return n ? `<div class="pc-note">${PrepCard.I.note}<span>${escapeHtml(n)}</span></div>` : ''; };
+  const pkRow = (tk, c, x, after, attr)=> `<div class="pc-job">${PrepCard.row(x, { attr:`${attr}="${PrepCard.esc(x.id)}"`, right:true, mh:60, fs:17, bs:32, after: after && PrepCard.isAfter(c, x, crewPrepAfter) ? t('pkAfter') : '', sub:[PrepCard.twin(tk, x), x.note, !after && x.done && x.doneBy ? x.doneBy : ''] })}</div>`;
+  const pkRecTitle = (tk, n)=> pkN('pkRec', n, { s: tk.prep.shed });
+  const pkWide = new Set();   // cards showing every job
+  function buildPrepCard(tk){
+    const P = PrepCard, c = pkList(tk), p = P.count(tasks, tk), sh = tk.prep.shed, done = tk.status === 'done', today = tk.date === dateKey(new Date());
+    const card = document.createElement('div'); card.className = 'task-card pk' + (done ? ' done' : ''); card.dataset.id = tk.id;
+    if(done && !(today && !PrepCarry.isLog(tk))){
+      const d = tk.doneAt ? new Date(tk.doneAt) : null;
+      card.innerHTML = `<button type="button" class="pk-open" title="${escapeHtml(t('pkOpen'))}">${P.rec(pkRecTitle(tk, p.total), [tk.doneBy, d && !isNaN(d) ? d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true }) : ''].filter(Boolean).join(', '))}</button>`;
+    } else {
+      const nk = ntChanged.get(tk.id), list = P.onCard(tk, x=> P.isAfter(c, x, crewPrepAfter)), all = pkWide.has(tk.id), show = today && !done ? (all ? list : list.slice(0, 3)) : [], more = today && list.length > 3;
+      if(nk) card.classList.add('nt-changed');
+      card.innerHTML = `<button type="button" class="pk-open" title="${escapeHtml(t('pkOpen'))}">${P.band({ no: sh, title: pkT('pkPrep', { s: sh }), sub: t('vsOf').replace('{d}', p.done).replace('{n}', p.total), cd: pkCd(c), tag: nk ? `<span class="nt-tag">${escapeHtml(t(nk === 'new' ? 'ntTagNew' : 'ntTagMoved'))}</span>` : '' })}</button>
+        <div class="pc-head"><div class="pc-line"><h4>${escapeHtml(done ? t('pkAll') : pkN('pkLeft', p.left))}</h4>${pkLate(tk, c)}</div>${P.segs(p.done, p.total, t('vsOf').replace('{d}', p.done).replace('{n}', p.total), 10)}${done ? '' : pkNote(tk)}</div>
+        ${done ? `<div class="pc-good">${P.I.check}<span>${escapeHtml(t('pkGood'))}</span></div>` : `${show.length ? `<div class="pc-jobs">${show.map(x=> pkRow(tk, c, x, true, 'data-pk-tick')).join('')}</div>` : ''}${RD.has(tk) ? `<div class="pc-jobs">${RD.cardHtml(tasks, tk)}</div>` : ''}
+        <div class="pc-foot"><span>${escapeHtml(pkWho(tk))}</span><button type="button" class="pc-link"${more ? ` data-pk-wide aria-expanded="${all}"` : ''}>${escapeHtml(more ? (all ? t('pkFew') : pkT('pkSee', { n: list.length })) : t('pkOpen'))}</button></div>`}`;
+    }
+    card.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      if(e.target.closest('[data-pk-wide]')){ if(pkWide.has(tk.id)) pkWide.delete(tk.id); else pkWide.add(tk.id); renderAll(); return; }
+      const b = e.target.closest('[data-pk-tick]'); if(!b){ vsOpen(tk.id); return; }
+      const now = Date.now(); if(now - (vsOpen.last || 0) < 350) return; vsOpen.last = now;
+      if(!ghPath){ showToast(t('connectToSave'), true); return; }
+      const st = (tk.subs || []).find(x=> x.id === b.dataset.pkTick); if(st) setSubLocal(tk.id, st.id, !st.done);
+    });
+    return card;
+  }
+  let pkFold = false;
+  function vsRenderPrep(ov, tk){
+    const P = PrepCard, c = pkList(tk), p = P.count(tasks, tk), log = PrepCarry.isLog(tk), done = tk.status === 'done', sh = tk.prep.shed, n = pkDays(c), old = ov.querySelector('.pc-scroll'), top = old ? old.scrollTop : 0;
+    const ae = document.activeElement, foc = ae && ov.contains(ae) && ae.dataset.vsTick;
+    const cd = log || n == null ? null : n === 0 ? { big: t('pkToday'), small: t('pkCome') } : pkCd(c);
+    const sub = log ? pkDate(tk.date, { weekday:'long', day:'numeric', month:'short' }) : n == null ? t('pkNoDate') : pkT(n < 0 ? 'pkCameOn' : 'pkComeOn', { d: pkDate(c.nextPlacement, Math.abs(n) < 7 ? { weekday:'long' } : { weekday:'short', day:'numeric', month:'short' }) });
+    const subs = tk.subs || [], aft = subs.filter(x=> P.isAfter(c, x, crewPrepAfter)), bef = subs.filter(x=> !aft.includes(x)), days = log ? [] : P.days(tasks, tk);
+    const grp = (h, L, two)=> L.length ? `<div>${two ? `<h4 class="pk-gh">${escapeHtml(t(h))}</h4>` : ''}${L.map(x=> pkRow(tk, c, x, false, 'data-vs-tick')).join('')}</div>` : '';
+    ov.innerHTML = `<div class="pc-pg pk">${P.band({ no: sh, size:48, h3:true, title: pkT('pkPrep', { s: sh }), sub, cd: cd && cd.big ? cd : null, lead:`<button type="button" class="pc-back" data-vs-close aria-label="${escapeHtml(t('pkBack'))}" title="${escapeHtml(t('pkBack'))}">${P.I.back}</button>` })}
+      <div class="pc-scroll"><div class="pc-top">${log ? `<div class="pc-note"><span>${escapeHtml(t('pkUndo'))}</span></div>` : `<div class="pc-line"><h4>${escapeHtml(p.left ? pkN('pkLeft', p.left) : t('pkAll'))}</h4>${pkLate(tk, c)}</div>${P.segs(p.done, p.total, t('vsOf').replace('{d}', p.done).replace('{n}', p.total), 10)}${done ? `<div class="pc-good">${P.I.check}<span>${escapeHtml(t('pkGood'))}</span></div>` : ''}${pkNote(tk)}`}</div>
+      ${RD.has(tk) ? RD.fieldsHtml(tasks, tk) : ''}${grp('pkBefH', bef, aft.length)}${grp('pkAftH', aft, true)}
+      ${days.length ? `<div><button type="button" class="pc-fold" data-pk-fold aria-expanded="${pkFold}"><span>${escapeHtml(pkN('pkDone', p.earlier))}</span>${P.I.down}</button>${pkFold ? `<div class="pc-days">${days.map(d=> P.day(pkDate(d.date, { weekday:'long', day:'numeric', month:'short' }), d.subs)).join('')}</div>` : ''}</div>` : ''}</div></div>`;
+    ov.querySelector('.pc-scroll').scrollTop = top;
+    if(foc){ const b = [...ov.querySelectorAll('[data-vs-tick]')].find(z=> z.dataset.vsTick === foc); if(b) b.focus({ preventScroll:true }); }
+  }
   // ---- The steps window (2026-10-28) ----
   Object.assign(TRANSLATIONS.en, { vsTapOpen:'tap to open', vsAllDone:'All steps done', vsSteps:'Steps', vsOf:'{d} of {n} done', vsDoneNote:'All steps done — the task is ticked off.' });
   Object.assign(TRANSLATIONS.es, { vsTapOpen:'toca para abrir', vsAllDone:'Todos los pasos hechos', vsSteps:'Pasos', vsOf:'{d} de {n} hechos', vsDoneNote:'Todos los pasos hechos — la tarea queda marcada.' });
@@ -2730,13 +2824,14 @@
   }
   let vsId = null;
   function vsOpen(id){
-    vsId = id;
+    vsId = id; pkFold = false;
     let ov = $('#vsSheet');
     if(!ov){
       ov = document.createElement('div'); ov.id = 'vsSheet'; ov.className = 'vs-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
       document.body.appendChild(ov);
       ov.addEventListener('click', (e)=>{
         if(e.target === ov || e.target.closest('[data-vs-close]')){ vsClose(); return; }
+        if(e.target.closest('[data-pk-fold]')){ pkFold = !pkFold; vsRender(true); return; }
         const dn = e.target.closest('[data-vs-done]');
         if(dn){ if(!ghPath){ showToast(t('connectToSave'), true); return; } const tk = tasks.find(x=> x.id === vsId); if(tk){ toggleTaskDoneInViewer(tk.id); vsRender(true); } return; }
         const b = e.target.closest('[data-vs-tick]'); if(!b) return;
@@ -2759,6 +2854,8 @@
     const tk = tasks.find(x=> x.id === vsId); if(!tk || (!(tk.subs || []).length && !RD.has(tk))){ vsClose(); return; }
     // typing a reading: leave the boxes alone (keyboard stays up), just refresh the hints
     if(!arguments[0] && ov.contains(document.activeElement) && document.activeElement.classList.contains('trd-in')){ RD.refresh(ov, tasks, tk); vsDoneBtn(tk); return; }
+    ov.classList.toggle('pc-ov', PrepCard.isCard(tk));
+    if(PrepCard.isCard(tk)){ vsRenderPrep(ov, tk); return; }
     if(!(tk.subs || []).length){ vsRenderReads(ov, tk); return; }
     const a = subsShown(tk.subs), er = PrepCarry.earlier(tasks, tk), d = a.filter(x=> x.done).length + er, tot = a.length + er, all = tk.status === 'done';
     const keep = ov.querySelector('.vs-list') ? ov.querySelector('.vs-list').scrollTop : 0;
@@ -3152,6 +3249,7 @@
   }
   function buildReadOnlyTaskCard(tk){
     if(tk.__maintEntry) return buildMaintEntryCard(tk);
+    if(PrepCard.isCard(tk) && (tk.subs || []).length) return buildPrepCard(tk);
     const card=document.createElement('div');
     const isHighPriority = tk.priority === 'high' && tk.status!=='done';
     card.className='task-card'+(tk.status==='done'?' done':'')+(isHighPriority?' high-priority':'')+(tk.notes?' has-note':'')+(tk.notes&&openNotes.has(tk.id)?' note-open':'');

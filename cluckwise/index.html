@@ -23,6 +23,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 <script src="../js/notify.js"></script>
 <script src="../js/readings.js"></script>
 <script src="../js/prepcarry.js"></script>
+<script src="../js/prepcard.js"></script>
 <script src="../js/reportform.js"></script>
 <script src="../js/plumo-face.js"></script>
 <script src="guide2.js"></script>
@@ -4809,48 +4810,60 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   body.theme-dark .psg-left{ color:#FF9C8A; } body.theme-dark .psg-clear{ color:#6FD8C3; }
   .psg-foot .btn-app{ width:auto; height:44px; padding:0 18px; }
   .psg-foot .btn-app[disabled]{ opacity:.45; cursor:not-allowed; }
-  /* Countdown card: the opposite colour of every other card (navy-ink on light, amber on dark) */
-  body #calendarWrap .kanban-column .kcard.kprep{ --ink:#F4F2EA; --muted:#A9B3C0; --surface:#222D3D; --line:#344155; --kpc-acc:#FFC56B; --kpc-track:#2C3747;
-    background:#17202D; color:#F4F2EA; border:0; box-shadow:0 12px 26px rgba(240,162,26,.22), 0 1px 2px rgba(22,25,27,.2); }
-  body.theme-dark #calendarWrap .kanban-column .kcard.kprep{ --ink:#1B1405; --muted:#5A3D07; --surface:#F7B643; --line:#C98410; --kpc-acc:#1B1405; --kpc-track:#C98410;
-    background:#F0A21A; color:#1B1405; box-shadow:0 12px 26px rgba(240,162,26,.18); }
-  body #calendarWrap .kanban-column .kcard.kprep.late{ box-shadow:0 0 0 2.5px #E5533F, 0 12px 26px rgba(229,83,63,.25); }
-  body #calendarWrap .kcard.kprep .kstrip{ display:none; }
-  body #calendarWrap .kcard.kprep .kc-name{ display:none; }
-  body #calendarWrap .kcard.kprep .btn-copy, body #calendarWrap .kcard.kprep .btn-duplicate{ display:none; }
-  body #calendarWrap .kcard.kprep .task-menu-btn{ background:rgba(255,255,255,.08); color:var(--ink); }
-  body.theme-dark #calendarWrap .kcard.kprep .task-menu-btn{ background:rgba(0,0,0,.10); }
-  body #calendarWrap .kcard.kprep .task-menu-popup{ --ink:#16191B; --muted:#5D655F; --surface:#fff; --line:#E3E1D8; color:#16191B; }
-  body.theme-dark #calendarWrap .kcard.kprep .task-menu-popup{ --ink:#EEF2F8; --muted:#9DA9BD; --surface:#15213A; --line:#26334D; color:#EEF2F8; }
-  .kpc-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; width:100%; }
-  .kpc-id{ display:flex; flex-direction:column; gap:3px; min-width:0; }
-  .kpc-k{ display:inline-flex; align-items:center; gap:6px; font:800 10px Inter,sans-serif; letter-spacing:.1em; text-transform:uppercase; color:var(--kpc-acc); }
-  .kpc-k svg{ width:13px; height:13px; }
-  .kpc-id b{ font:800 20px/1.1 Sora,Inter,sans-serif; color:var(--ink); }
-  .kpc-cd{ display:flex; flex-direction:column; align-items:flex-end; gap:2px; text-align:right; }
-  .kpc-cd b{ font:800 26px/1 Sora,Inter,sans-serif; color:var(--kpc-acc); white-space:nowrap; }
-  .kpc-cd span{ font:600 11px Inter,sans-serif; color:var(--muted); white-space:nowrap; }
-  .kpc-bar{ height:8px; border-radius:4px; background:var(--kpc-track); overflow:hidden; }
-  .kpc-bar i{ display:block; height:100%; background:var(--kpc-acc); border-radius:4px; }
-  .kpc-late{ align-self:flex-start; padding:4px 10px; border-radius:8px; background:#FFC56B; color:#1B1405; font:700 12px/16px Inter,sans-serif; } .kpc-late.red{ background:#C62828; color:#fff; }
-  body.theme-dark #calendarWrap .kcard.kprep .kpc-late:not(.red){ background:#1B1405; color:#FFC56B; }
-  #calendarWrap .day-cell .kpc-late, .calendar-grid .kpc-late{ display:none; } .task-body .kpc-late, .dm-tags .kpc-late, #detailChips .kpc-late{ margin-top:4px; }
-  .dt-earlier{ margin:0 0 8px; font:500 13px/20px Inter,sans-serif; color:var(--muted); }
-  .kpc-cols{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-  .kpc-cols > div{ display:flex; flex-direction:column; gap:4px; min-width:0; }
-  .kpc-cols small{ font:700 10px Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
-  .kpc-cols span{ font:600 12.5px/1.3 Inter,sans-serif; color:var(--ink); overflow-wrap:anywhere; }
-  .kpc-cols em{ font:600 11.5px Inter,sans-serif; font-style:normal; color:var(--muted); }
-  body #calendarWrap .kcard.kprep .tsubs.k{ padding-left:0; }
+  /* Shed prep card (2026-12-23, look shared with the Crew app: js/prepcard.js): a dark band with the shed and the days to
+     chicks, one block per job, the next jobs to tick on today's card, and who does it */
+  body #calendarWrap .kanban-column .kcard.pk{ padding:0; gap:0; border:1px solid var(--pk-line); border-radius:16px; background:var(--pk-card); color:var(--pk-ink); overflow:hidden; box-shadow:0 1px 2px rgba(20,25,30,.06), 0 4px 16px rgba(20,25,30,.06); container-type:inline-size; }
+  body #calendarWrap .kanban-column .kcard.pk:hover{ box-shadow:0 4px 16px rgba(20,25,30,.16); }
+  body #calendarWrap .kanban-column .kcard.pk.done{ border-style:solid; box-shadow:none; padding:0; }
+  .pk-open{ all:unset; box-sizing:border-box; display:block; width:100%; cursor:pointer; }
+  .pk-sum{ display:flex; flex-direction:column; gap:8px; padding:12px 16px 8px; }
+  .pk-line{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 8px; min-height:28px; font:700 14px/20px Inter,sans-serif; color:var(--pk-ink); }
+  .pk-jobs{ margin:0 16px; padding:4px 0; border-top:1px solid var(--pk-line); }
+  .pk-more{ all:unset; box-sizing:border-box; display:flex; align-items:center; width:100%; min-height:40px; padding-left:36px; cursor:pointer; font:700 14px/20px Inter,sans-serif; color:var(--pk-mut); }
+  .pk-more:hover{ color:var(--pk-ink); text-decoration:underline; text-underline-offset:4px; }
+  .pk-foot{ margin:0 16px; padding:4px 0; border-top:1px solid var(--pk-line); display:flex; align-items:center; gap:8px; min-height:44px; }
+  .pk-foot > span:nth-last-child(2){ flex:1; min-width:0; }
+  .pk-avs{ display:flex; gap:4px; flex:none; }
+  .pk-avs i{ width:28px; height:28px; box-sizing:border-box; border-radius:14px; background:var(--pk-soft); border:1px solid var(--pk-line); display:flex; align-items:center; justify-content:center; font:700 13px/16px Inter,sans-serif; font-style:normal; color:var(--pk-ink); }
+  .pk-who{ font:500 14px/20px Inter,sans-serif; color:var(--pk-mut); overflow-wrap:anywhere; }
+  .pk-nt{ flex:none; color:var(--pk-mut); } .pk-nt svg{ width:20px; height:20px; }
+  body #calendarWrap .kcard.pk .task-menu-btn{ width:40px; height:40px; margin:0 -10px 0 0; border:0; border-radius:8px; opacity:1; background:none; color:var(--pk-mut); display:flex; align-items:center; justify-content:center; }
+  body #calendarWrap .kcard.pk .task-menu-btn:hover, body #calendarWrap .kcard.pk.menu-open .task-menu-btn{ background:var(--pk-soft); color:var(--pk-ink); }
+  body #calendarWrap .kcard.pk .task-menu-btn svg{ width:20px; height:20px; }
+  body #calendarWrap .kcard.pk.kprec .pk-top{ display:flex; align-items:center; padding-right:16px; }
+  @container (max-width:240px){ .pk-band{ padding:12px; gap:8px; flex-wrap:wrap; } .pk-band .pk-cd{ width:100%; display:flex; align-items:baseline; gap:8px; text-align:left; } .pk-sum{ padding:12px 12px 8px; } .pk-jobs, .pk-foot{ margin:0 12px; } .pk-rec{ padding:12px; } }
+  /* the late label on the List and in the day window */
+  .kpc-late{ align-self:flex-start; padding:4px 10px; border-radius:8px; background:#FFE9BF; color:#6B4200; font:700 12px/16px Inter,sans-serif; } .kpc-late.red{ background:#C62828; color:#fff; }
+  body.theme-dark .kpc-late:not(.red){ background:#4A3510; color:#FFD58F; }
+  #calendarWrap .day-cell .kpc-late, .calendar-grid .kpc-late{ display:none; } .task-body .kpc-late, .dm-tags .kpc-late{ margin-top:4px; }
 
-  /* Prep card folds: open on hover, or kept open by a click (2026-11-11) */
-  body #calendarWrap .kcard.kprep{ cursor:pointer; }
-  body #calendarWrap .kcard.kprep .kpc-cols, body #calendarWrap .kcard.kprep .kc-foot{ transition:opacity .18s ease; }
-  body #calendarWrap .kcard.kprep:not(.kpc-open):not(:hover):not(:focus-within) .kpc-cols,
-  body #calendarWrap .kcard.kprep:not(.kpc-open):not(:hover):not(:focus-within) .kc-foot,
-  body #calendarWrap .kcard.kprep:not(.kpc-open):not(:hover):not(:focus-within) .tsubs{ display:none; }
-  body #calendarWrap .kcard.kprep.kpc-open{ outline:2px solid var(--kpc-acc); outline-offset:-2px; }
-  @media (hover:none){ body #calendarWrap .kcard.kprep:not(.kpc-open):hover .kpc-cols, body #calendarWrap .kcard.kprep:not(.kpc-open):hover .kc-foot{ display:none; } }
+  /* the prep card opened: the jobs on the left, who / day / note and the days already done on the right */
+  #taskDetailModal.is-prep{ padding-left:0; border-radius:16px; }
+  #taskDetailModal.is-prep::before, #taskDetailModal.is-prep .detail-head, #taskDetailModal.is-prep .dchips, #taskDetailModal.is-prep .detail-actions{ display:none; }
+  #taskDetailModal.is-prep .detail-body > *:not(#detailReads){ display:none !important; }
+  #taskDetailModal.is-prep .detail-body{ flex:none; max-height:35%; padding:0 24px; }
+  #taskDetailModal.is-prep:not(.has-rd) .detail-body{ display:none; }
+  #detailPrep[hidden]{ display:none; }
+  #detailPrep{ display:flex; flex-direction:column; min-height:0; flex:1 1 auto; background:var(--pk-card); color:var(--pk-ink); }
+  #detailPrep .pk-band{ flex:none; padding:16px 12px 16px 24px; gap:16px; }
+  #detailPrep .pk-id h3{ font-size:24px; line-height:32px; } #detailPrep .pk-cd b{ font-size:28px; line-height:32px; }
+  #detailPrep .pk-id small, #detailPrep .pk-cd small{ font-size:14px; }
+  .dp-x{ all:unset; box-sizing:border-box; flex:none; width:44px; height:44px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; color:#fff; } .dp-x:hover{ background:rgba(255,255,255,.12); }
+  .dp-cols{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dp-cols.one{ grid-template-columns:minmax(0,1fr); }
+  .dp-l, .dp-r{ padding:24px; display:flex; flex-direction:column; gap:24px; min-width:0; box-sizing:border-box; } .dp-r{ background:var(--pk-bg); }
+  .dp-sum{ display:flex; flex-direction:column; gap:8px; } .dp-sum .pk-line{ font:700 18px/24px Sora,Inter,sans-serif; }
+  .dp-job{ display:flex; align-items:center; border-bottom:1px solid var(--pk-line); }
+  .dp-del{ all:unset; box-sizing:border-box; flex:none; width:40px; height:40px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--pk-mut); opacity:.6; } .dp-del svg{ width:16px; height:16px; } .dp-del:hover{ opacity:1; background:var(--pk-soft); }
+  .dp-add{ display:flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px dashed var(--pk-box); border-radius:8px; color:var(--pk-mut); cursor:text; } .dp-add svg{ width:20px; height:20px; }
+  .dp-add input{ flex:1; min-width:0; height:42px; border:0; padding:0; background:transparent; color:var(--pk-ink); font:500 16px/24px Inter,sans-serif; outline:none; } .dp-add input::placeholder{ color:var(--pk-mut); opacity:1; } .dp-add:focus-within{ border-style:solid; border-color:#F0A21A; }
+  .dp-fact{ display:flex; align-items:center; gap:12px; min-height:56px; padding:4px 0; box-sizing:border-box; border-bottom:1px solid var(--pk-line); } .dp-fact > svg{ width:20px; height:20px; color:var(--pk-mut); }
+  .dp-fact > span{ flex:1; min-width:0; } .dp-fact small{ display:block; font:500 13px/20px Inter,sans-serif; color:var(--pk-mut); } .dp-fact b{ display:block; font:700 15px/20px Inter,sans-serif; color:var(--pk-ink); overflow-wrap:anywhere; white-space:pre-line; }
+  .dp-btn{ all:unset; box-sizing:border-box; flex:none; min-height:40px; padding:0 12px; border:1px solid var(--pk-box); border-radius:8px; cursor:pointer; display:flex; align-items:center; font:700 14px/20px Inter,sans-serif; color:var(--pk-ink); } .dp-btn:hover{ background:var(--pk-soft); }
+  .dp-done{ display:flex; flex-direction:column; gap:16px; } .dp-done h4{ margin:0; font:700 16px/24px Sora,Inter,sans-serif; color:var(--pk-ink); }
+  .dp-hint{ margin:0; font:500 14px/20px Inter,sans-serif; color:var(--pk-mut); }
+  @media (min-width:761px){ #taskDetailModal.is-prep{ width:960px; max-width:92vw; } #taskDetailModal.is-prep.is-log{ width:560px; } }
+  @media (max-width:760px){ #taskDetailModal.is-prep{ border-radius:0; } .dp-cols{ grid-template-columns:minmax(0,1fr); align-content:start; } .dp-l, .dp-r{ padding:16px; } #detailPrep .pk-band{ padding:12px 4px 12px 16px; gap:12px; } #detailPrep .pk-id h3{ font-size:20px; line-height:28px; } #detailPrep .pk-cd b{ font-size:24px; line-height:28px; } }
   /* Weigh-in cards: their own blue */
   body #calendarWrap .kanban-column .kcard.kweigh:not(.done){ background:#EAF1FE; border:1.5px solid #7EA6EC; box-shadow:0 8px 20px rgba(47,111,219,.14); }
   body.theme-dark #calendarWrap .kanban-column .kcard.kweigh:not(.done){ background:#17284A; border-color:#3F6CC4; box-shadow:0 8px 20px rgba(0,0,0,.3); }
@@ -5732,6 +5745,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 </div>
 
 <div class="form-modal detail-modal" id="taskDetailModal">
+  <div class="pk" id="detailPrep" hidden></div>
   <div class="detail-head">
     <span class="dicon" id="detailIcon"></span>
     <div class="dnamewrap"><div class="dname" id="detailName"></div><div class="dwhen" id="detailWhen"></div></div>
@@ -7180,6 +7194,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     st.done = !st.done;
     if(st.done){ st.doneBy = managerName() || 'Manager'; st.doneAt = new Date().toISOString(); } else { delete st.doneBy; delete st.doneAt; }
     addHistory(st.done ? 'Step done' : 'Step reopened', `${taskLabel(t)} · ${st.t}`);
+    if(PrepCard.isCard(t)){ if(st.done) PrepCard.hold(st.id, ()=>{ const ae = document.activeElement; if(!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !activeMenuPopup && !BODY.querySelector('.sortable-drag')) renderAll(); }); else PrepCard.drop(st.id); }
     if(st.prepUid && typeof reconcileShedPrep === 'function') reconcileShedPrep();
     if(PrepCarry.isLog(t)){ reconcileShedPrep(); persist(); renderAll(); if(detailTaskId === t.id && $('#taskDetailModal').classList.contains('open')) closeOverlays(); if(!st.done) showToast(`"${st.t}" is back on today's card.`); return; }   // a finished day's record: the job went back to the open card
     const p = subProgress(t);
@@ -8796,7 +8811,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       <div class="mv-grid">${days.map((k, i)=> `<button type="button" class="mv-day${t.date === k ? ' on' : ''}" data-mv="${k}"${t.date === k ? ' disabled aria-current="date" title="It is on this day now"' : ''}>${escapeHtml(lab(k, i))}</button>`).join('')}</div>
       <label class="mv-pick"><span>Other date</span><input type="date" value="${escapeHtmlAttr(t.date || today)}"></label>
       ${t.date ? '<button type="button" class="task-menu-item mv-bl" data-mv="backlog">No day yet (Backlog)</button>' : ''}`;
-    const go = k=>{ if(!k) return; closeAllTaskMenus(); moveTask(id, k); };
+    const go = k=>{ if(!k) return; closeAllTaskMenus(); moveTask(id, k); const m = $('#taskDetailModal'); if(m.classList.contains('open') && m.classList.contains('is-prep') && detailTaskId === id) openTaskDetailModal(id); };
     pop.addEventListener('click', (e)=>{ e.stopPropagation(); const b = e.target.closest('[data-mv]'); if(b && !b.disabled) go(b.dataset.mv); });
     pop.querySelector('.mv-pick input').addEventListener('change', (e)=>{ if(e.target.value && e.target.value !== t.date) go(e.target.value); });
     closeAllTaskMenus();
@@ -11068,24 +11083,57 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const isA = x=>{ const u = x.prepUid && prepUnit(c, x.prepUid), sec = u && prepNoteSecOf(c, u); return !!(u && sec && prepIsAfter(sec, u)); };
     return { p, n, bef: open.filter(x=> !isA(x)), aft: open.filter(isA) };
   }
-  function kPrepTopHtml(task, c){
-    const { n } = kPrepParts(task, c), d = c.nextPlacement ? toDateObj(c.nextPlacement).toLocaleDateString('en-GB', { weekday:'short', day:'numeric' }) : '';
-    const big = n == null ? '—' : n > 0 ? n + ' d' : n === 0 ? 'Today' : 'In';
-    const sub = n == null ? 'no chicks date yet' : n > 0 ? 'to chicks · ' + d : n === 0 ? 'chicks arrive' : 'chicks in ' + (-n) + ' d';
-    return `<div class="kpc-top" data-t="Shed ${escapeHtmlAttr(c.shed)} preparation — the shed's one prep card"><div class="kpc-id"><span class="kpc-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 3l-8.5 8.5"/><path d="M10 12c-3 0-5 2-5 5v4h4c3 0 5-2 5-5z"/></svg>Shed prep</span><b>Shed ${escapeHtml(c.shed)}</b></div><div class="kpc-cd"><b>${escapeHtml(big)}</b><span>${escapeHtml(sub)}</span></div></div>`;
+  // ── Shed prep card (2026-12-23, pieces shared with the Crew app in js/prepcard.js) ──
+  function kPrepCd(c){
+    const n = c ? prepDaysTo(c.nextPlacement) : null, d = c && c.nextPlacement ? toDateObj(c.nextPlacement).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : '';
+    if(n == null) return { big:'', small:'No chicks date yet' };
+    return n === 0 ? { big:'Today', small:'chicks come' } : { big: `${Math.abs(n)} day${Math.abs(n) === 1 ? '' : 's'}`, small: n > 0 ? 'to chicks, ' + d : 'since chicks came' };
   }
-  function kPrepBodyHtml(task, c){
-    const { p, bef, aft } = kPrepParts(task, c), pct = p.total ? Math.round(p.done / p.total * 100) : 0;
-    const li = L=> L.slice(0, 3).map(x=> `<span>${escapeHtml(x.t)}</span>`).join('') + (L.length > 3 ? `<em>+${L.length - 3} more</em>` : '');
-    return `<div class="kpc-bar" role="img" aria-label="${p.done} of ${p.total} steps done"><i style="width:${pct}%"></i></div>${prepLateHtml(task)}
-      ${bef.length || aft.length ? `<div class="kpc-cols">${bef.length ? `<div><small>Before chicks</small>${li(bef)}</div>` : ''}${aft.length ? `<div><small>After chicks</small>${li(aft)}</div>` : ''}</div>` : ''}`;
+  function kPrepLate(t, c){
+    const l = PrepCarry.late(t); if(!l) return '';
+    const n = c ? prepDaysTo(c.nextPlacement) : null, red = n != null && n <= 2 && kPrepParts(t, c).bef.length > 0;
+    return PrepCard.late(`${l.days} day${l.days === 1 ? '' : 's'} late`, red, `Planned ${prepFmt(l.plan)}. The jobs not done yet move to the next day by themselves.`);
+  }
+  const kPrepAfter = (c, x)=> PrepCard.isAfter(c, x, settings.prepAfter);
+  const kPrepRow = (t, x, o)=> PrepCard.row(x, Object.assign({ attr:`data-sub-tick="${escapeHtmlAttr(t.id + '|' + x.id)}"`, tip: x.done ? 'Untick this job' : 'Tick this job as done', mh:44, fs:15, bs:24 }, o));
+  function kPrepWhen(t){ const d = t.doneAt ? new Date(t.doneAt) : null; return [t.doneBy, d && !isNaN(d) ? fmt12(d) : ''].filter(Boolean).join(', '); }
+  function kPrepCardHtml(task){
+    const P = PrepCard, c = prepFind(task.prep.cid), p = P.count(tasks, task), sh = task.prep.shed;
+    if(task.status === 'done') return `<div class="pk-top"><button type="button" class="pk-open" title="Open this card">${P.rec(PrepCarry.isLog(task) ? task.name : `Shed ${sh} prep, all ${p.total} job${p.total === 1 ? '' : 's'} done`, kPrepWhen(task))}</button><button class="task-menu-btn" type="button" aria-label="More for Shed ${escapeHtmlAttr(sh)} prep" title="More options"${PrepCarry.isLog(task) ? ' hidden style="display:none"' : ''}>${P.I.dots}</button></div>`;
+    const today = task.date === dateKey(new Date()), list = P.onCard(task, x=> kPrepAfter(c, x)), rest = list.length - 3, who = task.assignees || [], co = c && task.date && prepCleanout(c) === task.date;
+    return `<button type="button" class="pk-open" title="Open the Shed ${escapeHtmlAttr(sh)} prep card">${P.band({ no: sh, title:`Shed ${sh}`, sub: co ? 'Clean-out' : 'Prep', cd: kPrepCd(c) })}<span class="pk-sum">${P.segs(p.done, p.total, `${p.done} of ${p.total} jobs done`)}<span class="pk-line"><span>${p.done} of ${p.total} done</span>${kPrepLate(task, c)}</span></span></button>
+      ${today && list.length ? `<div class="pk-jobs">${list.slice(0, 3).map(x=> kPrepRow(task, x, { after: kPrepAfter(c, x) ? 'After chicks' : '', sub:[P.twin(task, x)] })).join('')}${rest > 0 ? `<button type="button" class="pk-more" title="Open the card to see every job">See ${rest} more</button>` : ''}</div>` : ''}${RD.cardHtml(tasks, task)}
+      <div class="pk-foot">${who.length ? `<span class="pk-avs" aria-hidden="true">${who.slice(0, 3).map(n=> `<i>${escapeHtml(initialsForAssignee(n))}</i>`).join('')}</span>` : ''}${task.notes ? `<span class="pk-nt" title="${escapeHtmlAttr(task.notes)}" role="img" aria-label="Has a note">${P.I.note}</span>` : ''}<span class="pk-who">${who.length ? escapeHtml(who.join(', ')) : 'Nobody picked yet'}</span><button class="task-menu-btn" type="button" aria-label="More for Shed ${escapeHtmlAttr(sh)} prep" title="More options">${P.I.dots}</button></div>`;
+  }
+  // the card opened (#detailPrep, inside the task window)
+  function renderPrepWindow(t){
+    const box = $('#detailPrep'), P = PrepCard, c = prepFind(t.prep.cid), p = P.count(tasks, t), log = PrepCarry.isLog(t), done = t.status === 'done', l = PrepCarry.late(t), sh = t.prep.shed;
+    const was = box.querySelector('.dp-cols'), top = was && box.dataset.id === t.id ? was.scrollTop : 0, ae = document.activeElement, foc = ae && box.contains(ae) && ae.dataset.subTick;
+    const m = $('#taskDetailModal'); m.classList.toggle('is-log', log); m.classList.toggle('has-rd', RD.has(t));
+    const row = x=> `<div class="dp-job">${kPrepRow(t, x, { mh:56, fs:16, bs:28, sub:[P.twin(t, x), x.note, x.done && x.doneBy ? x.doneBy + (x.doneAt ? ', ' + fmt12(new Date(x.doneAt)) : '') : ''] })}${log ? '' : `<button type="button" class="dp-del" data-sub-del="${escapeHtmlAttr(t.id + '|' + x.id)}" title="Take this job off the card" aria-label="Take ${escapeHtmlAttr(x.t)} off the card">${P.I.x}</button>`}</div>`;
+    const subs = t.subs || [], bef = subs.filter(x=> !kPrepAfter(c, x)), aft = subs.filter(x=> kPrepAfter(c, x));
+    const grp = (h, L)=> L.length ? `<div>${aft.length && bef.length || h[0] === 'A' ? `<h4 class="pk-gh">${h}</h4>` : ''}${L.map(row).join('')}</div>` : '';
+    const sub = log || done ? `Done ${prepFmt(t.date)}` : !t.date ? 'No day yet' : l ? `Planned ${prepFmt(l.plan)}, moved on until done` : c && prepCleanout(c) === t.date ? `Clean-out day, ${prepFmt(t.date)}` : `Planned ${prepFmt(t.date)}`;
+    const x = `<button type="button" class="dp-x" data-dp="close" aria-label="Close" title="Close">${P.I.x}</button>`;
+    const fact = (ic, a, b, k, tx, tip)=> `<div class="dp-fact">${P.I[ic]}<span><small>${a}</small><b>${escapeHtml(b)}</b></span><button type="button" class="dp-btn" data-dp="${k}" title="${tip}">${tx}</button></div>`;
+    const days = log ? [] : P.days(tasks, t), note = [t.notes, t.prepNote].filter(Boolean).join('\n'), rel = t.date === dateKey(new Date()) ? 'Today, ' : '';
+    box.innerHTML = P.band({ no: sh, size: cwMQ('(max-width: 760px)').matches ? 48 : 56, h3:true, title:`Shed ${sh} prep`, sub, cd: log || done ? null : kPrepCd(c), tail: x })
+      + `<div class="dp-cols${log ? ' one' : ''}"><div class="dp-l">${log ? '<p class="dp-hint">Untick a job that still needs doing. It goes back on the open card.</p>' : `<div class="dp-sum">${P.segs(p.done, p.total, `${p.done} of ${p.total} jobs done`, 10)}<span class="pk-line"><span>${p.left ? `${p.left} job${p.left === 1 ? '' : 's'} left` : 'All done'}</span>${kPrepLate(t, c)}</span></div>`}
+        ${grp('Before the chicks', bef)}${grp('After the chicks', aft)}
+        ${log ? '' : `<label class="dp-add" title="Type a job and press Enter">${P.I.plus}<input type="text" id="detailSubInput" data-sub-add="${escapeHtmlAttr(t.id)}" maxlength="80" placeholder="Add a job" aria-label="Add a job" autocomplete="off" enterkeyhint="done"></label>`}</div>
+      ${log ? '' : `<div class="dp-r"><div>${fact('who', 'Who', (t.assignees || []).join(', ') || 'Nobody picked yet', 'who', 'Change', 'Change who does it')}${fact('day', 'Day', t.date ? rel + prepFmt(t.date) : 'No day yet', 'day', 'Move', 'Move the card to another day')}${fact('note', 'Note', note || 'No note', 'note', note ? 'Edit' : 'Add', 'Write a note for the crew')}</div>
+        ${days.length ? `<div class="dp-done"><h4>Already done</h4>${days.map(d=> P.day(`${toDateObj(d.date).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'short' })}, ${d.subs.length} job${d.subs.length === 1 ? '' : 's'}`, d.subs)).join('')}</div>` : ''}</div>`}</div>`;
+    box.dataset.id = t.id; box.hidden = false; $('#detailSubs').innerHTML = '';
+    box.querySelector('.dp-cols').scrollTop = top;
+    if(foc){ const b = [...box.querySelectorAll('[data-sub-tick]')].find(z=> z.dataset.subTick === foc); if(b) b.focus({ preventScroll:true }); }
   }
   function buildKanbanCard(task){
     const card = document.createElement('div');
     const todayKey = dateKey(new Date());
     const isOverdue = task.status!=='done' && task.date && task.date < todayKey;
     const isHighPriority = task.priority === 'high' && task.status!=='done';
-    card.className = 'kcard' + (task.status==='done' ? ' done' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '') + (isOverdue ? ' late' : '') + (task.prep && task.prep.bundle && task.status !== 'done' ? ' kprep' : '') + (!task.prep && isWeighCard(task) ? ' kweigh' : '');
+    card.className = 'kcard' + (task.status==='done' ? ' done' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '') + (isOverdue ? ' late' : '') + (!task.prep && isWeighCard(task) ? ' kweigh' : '');
+    const kPrep = PrepCard.isCard(task); if(kPrep) card.classList.add('pk', task.status === 'done' ? 'kprec' : 'kprep');
     card.dataset.id = task.id;
     const activeBatch = taskBatch(task);
     const stripColor = activeBatch ? colorForBatchNumber(activeBatch.number) : 'var(--line)';
@@ -11097,9 +11145,6 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const kReport = task.linkedReportId ? reports.find(r=> r.id === task.linkedReportId) : null;
     const kPhoto = kReport && typeof rpPhoto === 'function' ? rpPhoto(kReport) : '';
     const kShed = task.prep ? '' : kShedOf(task, kReport);
-    // Shed prep card = Countdown look (2026-11-11, mockup 3ZhBe6rdoDfVtefiiHm6SC option C): the shed, days to chicks,
-    // a progress bar and its open steps split before / after chicks — so it never looks like an ordinary job
-    const kPrepC = task.prep && task.prep.bundle && task.status !== 'done' && typeof prepFind === 'function' ? prepFind(task.prep.cid) : null;
     const pills = [`<span class="kp kp-type tone-${kTone}">${taskIconSvg(kType[1])}${escapeHtml(KTYPE_LABEL[kType[1]] || 'General')}</span>`];
     if(kShed) pills.push(`<span class="kp kp-shed">Shed ${escapeHtml(kShed)}</span>`);
     if(task.prep) pills.push(prepLabelHtml(task));
@@ -11116,30 +11161,30 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     else if(task.seriesId) kSt = ['rep', 'Repeats', 'Part of a repeating series'];
     else if(!task.date) kSt = ['day', 'No day yet', 'In the Backlog'];
     else kSt = ['day', task.date === todayKey ? 'Today' : task.date === addDaysStr(todayKey, 1) ? 'Tomorrow' : formatShort(task.date), formatFull(task.date)];
-    card.innerHTML = `
-      <div class="kstrip" style="background:${stripColor}"></div>
-      ${kPhoto ? `<div class="kphoto"><img alt="" loading="lazy"></div>` : ''}
-      <div class="kc-top"><div class="kc-pills">${kPrepC ? kPrepTopHtml(task, kPrepC) : pills.join('')}</div>
-        <button class="task-menu-btn" type="button" aria-label="Task menu" title="More options">⋯</button>
-        <button class="task-complete-btn kbig" type="button" aria-label="${task.status==='done'?'Reopen task':'Complete task'}" title="${task.status==='done'?'Reopen':'Mark done'}">${CHECK_ICON_SVG}</button>
-      </div>
-      ${kPrepC ? kPrepBodyHtml(task, kPrepC) : ''}<div class="kc-name"><span class="kname"></span>${(task.subs || []).length ? (()=>{ const sp = subProgress(task), open = subsOpen.has(task.id); return `<button type="button" class="kc-ring" data-subs-toggle="${escapeHtmlAttr(task.id)}" aria-expanded="${open}" title="${sp.done} of ${sp.total} steps — ${open ? 'hide' : 'show'} the steps" aria-label="${sp.done} of ${sp.total} steps, ${open ? 'hide' : 'show'} the steps">${cwRingSvg(sp.done, sp.total, sp.done === sp.total)}</button>`; })() : ''}</div>
-      ${subsBlockHtml(task, 'k')}${RD.cardHtml(tasks, task)}
-      <div class="kc-foot">${avatarsHtml}${task.notes ? `<span class="knote" title="${escapeHtmlAttr(task.notes)}" aria-label="Has a note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>` : ''}<span class="kc-st kc-st-${kSt[0]}" title="${escapeHtmlAttr(kSt[2])}"><i aria-hidden="true">${KST_ICON[kSt[0]]}</i>${escapeHtml(kSt[1])}</span></div>
+    const menuHtml = `
       <div class="task-menu-popup">
         ${isOverdue ? '<div class="task-menu-flag overdue-flag">⚠ Overdue</div>' : (isHighPriority ? '<div class="task-menu-flag priority-flag">🔥 High priority</div>' : '')}
         <button class="task-menu-item btn-open-card" type="button"><span class="tmi-ic">▣</span>Open card</button>
         <button class="task-menu-item btn-edit" type="button"><span class="tmi-ic">✎</span>Edit</button>
         <button class="task-menu-item btn-move" type="button" title="Pick a day for this task"><span class="tmi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M10 15h6M13 12l3 3-3 3"/></svg></span>Move to another day</button>
-        <button class="task-menu-item btn-copy" type="button"><span class="tmi-ic">📄</span>Copy</button>
-        <button class="task-menu-item btn-duplicate" type="button" title="Make a twin just below — drag it anywhere"><span class="tmi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></span>Duplicate</button>
+        ${kPrep ? '' : `<button class="task-menu-item btn-copy" type="button"><span class="tmi-ic">📄</span>Copy</button>
+        <button class="task-menu-item btn-duplicate" type="button" title="Make a twin just below — drag it anywhere"><span class="tmi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></span>Duplicate</button>`}
         <button class="task-menu-item btn-done" type="button"><span class="tmi-ic">${task.status==='done'?UNDO_ICON_SVG:CHECK_ICON_SVG}</span>${task.status==='done'?'Reopen':'Mark done'}</button>
         <div class="task-menu-sep"></div>
         <button class="task-menu-item btn-delete danger" type="button"><span class="tmi-ic">🗑️</span>Delete</button>
       </div>`;
-    renderTaskIcon(card.querySelector('.kicon'), task.name, task.icon);
-    card.querySelector('.kname').textContent = task.name;
-    if(kPhoto){ const im = card.querySelector('.kphoto img'); im.addEventListener('error', ()=> im.parentElement.remove()); im.src = kPhoto; }
+    card.innerHTML = (kPrep ? kPrepCardHtml(task) : `
+      <div class="kstrip" style="background:${stripColor}"></div>
+      ${kPhoto ? `<div class="kphoto"><img alt="" loading="lazy"></div>` : ''}
+      <div class="kc-top"><div class="kc-pills">${pills.join('')}</div>
+        <button class="task-menu-btn" type="button" aria-label="Task menu" title="More options">⋯</button>
+        <button class="task-complete-btn kbig" type="button" aria-label="${task.status==='done'?'Reopen task':'Complete task'}" title="${task.status==='done'?'Reopen':'Mark done'}">${CHECK_ICON_SVG}</button>
+      </div>
+      <div class="kc-name"><span class="kname"></span>${(task.subs || []).length ? (()=>{ const sp = subProgress(task), open = subsOpen.has(task.id); return `<button type="button" class="kc-ring" data-subs-toggle="${escapeHtmlAttr(task.id)}" aria-expanded="${open}" title="${sp.done} of ${sp.total} steps — ${open ? 'hide' : 'show'} the steps" aria-label="${sp.done} of ${sp.total} steps, ${open ? 'hide' : 'show'} the steps">${cwRingSvg(sp.done, sp.total, sp.done === sp.total)}</button>`; })() : ''}</div>
+      ${subsBlockHtml(task, 'k')}${RD.cardHtml(tasks, task)}
+      <div class="kc-foot">${avatarsHtml}${task.notes ? `<span class="knote" title="${escapeHtmlAttr(task.notes)}" aria-label="Has a note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>` : ''}<span class="kc-st kc-st-${kSt[0]}" title="${escapeHtmlAttr(kSt[2])}"><i aria-hidden="true">${KST_ICON[kSt[0]]}</i>${escapeHtml(kSt[1])}</span></div>`) + menuHtml;
+    if(!kPrep) card.querySelector('.kname').textContent = task.name;
+    if(kPhoto && !kPrep){ const im = card.querySelector('.kphoto img'); im.addEventListener('error', ()=> im.parentElement.remove()); im.src = kPhoto; }
     const menuBtn = card.querySelector('.task-menu-btn');
     const popup = card.querySelector('.task-menu-popup');
     popup.dataset.taskId = task.id;
@@ -11160,11 +11205,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     card.addEventListener('click', (e)=>{
       if(suppressNextClick) return;
       if(e.target.closest('.task-menu-btn') || e.target.closest('.task-menu-popup') || e.target.closest('.task-complete-btn')) return;
-      // Shed prep card: a click opens the card like any other (the user, 2026-12-22: 'clicking it doesnt open the card');
-      // the jobs still show on hover
       openTaskDetailModal(task.id);
     });
-    if(card.classList.contains('kprep')){ card.title = 'Hover to see the jobs · click to open the card'; }
     return card;
   }
 
@@ -12383,6 +12425,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     detailTaskId = id;
     renderDetailSubs(t);
     renderDetailReads(t);
+    $('#taskDetailModal').classList.toggle('is-prep', PrepCard.isCard(t));
+    if(PrepCard.isCard(t)){ openDrawer('#taskDetailModal'); return; }   // a shed prep card has its own window (renderPrepWindow)
     renderTaskIcon($('#detailIcon'), t.name, t.icon);
     $('#detailName').textContent = t.name;
     const pill = $('#detailStatusPill');
@@ -12451,11 +12495,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   let taskModalMode = 'edit';
   function renderDetailSubs(t){
     const box = $('#detailSubs'); if(!box) return;
+    if(PrepCard.isCard(t)){ renderPrepWindow(t); return; }
+    { const d = $('#detailPrep'); d.hidden = true; d.innerHTML = ''; }
     const p = subProgress(t);
     box.hidden = false;
     box.innerHTML = `<div class="ds-head"><span class="dlabel">Steps</span>${p.total ? `<span class="ds-n">${p.done} of ${p.total} done</span>` : ''}</div>
       ${p.total ? `<div class="tsubs-pb ds-pb"><i style="width:${Math.round(p.done / p.total * 100)}%"></i></div>` : ''}
-      ${(()=>{ const n = PrepCarry.earlier(tasks, t); return n ? `<p class="dt-earlier">${n} job${n === 1 ? ' was' : 's were'} done on earlier days. Open those days to see ${n === 1 ? 'it' : 'them'}.</p>` : ''; })()}
       <div class="ds-list">${subsShown(t.subs).map((x, i, a)=> `${x.sec && x.sec !== (a[i - 1] || {}).sec ? `<div class="tsubs-h">${escapeHtml(x.sec)}</div>` : ''}<div class="ds-row${x.done ? ' done' : ''}"><span class="tsub-n">${i + 1}</span><span class="ds-t"><span class="tsub-nm">${escapeHtml(x.t)}</span>${x.done && x.doneBy ? `<small>${escapeHtml(x.doneBy)}${x.doneAt ? ' · ' + escapeHtml(fmt12(new Date(x.doneAt))) : ''}</small>` : ''}</span><button type="button" class="tsub-cb" data-sub-tick="${escapeHtmlAttr(t.id + '|' + x.id)}" aria-pressed="${!!x.done}" aria-label="${escapeHtmlAttr((x.done ? 'Untick ' : 'Tick ') + x.t)}">${x.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : ''}</button><button type="button" class="ds-x" data-sub-del="${escapeHtmlAttr(t.id + '|' + x.id)}" title="Remove this step" aria-label="Remove ${escapeHtmlAttr(x.t)}">✕</button></div>`).join('')}
         <div class="ds-add"><span aria-hidden="true">＋</span><input type="text" id="detailSubInput" data-sub-add="${escapeHtmlAttr(t.id)}" maxlength="80" placeholder="Add a step" autocomplete="off"></div></div>
       ${p.total ? '<p class="ds-hint">Ticking the last step ticks the task. Unticking a step re-opens it.</p>' : ''}`;
@@ -16755,6 +16800,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   $('#closeSettings').addEventListener('click', closeOverlays);
   $('#closeDayModal').addEventListener('click', closeOverlays);
   $('#closeTaskDetailModal').addEventListener('click', closeOverlays);
+  $('#detailPrep').addEventListener('click', (e)=>{
+    const b = e.target.closest('[data-dp]'), id = detailTaskId; if(!b) return;
+    if(b.dataset.dp === 'close'){ closeOverlays(); return; }
+    if(b.dataset.dp === 'day'){ e.stopPropagation(); openMoveDayMenu(id, b.getBoundingClientRect()); return; }
+    closeOverlays(); openEditTaskModal(id); setTimeout(()=>{ const i = $(b.dataset.dp === 'note' ? '#editTaskNotesInput' : '#editTaskAssigneeInput'); if(i){ const o = i.closest('.form-modal-body'); if(o) o.scrollTop += i.getBoundingClientRect().top - o.getBoundingClientRect().top - 80; if(b.dataset.dp === 'note') i.focus({ preventScroll:true }); } }, 250);   // only the form scrolls, never the page behind it
+  });
   $('#detailDoneBtn').addEventListener('click', ()=>{
     if(!detailTaskId) return;
     toggleDone(detailTaskId);
