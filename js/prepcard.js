@@ -36,9 +36,10 @@
 .pk-gh{margin:0 0 4px;font:700 14px/20px Inter,sans-serif;color:var(--pk-mut)}
 .pk-day{display:flex;flex-direction:column;gap:4px}
 .pk-day>b{font:700 14px/20px Inter,sans-serif;color:var(--pk-ink)}
-.pk-day>span{display:flex;align-items:center;gap:8px;font:500 14px/24px Inter,sans-serif;color:var(--pk-mut)}
+.pk-day>span{display:flex;align-items:flex-start;gap:8px;font:500 14px/24px Inter,sans-serif;color:var(--pk-mut)}
 .pk-day>span>span{flex:1;min-width:0;overflow-wrap:anywhere}
-.pk-day svg{width:16px;height:16px;color:var(--pk-grn)}
+.pk-day svg{width:16px;height:16px;margin-top:4px;color:var(--pk-grn)}
+.pk-day em{flex:none;max-width:55%;font-style:normal;text-align:right}
 .pk-rec{box-sizing:border-box;width:100%;padding:12px 16px;display:flex;align-items:center;gap:12px;text-align:left}
 .pk-rec>i{flex:none;width:36px;height:36px;border-radius:18px;background:var(--pk-grnbg);color:var(--pk-grn);display:flex;align-items:center;justify-content:center}
 .pk-rec>i svg{width:20px;height:20px}
@@ -62,7 +63,8 @@
   const late = (text, red, tip)=> `<span class="pk-late${red ? ' red' : ''}" title="${esc(tip)}">${esc(text)}</span>`;
   // o: attr (what a tap does), after (label), sub (small line), right (box on the right), mh / fs / bs sizes, tip
   const row = (x, o)=> `<button type="button" class="pk-row${x.done ? ' on' : ''}${o.right ? ' right' : ''}" ${o.attr} aria-pressed="${!!x.done}"${o.tip ? ` title="${esc(o.tip)}"` : ''} style="--mh:${o.mh}px;--fs:${o.fs}px;--bs:${o.bs}px"><span class="pk-box" aria-hidden="true">${x.done ? I.check : ''}</span>${o.right && o.after ? `<span class="pk-aft">${esc(o.after)}</span>` : ''}<span class="pk-t"><span class="pk-nm">${esc(x.t)}</span>${(o.sub || []).filter(Boolean).map(s=> `<small>${esc(s)}</small>`).join('')}</span>${!o.right && o.after ? `<span class="pk-aft">${esc(o.after)}</span>` : ''}</button>`;
-  const day = (title, subs)=> `<div class="pk-day"><b>${esc(title)}</b>${subs.map(x=> `<span>${I.check}<span>${esc(x.t)}</span>${esc(x.doneBy || '')}</span>`).join('')}</div>`;
+  const time = at=>{ const d = new Date(at || ''); return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true }); };
+  const day = (title, subs)=> `<div class="pk-day"><b>${esc(title)}</b>${subs.map(x=> `<span>${I.check}<span>${esc(x.t)}</span><em>${esc([x.doneBy, time(x.doneAt)].filter(Boolean).join(', '))}</em></span>`).join('')}</div>`;
   const rec = (title, sub)=> `<span class="pk-rec"><i>${I.check}</i><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></span>`;
 
   // the finished days of a card, newest first
@@ -71,6 +73,21 @@
   function count(tasks, t){
     const a = t.subs || [], e = t.prep.log ? 0 : days(tasks, t).reduce((n, x)=> n + x.subs.length, 0);
     return { done: a.filter(x=> x.done).length + e, total: a.length + e, left: a.filter(x=> !x.done).length, earlier: e };
+  }
+  // everything already done for this shed's prep that is not on the card itself (2026-12-23, the user: 'include there the
+  // past task that was ticked within that shed prep task list … and what time and date'): ticked on this card on earlier
+  // days, on another card or in the checklist. By day, newest first: [{ date ('' = not saved), subs }]
+  function history(tasks, t, c){
+    const here = new Set(), seen = new Set(), out = [];
+    (t.subs || []).forEach(x=>{ here.add(x.id); if(x.prepUid) here.add(x.prepUid); });
+    const add = (key, x)=>{ if(!key || here.has(key) || seen.has(key)) return; seen.add(key); out.push(x); };
+    (tasks || []).forEach(k=>{ if(k === t || !isCard(k) || k.prep.cid !== t.prep.cid) return;   // the cards first: they know who ticked it
+      (k.subs || []).forEach(x=>{ if(x.done) add(x.prepUid || x.id, { t: x.t, sec: x.sec || (secOf(c, x) || {}).t, doneBy: x.doneBy, doneAt: x.doneAt || (k.prep.log ? k.date + 'T' : '') }); }); });
+    (c && c.sections || []).forEach(s=> ((s.items || []).length ? s.items : [s]).forEach(u=>{ if(u.done && !u.skip) add(u.id, { t: u.t, sec: u === s ? '' : s.t, doneBy: u.doneBy, doneAt: u.doneAt }); }));
+    const names = {}; out.forEach(x=>{ const n = norm(x.t); names[n] = (names[n] || 0) + 1; });
+    const by = new Map(), p2 = n=> String(n).padStart(2, '0');
+    out.forEach(x=>{ if(names[norm(x.t)] > 1 && x.sec) x.t += ` (${x.sec})`; const d = new Date(x.doneAt || ''), k = isNaN(d) ? String(x.doneAt || '').slice(0, 10) : `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; if(!by.has(k)) by.set(k, []); by.get(k).push(x); });
+    return [...by].sort((a, b)=> b[0].localeCompare(a[0])).map(([date, subs])=> ({ date, subs: subs.sort((a, b)=> String(b.doneAt || '').localeCompare(String(a.doneAt || ''))) }));
   }
   // the checklist section a job belongs to; is it a job for after the chicks (settings.prepAfter)?
   const secOf = (c, x)=> c && x.prepUid ? (c.sections || []).find(s=> s.id === x.prepUid || (s.items || []).some(i=> i.id === x.prepUid)) : null;
@@ -88,5 +105,5 @@
   // the jobs a card shows: the open ones, those for after the chicks last
   const onCard = (t, after)=>{ const a = (t.subs || []).filter(x=> !x.done || held.has(x.id)); return after ? a.filter(x=> !after(x)).concat(a.filter(after)) : a; };
 
-  window.PrepCard = { esc, I, isCard, shed, band, segs, late, row, day, rec, days, count, secOf, isAfter, twin, hold, drop, onCard };
+  window.PrepCard = { esc, I, isCard, shed, band, segs, late, row, day, rec, days, history, count, secOf, isAfter, twin, hold, drop, onCard };
 })();
