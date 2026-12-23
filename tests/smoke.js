@@ -1401,6 +1401,7 @@ console.log('51. Maintenance page (2026-12-23, photo cards)');
   { const m=h.match(/function rpMerge\(srv, mine, sending\)\{[\s\S]*?\n  \}/),f=m&&vm.runInNewContext('('+m[0]+')'),n=(id,x,t,del)=>Object.assign({id,x,t,k:'note'},del?{del:1}:{});
     const mine={status:'Open',updatedAt:'2026-12-23T01:00',log:[n('a','mine','1')]},crew={status:'Resolved',updatedAt:'2026-12-23T02:00',log:[n('b','theirs','2')]},g=f&&f(crew,mine,true),same=f&&f({updatedAt:'5',v:'srv'},{updatedAt:'5',v:'mine'},true),pull=f&&f({updatedAt:'5',v:'srv'},{updatedAt:'5',v:'mine'}),gone=f&&f({updatedAt:'6',log:[n('a','mine','1')]},{updatedAt:'5',log:[n('a','','1',1)]});
     ok(g&&g.status==='Resolved'&&g.log.map(x=>x.id).join()==='a,b'&&same.v==='mine'&&pull.v==='srv'&&gone.log.length===1&&gone.log[0].del===1,'two devices change one report: the later change wins, both notes stay, a removed note stays removed'); }
+  ok(/const MT_COLS = \[3, 4, 5\]/.test(h)&&/id="mtCols"/.test(h)&&/cw-mt-cols/.test(h)&&/repeat\(auto-fill, minmax\(max\(232px/.test(h),'3, 4 or 5 columns of cards, fewer on a narrow screen');
   ok(/reportsSearchQuery = e\.target\.value; currentReportId = null; renderReportsView\(\)/.test(h),'typing in the search box searches the list you see');
   ok(/html\.cw-onerail body\.rail-page \.reports-modal\.mt-page/.test(h),'on a computer the page starts right beside the menu');
 }
