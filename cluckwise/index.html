@@ -4026,9 +4026,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   body #calendarWrap .kcard.done .kc-name .kname{ color:var(--muted); font-weight:600; }
   body #calendarWrap .kcard .tsubs.k{ padding-left:0; }
   body #calendarWrap .kcard .kc-foot{ display:flex; align-items:center; gap:8px; min-height:28px; }
-  body #calendarWrap .kcard .kc-foot .task-avatars{ display:flex; }
-  body #calendarWrap .kcard .kc-foot .task-avatar{ width:28px; height:28px; font-size:11px; border:2px solid var(--col-card, var(--surface)); box-sizing:border-box; margin-left:-7px; }
-  body #calendarWrap .kcard .kc-foot .task-avatar:first-child{ margin-left:0; }
+  body #calendarWrap .kcard :is(.kc-foot, .pk-foot) .task-avatars{ display:flex; }
+  body #calendarWrap .kcard :is(.kc-foot, .pk-foot) .task-avatar{ width:28px; height:28px; font-size:11px; border:2px solid var(--col-card, var(--surface)); box-sizing:border-box; margin-left:-7px; }
+  body #calendarWrap .kcard :is(.kc-foot, .pk-foot) .task-avatar:first-child{ margin-left:0; }
   body #calendarWrap .kcard .kc-foot .knote{ background:none; padding:0; color:var(--muted); display:inline-flex; }
   body #calendarWrap .kcard .kc-foot .knote svg{ width:16px; height:16px; }
   body #calendarWrap .kcard .kc-st{ margin-left:auto; display:inline-flex; align-items:center; gap:6px; font:700 12.5px Inter,sans-serif; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -4823,8 +4823,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .pk-more:hover{ color:var(--pk-ink); text-decoration:underline; text-underline-offset:4px; }
   .pk-foot{ margin:0 16px; padding:4px 0; border-top:1px solid var(--pk-line); display:flex; align-items:center; gap:8px; min-height:44px; }
   .pk-foot > span:nth-last-child(2){ flex:1; min-width:0; }
-  .pk-avs{ display:flex; gap:4px; flex:none; }
-  .pk-avs i{ width:28px; height:28px; box-sizing:border-box; border-radius:14px; background:var(--pk-soft); border:1px solid var(--pk-line); display:flex; align-items:center; justify-content:center; font:700 13px/16px Inter,sans-serif; font-style:normal; color:var(--pk-ink); }
+  body #calendarWrap .kcard.pk .task-avatar{ border-color:var(--pk-card); }   /* the same name circles as every other task card */
   .pk-who{ font:500 14px/20px Inter,sans-serif; color:var(--pk-mut); overflow-wrap:anywhere; }
   .pk-nt{ flex:none; color:var(--pk-mut); } .pk-nt svg{ width:20px; height:20px; }
   body #calendarWrap .kcard.pk .task-menu-btn{ width:40px; height:40px; margin:0 -10px 0 0; border:0; border-radius:8px; opacity:1; background:none; color:var(--pk-mut); display:flex; align-items:center; justify-content:center; }
@@ -11103,7 +11102,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const today = task.date === dateKey(new Date()), list = P.onCard(task, x=> kPrepAfter(c, x)), rest = list.length - 3, who = task.assignees || [], co = c && task.date && prepCleanout(c) === task.date;
     return `<button type="button" class="pk-open" title="Open the Shed ${escapeHtmlAttr(sh)} prep card">${P.band({ no: sh, title:`Shed ${sh}`, sub: co ? 'Clean-out' : 'Prep', cd: kPrepCd(c) })}<span class="pk-sum">${P.segs(p.done, p.total, `${p.done} of ${p.total} jobs done`)}<span class="pk-line"><span>${p.done} of ${p.total} done</span>${kPrepLate(task, c)}</span></span></button>
       ${today && list.length ? `<div class="pk-jobs">${list.slice(0, 3).map(x=> kPrepRow(task, x, { after: kPrepAfter(c, x) ? 'After chicks' : '', sub:[P.twin(task, x)] })).join('')}${rest > 0 ? `<button type="button" class="pk-more" title="Open the card to see every job">See ${rest} more</button>` : ''}</div>` : ''}${RD.cardHtml(tasks, task)}
-      <div class="pk-foot">${who.length ? `<span class="pk-avs" aria-hidden="true">${who.slice(0, 3).map(n=> `<i>${escapeHtml(initialsForAssignee(n))}</i>`).join('')}</span>` : ''}${task.notes ? `<span class="pk-nt" title="${escapeHtmlAttr(task.notes)}" role="img" aria-label="Has a note">${P.I.note}</span>` : ''}<span class="pk-who">${who.length ? escapeHtml(who.join(', ')) : 'Nobody picked yet'}</span><button class="task-menu-btn" type="button" aria-label="More for Shed ${escapeHtmlAttr(sh)} prep" title="More options">${P.I.dots}</button></div>`;
+      <div class="pk-foot">${buildAssigneeAvatarsHtml(who)}${task.notes ? `<span class="pk-nt" title="${escapeHtmlAttr(task.notes)}" role="img" aria-label="Has a note">${P.I.note}</span>` : ''}<span class="pk-who">${who.length ? escapeHtml(who.join(', ')) : 'Nobody picked yet'}</span><button class="task-menu-btn" type="button" aria-label="More for Shed ${escapeHtmlAttr(sh)} prep" title="More options">${P.I.dots}</button></div>`;
   }
   // the card opened (#detailPrep, inside the task window)
   function renderPrepWindow(t){
