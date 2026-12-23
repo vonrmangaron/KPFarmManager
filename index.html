@@ -86,6 +86,9 @@
           <input id="batchNumber" type="text" placeholder="—" maxlength="32" />
         </div>
         <span class="batch-switch" id="batchSwitch" hidden></span>
+        <button class="rep-btn" id="reportBtnTop" type="button" title="Report a problem: opens the camera" aria-label="Report a problem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Report</span>
+        </button>
         <div class="alerts-bell-wrap">
           <button class="alerts-bell-btn" id="alertsBellBtn" type="button" title="Alerts" aria-label="Alerts">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -135,7 +138,7 @@
 <div class="sync-modal" id="importConflictModal"><div class="sync-modal-head"><h3><span>⚠️</span> Existing Pickup Data</h3><button type="button" id="importConflictClose" aria-label="Close">✕</button></div><div class="sync-modal-body" id="importConflictBody"></div></div>
 <div class="sync-modal wide" id="importReviewModal"><div class="sync-modal-head"><h3><span>🔀</span> Review Pickup Data</h3><button type="button" id="importReviewClose" aria-label="Close">✕</button></div><div class="sync-modal-body" id="importReviewBody"></div></div>
 <div class="compare-modal" id="compareFeedModal" aria-hidden="true"><div class="compare-modal-panel">
-  <div class="compare-modal-head"><h3><span>⇄</span> Feed Balance</h3><span class="cmp-head-actions"><button type="button" class="cmp-silo-btn cmp-autofill-btn" data-global-autofill="1" title="Auto-fill predicted pickups for every placed shed — the feed balances here update straight away"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Auto-fill pickups</button><button type="button" class="cmp-silo-btn cmp-clear-btn" data-global-clear-pickups="1" title="Remove every planned (auto-filled) pickup from all sheds — recorded pickups are not touched"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>Clear planned pickups</button><button type="button" class="cmp-silo-btn" data-mgr-silo title="Record silo readings — the balances here update as you tap the rings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6c0-1.7 2.7-3 6-3s6 1.3 6 3v14H6z"/><path d="M6 10h12M6 14h12"/></svg>Silo readings</button><span class="cmp-undo" id="cmpUndo"></span><button type="button" class="compare-modal-close" id="compareFeedClose" aria-label="Close">✕</button></span></div>
+  <div class="compare-modal-head"><h3><span>⇄</span> Feed Balance</h3><span class="cmp-head-actions"><button type="button" class="cmp-silo-btn cmp-autofill-btn" data-global-autofill="1" title="Auto-fill predicted pickups for every placed shed — the feed balances here update straight away"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Auto-fill pickups</button><button type="button" class="cmp-silo-btn cmp-clear-btn" data-global-clear-pickups="1" title="Remove every planned (auto-filled) pickup from all sheds — recorded pickups are not touched"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>Clear planned pickups</button><button type="button" class="sf-open" data-open-sf="compare" title="Every silo at a glance, on the date you pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v14h16M8 14l3-4 3 2 4-5"/></svg>Silo forecast</button><button type="button" class="cmp-silo-btn" data-mgr-silo title="Record silo readings — the balances here update as you tap the rings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6c0-1.7 2.7-3 6-3s6 1.3 6 3v14H6z"/><path d="M6 10h12M6 14h12"/></svg>Silo readings</button><span class="cmp-undo" id="cmpUndo"></span><button type="button" class="compare-modal-close" id="compareFeedClose" aria-label="Close">✕</button></span></div>
   <div class="compare-modal-body" id="compareFeedBody"></div>
 </div></div>
 <div class="compare-modal" id="batchInfoModal" aria-hidden="true"><div class="compare-modal-panel bi-panel">
@@ -167,8 +170,12 @@
   <div class="compare-modal-body" id="pickupsBody"></div>
 </div></div>
 <div class="compare-modal" id="siloModal" aria-hidden="true"><div class="compare-modal-panel">
-  <div class="compare-modal-head"><h3><span>🛢️</span> Silo Readings</h3><button type="button" class="compare-modal-close" id="siloClose" aria-label="Close">✕</button></div>
+  <div class="compare-modal-head"><h3><span>🛢️</span> Silo Readings</h3><span class="sf-hgrow"></span><button type="button" class="sf-open" data-open-sf="silo" title="Every silo at a glance, on the date you pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v14h16M8 14l3-4 3 2 4-5"/></svg>Silo forecast</button><button type="button" class="compare-modal-close" id="siloClose" aria-label="Close">✕</button></div>
   <div class="compare-modal-body" id="siloBody"></div>
+</div></div>
+<div class="compare-modal" id="siloForecastModal" aria-hidden="true"><div class="compare-modal-panel">
+  <div class="compare-modal-head"><h3>Silo forecast</h3><button type="button" class="compare-modal-close" id="sfClose" aria-label="Close" title="Close">✕</button></div>
+  <div class="compare-modal-body" id="sfBody"></div>
 </div></div>
 
 <script src="js/core.js"></script>
@@ -193,6 +200,7 @@
 <script src="js/shedcard.js"></script>
 <script src="js/mbr.js"></script>
 <script src="js/scbtn.js"></script>
+<script src="js/siloforecast.js"></script>
 <script src="js/manager.js"></script>
 <script src="js/batches.js"></script>
 <script src="js/plumo-face.js"></script>

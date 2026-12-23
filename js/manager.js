@@ -625,6 +625,7 @@ const TOOL_PAGES={
   loadsModal:{btn:'loadsBtn',close:()=>closeLoadsModal(),title:'Feed loads',sub:'All sheds · plan and log deliveries'},
   pickupsModal:{btn:'pickupsBtn',close:()=>closePickupsModal(),title:'Pickups',sub:'Every pickup, all sheds'},
   compareFeedModal:{btn:'toolsCompareBtn',close:()=>closeCompareModal(),title:'Feed Balance',sub:'Every pair’s feed in the silos, day by day'},
+  siloForecastModal:{btn:'sfRailBtn',close:()=>closeSiloForecast(),title:'Silo forecast',sub:'Every silo, on the date you pick'},
 };
 let toolPageOpen=null,toolPageKey=null;
 function syncToolPages(changed){

@@ -81,13 +81,13 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(e.target.closest('#siloFromDash')){openSiloModal();return;}
     // Mobile nav extras
     if(e.target.closest('#siloBtnMob')){openSiloModal();return;}
-    if(e.target.closest('#reportBtnMob')){openReportForm();return;}
+    if(e.target.closest('#reportBtnTop')){openReportForm();return;}
     if(e.target.closest('#feedBtnMob')){openLoadsModal();return;}
     if(e.target.closest('#moreBtnMob')){openMoreSheet();return;}
     if(e.target.closest('[data-more-close]')){closeMoreSheet();return;}
     if(e.target.closest('#moreSheet')){
       const id=e.target.closest('button')?.id;
-      const actions={morePickups:openPickupsModal,moreHome:()=>{activeTab='dashboard';render();},moreBatch:openBatchInfoModal,moreLoads:openLoadsModal,moreSilo:openSiloModal,moreCompare:()=>openCompareModal(),moreHistory:()=>{activeTab='history';render();},moreShedSetup:()=>{activeTab='shedsetup';render();},moreCluckwise:()=>openTasksSection(),moreNewBatch:openNewBatchModal,moreSettings:openSettingsDrawer,moreSync:()=>{syncFarmName&&farmData?pullFromCloud(false):openSyncModal();},moreSettings:openSettingsDrawer,moreProfile:()=>goAccount('profile'),morePredict:()=>{activeTab='predictions';render();},moreFarmSettings:()=>{activeTab='farmsettings';render();}};
+      const actions={moreReport:()=>openReportForm(),morePickups:openPickupsModal,moreHome:()=>{activeTab='dashboard';render();},moreBatch:openBatchInfoModal,moreLoads:openLoadsModal,moreSilo:openSiloModal,moreCompare:()=>openCompareModal(),moreHistory:()=>{activeTab='history';render();},moreShedSetup:()=>{activeTab='shedsetup';render();},moreCluckwise:()=>openTasksSection(),moreNewBatch:openNewBatchModal,moreSettings:openSettingsDrawer,moreSync:()=>{syncFarmName&&farmData?pullFromCloud(false):openSyncModal();},moreSettings:openSettingsDrawer,moreProfile:()=>goAccount('profile'),morePredict:()=>{activeTab='predictions';render();},moreFarmSettings:()=>{activeTab='farmsettings';render();}};
       if(actions[id]){closeMoreSheet();actions[id]();return;}
     }
     if(e.target.closest('[data-sb-pred]')){toggleSidebarPredictions();return;}

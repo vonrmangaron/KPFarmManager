@@ -1388,6 +1388,8 @@ console.log('50. Report form (2026-12-23)');
   const crew=fs.readFileSync(path.join(ROOT,'cluckwise','viewer.html'),'utf8'),tasksH=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8');
   const rf=fs.readFileSync(path.join(ROOT,'js','reportform.js'),'utf8');ok(/id="rfCam"[^>]*capture=/.test(rf)&&!/id="rfGal"[^>]*capture=/.test(rf)&&/b\('skip'/.test(rf),'first step: camera, photo library or skip');
   ok([crew,tasksH].every(h=>/js\/reportform\.js/.test(h)&&/\[401, 408, 429\]/.test(h)&&!/submitReportBtn|nrSaveBtn/.test(h)),'both apps use the one form, and a signed-out phone keeps its photos');
+  { const nav=run('phone bar','mobileNavHtml()'),ih=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),rj=fs.readFileSync(path.join(ROOT,'js','render.js'),'utf8'),aj=fs.readFileSync(path.join(ROOT,'js','app.js'),'utf8');
+    ok(nav&&(nav.match(/class="mob-nav-btn/g)||[]).length===5&&!/Report/.test(nav)&&/id="reportBtnTop"[\s\S]*alerts-bell-wrap/.test(ih)&&/id="moreReport"/.test(rj)&&/#reportBtnTop'\)\)\{openReportForm/.test(aj)&&/moreReport:\(\)=>openReportForm/.test(aj),'Report is in the top bar beside the bell and in More, not in the bottom bar'); }
   ok(['sw.js','cluckwise/sw.js'].every(f=>/js\/reportform\.js/.test(fs.readFileSync(path.join(ROOT,f),'utf8')))&&/reportform/.test(fs.readFileSync(path.join(ROOT,'js','tasksinline.js'),'utf8')),'the form is saved for use with no signal');
 }
 
@@ -1397,6 +1399,22 @@ console.log('51. Maintenance list (2026-12-23, option A)');
   ok(/id="mtList"/.test(h)&&!/mtBoard|renderMtBoard|reportsFilterRow/.test(h),'one list; the old board and its hidden list are gone');
   ok(/reportsSearchQuery = e\.target\.value; currentReportId = null; renderReportsView\(\)/.test(h),'typing in the search box searches the list you see');
   ok(/html\.cw-onerail body\.rail-page \.reports-modal\.mt-page/.test(h),'on a computer the page starts right beside the menu');
+}
+
+console.log('53. Silo forecast page (2026-12-23)');
+{ try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','siloforecast.js'),'utf8'),ctx,{filename:'siloforecast.js'});passed++;}catch(e){failed++;console.log('  ✗ siloforecast.js:',e.message);}
+  const r=run('silo forecast',`(()=>{const T=dateOnly(new Date()),sh=farmData.sheds,keep=sh.map(s=>({...s})),kl=farmLoads,ks=siloData,kp=predState.siloConfidencePct,kn=predState.nextSilo;
+    try{sh.forEach(s=>{s.placementDate=addDays(T,-25);s.initialPopulation=50000;s.closed=false;s.pickups=[];s.predictedPickups=[];s.cleanoutDate=null;});predState.siloConfidencePct=100;predState.nextSilo={};
+      siloData={};[[2,4,5],[1,5,3],[1,1,null],[3,3,4]].forEach((x,i)=>{siloData[i+1]={readings:[{date:iso(T),silo1Rings:x[0],silo2Rings:x[1],silo3Rings:x[2],time:'am',open:[1],at:Date.now()}],deliveries:[]};});
+      farmLoads=[{id:'sf1',date:addDays(T,2),plannedKg:30000,splitKg:{2:30000},siloFor:{2:1},feedType:'grower'}];sfBuild();
+      const off=[];for(let d=1;d<=14;d++)[1,2,3,4].forEach(g=>{const f=Math.max(0,computeSiloForecast(g,{start:0,end:14},{realOnly:true}).rows[d].balance),x=sfOn(sf.pairs[g-1],d).total;if(Math.abs(f-x)>60)off.push([d,g,f,x]);});
+      const before=JSON.stringify(siloData),now=sfOn(sf.pairs[0],0),two=sfOn(sf.pairs[1],2),low=sfOn(sf.pairs[2],6);siloData[4]={readings:[]};sfBuild();const none=sfOn(sf.pairs[3],3);siloData[4]=JSON.parse(before)[4];
+      return {off,now:now.kg.join(),open:now.open.join(),load:two.loads.map(l=>l.silo+':'+l.kg).join(),low:low.text+low.tone,none:none.text,same:before===JSON.stringify(siloData)};}
+    finally{sh.forEach((s,i)=>Object.assign(s,keep[i]));farmLoads=kl;siloData=ks;predState.siloConfidencePct=kp;predState.nextSilo=kn;}})()`);
+  ok(r&&r.now==='26000,42000,50000'&&r.open==='1','now = the rings as read, with the open silo');
+  ok(r&&!r.off.length,'every later day is the same as Feed Balance: '+JSON.stringify(r&&r.off.slice(0,3)));
+  ok(r&&r.load==='1:30000'&&r.low==='Emptybad'&&r.none==='No reading'&&r.same,'a load shows on its day, an empty pair is red, a pair with no reading says so, readings untouched');
+  const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');ok(/id="siloForecastModal"/.test(h)&&['compare','silo'].every(k=>h.includes('data-open-sf="'+k+'"'))&&/siloforecast\.js/.test(h)&&/siloforecast\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'buttons in Silo reading and Feed Balance; saved for use with no signal');
 }
 
 Promise.all(pending).then(async()=>{

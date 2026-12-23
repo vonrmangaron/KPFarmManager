@@ -384,8 +384,8 @@ function renderSidebarBatch() {
     <span class="cb-v">${batch ? 'Batch ' + escapeHtml(String(batch)) : 'No batch number'}<em>${age > 0 ? ` · Day ${age}` : ''}</em></span></span><svg class="cb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
 }
 
-// Mobile bottom nav: Home · Sheds · [Silos] · [Report] · Feed · More.
-// Silo reading and Report (2026-12-23) are the on-the-spot jobs, so they get the raised buttons.
+// Mobile bottom nav: Home · Sheds · [Silos] · Feed · More. Report moved to the top bar beside the bell (2026-12-23);
+// it is also in More, for the pages that hide the top bar on a phone.
 function mobileNavHtml() {
   const tab = (id, label, icon, active) => `<button class="mob-nav-btn${active?' active':''}" data-tab="${escapeAttr(id)}" type="button"${active?' aria-current="page"':''}>
       <span class="mob-nav-pill">${navIcon(icon)}</span>${escapeHtml(label)}
@@ -398,9 +398,6 @@ function mobileNavHtml() {
     ${tab(inGroup ? activeTab : 'g1', 'Sheds', 'grid', inGroup)}
     <button class="mob-nav-btn mob-nav-silo" id="siloBtnMob" type="button" aria-label="Record silo reading" title="Record silo reading">
       <span class="mob-nav-fab">${navIcon('silo')}</span>Silos
-    </button>
-    <button class="mob-nav-btn mob-nav-report" id="reportBtnMob" type="button" aria-label="Report a problem" title="Report a problem: opens the camera">
-      <span class="mob-nav-fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Report
     </button>
     <button class="mob-nav-btn" id="feedBtnMob" type="button"><span class="mob-nav-pill">${navIcon('loads')}${summary.needsActual > 0 ? '<span class="mob-nav-dot" aria-hidden="true"></span>' : ''}</span>Feed</button>
     <button class="mob-nav-btn${['history','predictions','dashboard','farmsettings'].includes(activeTab) || activeTab === 'account' ? ' active' : ''}" id="moreBtnMob" type="button" aria-haspopup="dialog">
@@ -433,6 +430,7 @@ function renderMoreSheet() {
     <div class="more-panel" role="dialog" aria-modal="true" aria-label="More">
       <div class="more-grip" aria-hidden="true"></div>
       <div class="more-group">
+        <button type="button" class="more-row" id="moreReport" title="Report a problem: opens the camera"><span class="more-row-ic more-row-rep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="more-row-text"><span class="more-row-label">Report a problem</span><span class="more-row-sub">Opens the camera</span></span></button>
         ${row('moreHome', 'grid', 'Result detail', 'Projected result, PIF, dockets and leftover')}
         ${row('moreBatch', 'home', 'Batch details', 'Sheds, ages and clean-out dates')}
         ${row('morePickups', 'pickups', 'Pickups', 'Every pickup per shed, edit inline')}
