@@ -2,7 +2,7 @@
 // The user: 'lets redesign this, it a bit unprofessional' → 'need a new more awesome design' → navy in both modes.
 // Replaces the cartoon farm scene, speech bubble and mood words with one deep-navy panel (the same on computers and
 // phones, stacked on a phone): greeting + status pill, the AI headline (two sentences, key facts bold, 35°+ in red),
-// the top two items, Open morning report + Birds Eye View; on the right a batch ring (day, % done, first clean-out)
+// the top two items, Open morning report + Batch Performance; on the right a batch ring (day, % done, first clean-out)
 // and today's weather with a 7-day max-temp bar chart (heat days red); a strip of key numbers along the bottom
 // (birds, mortality, Cfcr2.45, feed cover, today's shed cards). Only the sun turns and the bars grow in.
 // Plumo off: Home keeps the plain batch banner (manager.js), so this never shows.
@@ -72,7 +72,7 @@ function hbInner(){
       <p class="hb-h">${hbTxt(head)}</p>
       ${items?`<div class="hb-items">${items}</div>`:''}
       <div class="hb-acts"><button type="button" class="hb-btn pri" data-ph-report title="Open today's morning report"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Open morning report</button>
-        <button type="button" class="hb-btn" data-bev-open title="Birds Eye View: where the batch will finish, against the last batch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Birds Eye View</button></div>
+        <button type="button" class="hb-btn" data-bev-open title="Batch Performance: where the batch will finish, compared with the two batches before"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Batch Performance</button></div>
     </div>
     <div class="hb-r">${bp}${hbWx(d.wx)}</div>
   </div>

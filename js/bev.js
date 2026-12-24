@@ -1,4 +1,5 @@
-// ── Birds Eye View (2026-10-31, mockup NsXcKJBe1rqoMRvy3zSwXP): Plumo's batch-result page ──
+// ── Batch Performance (was Birds Eye View until 2026-12-24; 2026-10-31, mockup NsXcKJBe1rqoMRvy3zSwXP): the batch-result page ──
+// Two tabs: Result (this file) and Compare (js/batchcompare.js, this batch against the two before it).
 // Only the result: Current (from the farm's records — kill sheets, dockets, silo readings, mortality)
 // next to the Estimated final (the same forecast as the Batch page). Pills compare the estimate
 // with the last batch in Farm history. No jobs, no AI text: everything here is the app's own maths.
@@ -71,7 +72,7 @@ const BEV_IC={
   wt:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l2 13H4z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
   feed:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v11l-6 5-6-5z"/><path d="M6 9h12"/></svg>',
   birds:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>',
-  eye:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'};
+  eye:''};
 function bevTrendSvg(tr,last){
   if(tr.length<2)return '<p class="bev-muted">The line builds up over the batch — one point is saved each day the forecast runs.</p>';
   const W=420,H=150,L=36,R=412,T=16,B=120;
@@ -122,11 +123,9 @@ function bevHtml(D){
       ${D.hist.map(h=>`<tr><td>${escapeHtml(String(h.batch||'—'))}</td><td>${f2(h.k.fcr)}</td><td>${f2(h.k.cfcr)}</td><td>${Math.round(h.k.pif)}</td><td>${h.k.alw.toFixed(2)}</td><td>${h.k.avgAge.toFixed(1)}</td></tr>`).join('')}</tbody></table>`
     :'<p class="bev-muted">No past batches in Farm history yet — they appear here once a batch is finished and saved.</p>';
   const tr=D.trend,moved=tr.length>=2?tr[tr.length-1].cfcr-tr[0].cfcr:null;
-  return `<div class="bev-hd"><div class="bev-top"><span class="bev-logo">${BEV_IC.eye}</span>
-      <div class="bev-tt"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Birds Eye View</small><h2 id="bevTitle">Batch ${escapeHtml(D.batch||'—')} <span>· day ${D.age}</span> <span class="bev-meta">· ${S.length} sheds · ${bevN(D.placedBirds)} placed</span></h2></div>
-      <span class="bev-leg"><i class="c">Current · your records</i><i class="e">Est. final · at clean-out</i></span>
-      <button type="button" class="bev-x" data-bev-close aria-label="Close" title="Close">✕</button></div>
-    <div class="bev-meters">${meter(Math.round(prog.out*100)+'%','of birds picked up','#5B8DEF',prog.out)}${meter(prog.weighed+' / '+prog.pickups,'pickups weighed','#5B8DEF',prog.pickups?prog.weighed/prog.pickups:0)}${meter(Math.round(prog.fed*100)+'%','of feed delivered','#F0A21A',prog.fed)}${prog.conf!=null?meter(Math.round(prog.conf)+'%','forecast confidence','#2BB673',prog.conf/100):''}</div></div>
+  return bevHead(D)+`
+    <div class="bev-meters">${meter(Math.round(prog.out*100)+'%','of birds picked up','#5B8DEF',prog.out)}${meter(prog.weighed+' / '+prog.pickups,'pickups weighed','#5B8DEF',prog.pickups?prog.weighed/prog.pickups:0)}${meter(Math.round(prog.fed*100)+'%','of feed delivered','#F0A21A',prog.fed)}${prog.conf!=null?meter(Math.round(prog.conf)+'%','forecast confidence','#2BB673',prog.conf/100):''}</div>
+    <span class="bev-leg"><i class="c">Current · your records</i><i class="e">Est. final · at clean-out</i></span></div>
     <div class="bev-body"><div class="bev-grid">${cards}</div>
       <div class="bev-lower">
         <section class="bev-panel"><div class="bev-ph"><b>Shed by shed</b><em>birds out, weight and mortality from records · FCR, cFCR and total are the estimated final</em></div>
@@ -138,18 +137,35 @@ function bevHtml(D){
           <section class="bev-panel"><div class="bev-ph"><b>Last batches</b><em>final results</em></div><div class="bev-tw">${hist}</div></section>
         </div></div></div>`;
 }
+let bevTab='res';
+// Title and the two tabs; the caller closes the .bev-hd it opens
+function bevHead(D){
+  const tab=(k,t,tip)=>`<button type="button" class="${bevTab===k?'on':''}" aria-pressed="${bevTab===k}" data-bev-tab="${k}" title="${tip}">${t}</button>`;
+  return `<div class="bev-hd"><div class="bev-top"><span class="bev-logo">${BEV_IC.perf}</span>
+      <div class="bev-tt"><h2 id="bevTitle">Batch Performance</h2><small>${D?`Batch ${escapeHtml(D.batch||'—')} · day ${D.age}<span class="bev-meta"> · ${D.sheds.length} sheds · ${bevN(D.placedBirds)} placed</span>`:'No batch running'}</small></div>
+      ${D?`<div class="bev-tabs" role="group" aria-label="Batch Performance">${tab('res','Result','Where this batch stands and will finish')}${tab('cmp','Compare','This batch against the two before it, by bird age')}</div>`:''}
+      <button type="button" class="bev-x" data-bev-close aria-label="Close" title="Close">✕</button></div>`;
+}
+function bevDraw(){
+  const m=document.getElementById('bevModal'),dlg=m&&m.querySelector('.bev-dlg');if(!dlg)return;
+  if(!bevCur){dlg.innerHTML=bevHead(null)+'</div><div class="bev-body"><p class="bev-muted">Place a batch to see its result here.</p></div>';return;}
+  const cmp=bevTab==='cmp'&&typeof bcHtml==='function';dlg.innerHTML=cmp?bevHead(bevCur)+'</div><div class="bev-body">'+bcHtml()+'</div>':bevHtml(bevCur);
+  if(cmp){bcPaint();bcLoad();}
+}
 function bevOpen(){
+  bevTab='res';
   let m=document.getElementById('bevModal');
   if(!m){m=document.createElement('div');m.id='bevModal';m.className='bev-ov';m.hidden=true;m.innerHTML='<div class="bev-dlg" role="dialog" aria-modal="true" aria-labelledby="bevTitle" tabindex="-1"></div>';document.body.appendChild(m);}
   const dlg=m.querySelector('.bev-dlg');
-  try{bevCur=bevData();}catch(e){console.warn('Birds Eye View failed',e);bevCur=null;}
-  dlg.innerHTML=bevCur?bevHtml(bevCur):`<div class="bev-hd"><div class="bev-top"><span class="bev-logo">${BEV_IC.eye}</span><div class="bev-tt"><small>${typeof plumoOn!=='function'||plumoOn()?'Plumo · ':''}Birds Eye View</small><h2 id="bevTitle">No batch running</h2></div><button type="button" class="bev-x" data-bev-close aria-label="Close" title="Close">✕</button></div></div><div class="bev-body"><p class="bev-muted">Place a batch to see its result here.</p></div>`;
+  try{bevCur=bevData();}catch(e){console.warn('Batch Performance failed',e);bevCur=null;}
+  bevDraw();
   m.hidden=false;document.body.classList.add('bev-open');dlg.focus({preventScroll:true});
 }
-function bevClose(){const m=document.getElementById('bevModal');if(!m||m.hidden)return;m.hidden=true;document.body.classList.remove('bev-open');}
+function bevClose(){const m=document.getElementById('bevModal');if(!m||m.hidden)return;m.hidden=true;m.querySelector('.bev-dlg').innerHTML='';document.body.classList.remove('bev-open');}
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-bev-open]')){e.preventDefault();bevOpen();return;}
   const m=document.getElementById('bevModal');if(!m||m.hidden)return;
-  if(e.target.closest('[data-bev-close]')||e.target===m)bevClose();
+  if(e.target.closest('[data-bev-close]')||e.target===m){bevClose();return;}
+  const t=e.target.closest('[data-bev-tab]');if(t&&t.dataset.bevTab!==bevTab){bevTab=t.dataset.bevTab;bevDraw();m.scrollTop=0;const n=m.querySelector(`[data-bev-tab="${bevTab}"]`);if(n)n.focus({preventScroll:true});}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('bevModal');if(m&&!m.hidden){e.stopPropagation();bevClose();}}},true);

@@ -1,8 +1,8 @@
 // ── Settings › AI: turn Plumo off (2026-12-13, approved mockup board PlumoOff on 9NaUuBvPcPyPZrj74E2yZy) ──
 // One farm-wide switch (predState.plumoOff, synced with the batch file's predictions), waiting for Apply like every
-// setting. Off: no Plumo panel on Home (the batch panel stays, with its own Birds Eye View button), no morning report
+// setting. Off: no Plumo panel on Home (the batch panel stays, with its own Batch Performance button), no morning report
 // (no 7:00 pop-up, no Plumo button or tile in ProdWise or Tasks, no AI requests, so no Claude credit), and no Plumo
-// face anywhere on this page (PlumoFace draws nothing). Still works: Birds Eye View, the feed-off alert (a banner on
+// face anywhere on this page (PlumoFace draws nothing). Still works: Batch Performance, the feed-off alert (a banner on
 // every device, without his name), Finish batch, guide tips, all other alerts, and the AI read link for Muse.
 // The Crew app (cluckwise/viewer.html) is a separate page and keeps its guide face.
 function plumoOn(){return !(typeof predState!=='undefined'&&predState&&predState.plumoOff);}
@@ -33,9 +33,9 @@ function plumoApplyState(){
 .ai-plumo-k{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:4px}`;
   document.head.appendChild(st);
 })();
-// Home: the Birds Eye View button that lives in Plumo's panel, on its own row when he's off
+// Home: the Batch Performance button that lives in Plumo's panel, on its own row when he's off
 function plumoBevRowHtml(){
-  return `<div class="mgr-bevrow"><button type="button" class="mgr-bevbtn" data-bev-open title="Birds Eye View: where the batch will finish, against the last batch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Birds Eye View</button></div>`;
+  return `<div class="mgr-bevrow"><button type="button" class="mgr-bevbtn" data-bev-open title="Batch Performance: where the batch will finish, compared with the two batches before"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Batch Performance</button></div>`;
 }
 // Settings › AI › the switch card
 function settingsPlumoHtml(){
@@ -51,7 +51,7 @@ function settingsPlumoHtml(){
       ${row(false,'No morning report: no 7:00 pop-up, no Plumo button or tile, no AI requests (no Claude credit used)')}
       ${row(false,'No Plumo face in Tasks, the farm guide, the feed-off alert or Finish batch')}
       <span class="ai-plumo-k">Still works</span>
-      ${row(true,'<b>Birds Eye View</b> gets its own button on Home')}
+      ${row(true,'<b>Batch Performance</b> gets its own button on Home')}
       ${row(true,'<b>Feed-off alert</b>: banner and phone notification')}
       ${row(true,'<b>Finish batch</b>, <b>guide tips</b> and all other alerts')}
       ${row(true,'<b>AI read link</b> below, so Muse keeps reading the farm report')}

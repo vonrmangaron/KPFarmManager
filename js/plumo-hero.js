@@ -1,7 +1,7 @@
 // Plumo stands out (2026-11-01, mockups 3jxoQJegE3dDhJJ7UcBAJP + 1siPonVecvHoJadyWNYaTM; the user chose A on computers,
 // C on phones):
 //  • computers: a Plumo hero on top of Home — the anime farm scene (weather follows his mood), his face, a speech
-//    bubble with today's headline and red items, Open morning report + Birds Eye View, and the batch panel
+//    bubble with today's headline and red items, Open morning report + Batch Performance, and the batch panel
 //    (the old batch banner, moved in). On phones the hero folds away and the batch banner shows as before.
 //  • phones: the floating Plumo is a big tile with a mood-coloured ring, a count of red items and a speech bubble
 //    while today's report is unread.
@@ -192,7 +192,7 @@ function plumoHeroWrap(headHtml){
     ${phMiniHtml(D)}
     <button type="button" class="ph-face" id="phFace" title="Plumo — tap me" aria-label="Plumo">${PlumoFace.html(D.mood)}</button>
     <div class="ph-mid"><div id="phFoWrap">${typeof foHeroHtml==='function'?foHeroHtml():''}</div><div class="ph-bub" id="phBub">${phBubbleHtml(D)}</div>
-      <div class="ph-acts"><button type="button" class="ph-btn primary" data-ph-report>Open morning report</button><button type="button" class="ph-btn" data-bev-open><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Birds Eye View</button></div></div>
+      <div class="ph-acts"><button type="button" class="ph-btn primary" data-ph-report>Open morning report</button><button type="button" class="ph-btn" data-bev-open><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Batch Performance</button></div></div>
     ${headHtml}
   </section>`;
 }

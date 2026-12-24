@@ -1188,8 +1188,8 @@ console.log('45. Settings › AI: turn Plumo off (2026-12-13)');
     setDraft=null;predState.plumoOff=true;const on1=plumoOn(),pay=buildCloudPayload().predictions.plumoOff,bev=plumoBevRowHtml(),sync=setPageBody('sync');
     predState.plumoOff=keep;return {on0,on1,page0,page1,ch,nav,pay,bev,sync};})()`);
   ok(c&&c.on0===true&&c.on1===false&&c.pay===true,'plumoOn follows the farm setting, and it goes to the cloud with the batch file');
-  ok(c&&/data-set-plumo/.test(c.page0)&&/aria-checked="true"/.test(c.page0)&&/aria-checked="false"/.test(c.page1)&&/Birds Eye View/.test(c.page0)&&c.ch.includes('Plumo and the morning report off'),'AI page: the switch waits for Apply (draft shows Off, the bar lists the change)');
-  ok(c&&/data-set-tab="ai"/.test(c.nav)&&/data-bev-open/.test(c.bev)&&!/pwAiCard/.test(c.sync),'AI is in the Settings menu; Birds Eye View has its own button; the AI link left Sync & cloud');
+  ok(c&&/data-set-plumo/.test(c.page0)&&/aria-checked="true"/.test(c.page0)&&/aria-checked="false"/.test(c.page1)&&/Batch Performance/.test(c.page0)&&c.ch.includes('Plumo and the morning report off'),'AI page: the switch waits for Apply (draft shows Off, the bar lists the change)');
+  ok(c&&/data-set-tab="ai"/.test(c.nav)&&/data-bev-open/.test(c.bev)&&!/pwAiCard/.test(c.sync),'AI is in the Settings menu; Batch Performance has its own button; the AI link left Sync & cloud');
 }
 
 console.log('46. Morning report, one card per topic (2026-12-13)');
@@ -1255,7 +1255,7 @@ console.log('48. Home hero v2: farm briefing (2026-12-13)');
     sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;});
     return {head,html};})()`);
   ok(h&&/^It's a good ranging day/.test(h.head)&&/41° Sat\.$/.test(h.head)&&!/57 days/.test(h.head),'headline: greeting dropped, two sentences');
-  ok(h&&/class="hb-hero"/.test(h.html)&&/hb-rn">45</.test(h.html)&&/First out in 8 days/.test(h.html)&&/data-ph-report/.test(h.html)&&/data-bev-open/.test(h.html)&&/data-batch-info/.test(h.html)&&!/mgr-head|phs/.test(h.html)&&!/NaN|undefined/.test(h.html),'hero: batch ring (day 45), first clean-out countdown, report + Birds Eye View buttons; no farm scene; no NaN');
+  ok(h&&/class="hb-hero"/.test(h.html)&&/hb-rn">45</.test(h.html)&&/First out in 8 days/.test(h.html)&&/data-ph-report/.test(h.html)&&/data-bev-open/.test(h.html)&&/data-batch-info/.test(h.html)&&!/mgr-head|phs/.test(h.html)&&!/NaN|undefined/.test(h.html),'hero: batch ring (day 45), first clean-out countdown, report + Batch Performance buttons; no farm scene; no NaN');
 }
 
 console.log('49. iLeader Master Batch Record: received loads and kill-sheet pickups (2026-12-17)');
@@ -1475,6 +1475,43 @@ console.log('54. Growth curve and its big view (2026-12-24)');
   ok(r&&r.read&&r.yard&&r.list===8,'big view: the +5% is named, in-yard weights show the correction, every weight is listed');
   ok(r&&r.done&&r.none&&r.un==='','finished shed ends on its plant weight; a shed with no weights says so');
   const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');ok(/id="growthCurveModal"/.test(h)&&/growthcurve\.js/.test(h)&&/growthcurve\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'in the page and saved for use with no signal');
+}
+
+console.log('55. Batch Performance › Compare: three batches by bird age (2026-12-24)');
+{
+  for(const f of ['skov','bev','batchcompare'])if(run('has '+f,`typeof ${f==='skov'?'skovGuideMl':f==='bev'?'bevHtml':'bcHtml'}`)==='undefined')vm.runInContext(fs.readFileSync(path.join(ROOT,'js',f+'.js'),'utf8'),ctx,{filename:f+'.js'});
+  const r=run('compare',`(()=>{const T=dateOnly(new Date()),k=[farmData,siloData,farmLoads,predState];
+    // one made-up batch: placed ago days ago, out at day 50; the 2 older ones finished
+    const mk=(key,ago,grow,rd)=>{const P=addDays(T,-ago),fin=ago>50,pk=(d,b,kg,f)=>({date:addDays(P,d),birds:b,totalWeightKg:b*kg*grow,isFinal:!!f}),d=n=>iso(addDays(P,n));
+      return {batchNumber:key,farmData:{batchNumber:key,biasFactor:.9,sheds:Array.from({length:8},(_,i)=>({id:i+1,placementDate:P,initialPopulation:50000,mortality:2000,mortalityUpdatedAt:addDays(P,Math.min(ago,50)),cleanoutDate:addDays(P,50),closed:fin?{date:d(50)}:null,targetCurve:{7:.17*grow,14:.45*grow,21:.95*grow,28:1.5*grow},inYardSamples:[],predictedPickups:[],pickups:fin?[pk(34,15000,1.95),pk(50,33000,3.4,true)]:ago>=34?[pk(34,15000,1.95)]:[]}))},
+        siloData:{1:{},2:{},3:{},4:{}},predictions:{carryoverFarmKg:40000},farmLoads:[]};};
+    const feed=(p,ago)=>{const P=addDays(T,-ago);[1,2,3,4].forEach(g=>{p.siloData[g]={readings:[]};});for(let d=0;d<Math.min(ago,50);d+=5){p.farmLoads.push({id:p.batchNumber+d,date:iso(addDays(P,d)),feedType:'grower',plannedKg:160000,actualKg:160000,splitKg:{1:40000,2:40000,3:40000,4:40000}});if(d>=10)[1,2,3,4].forEach(g=>p.siloData[g].readings.push({date:iso(addDays(P,d+1)),silo1Rings:2,silo2Rings:2,silo3Rings:null,time:'pm'}));}return p;};
+    const cur=feed(mk('C3',40,1.02),40),b2=feed(mk('C2',105,1),105),b1=mk('C1',165,.98);
+    const base=(p,n)=>bcWith(p,()=>bcBase(n));
+    const before=JSON.stringify([farmData,siloData,farmLoads,predState]);
+    try{predState.farmHistory=(predState.farmHistory||[]).concat([{id:'c1',batch:'C1',placed:400000,picked:384000,liveWeightKg:1100000,feedKg:1870000,avgAge:45,savedAt:1,endDate:iso(addDays(T,-115))}]);
+      const kept=JSON.stringify(predState.farmHistory);bc.past=[{key:'C2',base:base(b2,'C2')},{key:'C1',base:base(b1,'C1')}];bc.now=base(cur,'C3');bc.off={};bc.g='farm';bc.err='';
+      const put=k[0]===farmData&&k[2]===farmLoads&&k[3]===predState&&kept===JSON.stringify(predState.farmHistory);
+      // SKOV: 5 dead a day (kept once: it doesn't change), 1 culled, water by the Guide, one heater 10 h a day, 15° at night
+      const dead={},cul={},w={},f=addDays(T,-170);for(let i=1;i<=8;i++){dead[i]={};cul[i]={};w[i]={};bc.heat[i]={heaters:{1:{}},minOut:{}};}
+      for(let n=0;n<170;n++){const K=iso(addDays(f,n));for(let i=1;i<=8;i++){if(n%3===0||n===169){dead[i][K]=5;cul[i][K]=1;}w[i][K]=9000;bc.heat[i].heaters[1][K]=n*10;bc.heat[i].minOut[K]=15;}}
+      bc.water={sheds:w,dead,culled:cul};bc.ask='';
+      const M=bcModel(),[a,b,c]=M.L;bc.d=M.best;const html=bcHtml()+BC_M.map(m=>bcCardHtml(M,m,330)).join('');
+      const eat=(b2.farmLoads.filter(l=>l.date<=iso(addDays(T,-105+36))).reduce((n,l)=>n+l.actualKg,0)+40000-4*readingTotalKg(b2.siloData[1].readings[0]))/400000;
+      bc.off={C1:true};const two=(bcCardHtml(bcModel(),BC_M[0],330).match(/class="bc-l /g)||[]).length;bc.off={};
+      bc.g='2';const pair=bcModel();bc.d=60;const past=bcSay(pair);bc.g='farm';
+      bc.water=null;bc.heat={};bc.waterErr='Not connected';const none=bcCardHtml(bcModel(),BC_M[5],330);
+      return {put,keys:M.L.map(x=>x.key).join(),ends:M.L.map(x=>x.s.end).join(),best:M.best,lines:(bcCardHtml(M,BC_M[0],330).match(/class="bc-l /g)||[]).length,two,kg:[a,b,c].map(x=>x.s.kg[20]),fcr:a.s.fcr[36],fcr20:a.s.fcr[20],fin:c.s.fin.fcr,cf:a.s.cfcr[36],
+        feed:b.s.feed[36],eat,mort:a.s.mort[9],heat:a.s.heat[5],night:a.s.night[5],water:a.s.water[5],bad:/NaN|undefined|Infinity|null/.test(html),ring:/bc-fin b2/.test(bcCardHtml(M,BC_M[1],330)),none:/Not connected/.test(none)&&!/<svg class="gc-svg/.test(none),pairFin:pair.L[2].s.fin.fcr===undefined,past};}
+    finally{[farmData,siloData,farmLoads,predState]=k;const o=JSON.parse(before)[3];predState.farmHistory=o.farmHistory;Object.assign(bc,{past:[],now:null,water:null,heat:{},waterErr:'',g:'farm',d:null,off:{}});gompertzCache=new Map();autoPlanCache=new Map();}})()`);
+  ok(r&&r.put&&r.keys==='C3,C2,C1'&&r.ends==='40,50,50','three batches, newest first; the open batch’s records are put back '+JSON.stringify(r));
+  ok(r&&r.lines===3&&r.two===2&&!r.bad,'three lines on a graph, a batch can be hidden, no broken numbers');
+  ok(r&&r.kg[0]>r.kg[1]&&r.kg[1]>r.kg[2],'heavier batch is on top at the same bird age');
+  ok(r&&r.fcr>.8&&r.fcr<3&&r.fcr20===null&&r.cf!=null&&Math.abs(r.feed-r.eat)<.2,'FCR from day 21, feed follows the dockets and readings '+JSON.stringify(r));
+  ok(r&&Math.abs(r.fin-1.7)<1e-9&&r.ring&&r.pairFin,'a batch with no silo readings shows its final result as a ring, whole farm only');
+  ok(r&&r.mort>.09&&r.mort<=.12&&r.heat===10&&r.night===15&&r.water>150&&r.none,'SKOV figures by bird age (a figure kept once carries on); a SKOV problem is said on the graph '+JSON.stringify(r));
+  ok(r&&/not there yet/.test(r.past),'a day this batch has not reached says so');
+  const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');ok(/batchcompare\.js/.test(h)&&/batchcompare\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'in the page and saved for use with no signal');
 }
 
 Promise.all(pending).then(async()=>{

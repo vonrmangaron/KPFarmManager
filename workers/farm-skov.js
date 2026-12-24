@@ -100,6 +100,7 @@ async function getJson(kv, k) { const v = await kv.get(k); try { return v ? JSON
 const putJson = (kv, k, v) => kv.put(k, JSON.stringify(v));
 const loginKey = farm => `login:${farm}`, nowKey = farm => `now:${farm}`, histKey = farm => `hist:${farm}`, waterKey = farm => `water:${farm}`;
 const WATER_KEEP_MS = 6 * 3600e3;
+const HIST_BACK = 300;                   // water and heater hours can be asked this many days back (2026-12-24: ProdWise compares three batches)
 const invKey = farm => `inv:${farm}`, whKey = farm => `wh:${farm}`, heatKey = (farm, shed) => `heat:${farm}:${shed}`;
 const climateKey = farm => `climate:${farm}`, cardsKey = farm => `cards:${farm}`, cardKeyKey = farm => `cardkey:${farm}`;
 const CARD_KEEP_DAYS = 21, CARD_MAX_BODY = 96 * 1024;
@@ -288,7 +289,7 @@ async function saveDay(env, farm, now) {
 // Water meter 1 per day for every shed, from SKOV's history (one call per shed)
 async function waterHistory(env, farm, from) {
   const today = new Date().toISOString().slice(0, 10);
-  const min = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const min = new Date(Date.now() - HIST_BACK * 864e5).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) || from > today) from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
   if (from < min) from = min;
   const cached = await getJson(env.SKOV, waterKey(farm));
@@ -299,7 +300,7 @@ async function waterHistory(env, farm, from) {
   try { login = await unseal(env, farm, rec.box); } catch (e) { throw new Error('The saved login could not be opened (SKOV_SECRET changed?). Connect again.'); }
   const ids = shedsFrom(await skovGet(rec.site, login, 'locations'));
   const end = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
-  const n = Math.min(200, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
+  const n = Math.min(HIST_BACK + 5, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
   const out = { at: Date.now(), from, v: 2, sheds: {}, dead: {}, culled: {} };
   const series = async (loc, name) => {
     const j = await skovGet(rec.site, login, `keyvalues?Name=${name}&category=BroilerProdCategory&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${n}`);
@@ -401,7 +402,7 @@ async function waterHours(env, farm) {
 async function heatHistory(env, farm, shed, from) {
   shed = String(shed || '').replace(/\D/g, '');
   if (!shed) throw new Error('No shed');
-  const today = new Date().toISOString().slice(0, 10), min = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10), min = new Date(Date.now() - HIST_BACK * 864e5).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) || from > today) from = new Date(Date.now() - 160 * 864e5).toISOString().slice(0, 10);
   if (from < min) from = min;
   const cached = await getJson(env.SKOV, heatKey(farm, shed));
@@ -411,10 +412,10 @@ async function heatHistory(env, farm, shed, from) {
   const loc = Object.keys(ids).find(k => ids[k] === shed);
   if (!loc) throw new Error('Shed ' + shed + ' is not in FarmOnline');
   const end = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
-  const n = Math.min(260, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
+  const n = Math.min(HIST_BACK + 5, Math.round((Date.parse(end) - Date.parse(from)) / 864e5) + 2);
   const seen = {};   // how far back SKOV's history goes, per value (shown when the batch before can't be found)
   const series = async (name, cat) => {
-    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}${cat ? '&category=' + cat : ''}&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${Math.min(400, n * 2)}`);
+    const j = await skovGet(rec.site, login, `keyvalues?Name=${name}${cat ? '&category=' + cat : ''}&Location=${loc}&HistoryStart=${from}T00:00:00&HistoryEnd=${end}T00:00:00&HistorySamples=${Math.min(2 * HIST_BACK + 10, n * 2)}`);
     const k = (j || []).find(x => x && x.Values && x.TimeStamps) || null, g = onGrid(k, from, 864e5, Date.now(), true), days = {};
     for (const [d, v] of Object.entries(g.at)) { const val = num(v); if (val != null) days[d] = Math.round(val * 100) / 100; }
     if (g.n) seen[name] = { n: g.n, first: g.first, last: g.last };
