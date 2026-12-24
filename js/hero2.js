@@ -24,7 +24,7 @@ function hbData(){
     const first=sh.map(s=>dateOnly(s.placementDate)).reduce((a,b)=>b<a?b:a),day=Math.max(0,mgrDays(first,today));
     const cleans=sh.map(s=>s.cleanoutDate?dateOnly(s.cleanoutDate):null).filter(Boolean).sort((a,b)=>a-b);
     const last=cleans.length?cleans[cleans.length-1]:null,tot=last?Math.max(1,mgrDays(first,last)):null;
-    const next=cleans.find(c=>c>=today)||null;
+    const next=cleans.find(c=>c>today)||null;
     batch={no:String(predState.batchNumber||farmData.batchNumber||''),first,day,starts:first>today,pct:tot?Math.max(0,Math.min(100,day/tot*100)):null,first0:cleans[0]||null,last,next,inDays:next?mgrDays(today,next):null};
   }
   const amber=(D.items||[]).filter(i=>i.tone&&i.tone!=='r').length;
@@ -57,7 +57,7 @@ function hbInner(){
   const face=window.PlumoFace?`<span class="hb-face" aria-hidden="true" title="Plumo">${PlumoFace.html(D.red?'alert':(D.items||[]).some(i=>i.tone&&i.tone!=='r')?'stress':'calm')}</span>`:'';
   const b=batch;
   const bp=b?`<button type="button" class="hb-glass hb-batch" data-batch-info title="Batch details">${hbRing(b)}<span class="hb-bt"><span class="hb-k">Batch ${esc(b.no)}${b.pct!=null?' · '+Math.round(b.pct)+'%':''}</span>
-      <b>${b.starts?'Starts '+esc(fmtShortNoYear(b.first)):b.next?(()=>{const w=b.first0&&iso(b.next)===iso(b.first0)?'First':'Next';return b.inDays<=0?w+' out today':`${w} out in ${b.inDays} day${b.inDays===1?'':'s'}`;})():'Day '+b.day}</b>
+      <b>${b.starts?'Starts '+esc(fmtShortNoYear(b.first)):b.next?(()=>{const w=b.first0&&iso(b.next)===iso(b.first0)?'First':'Next';return b.inDays===1?w+' out tonight':`${w} out in ${b.inDays} day${b.inDays===1?'':'s'}`;})():'Day '+b.day}</b>
       <span>${b.next?esc(fmtShortNoYear(b.next)):''}${b.last&&(!b.next||iso(b.last)!==iso(b.next))?`${b.next?' · ':''}last ${esc(fmtShortNoYear(b.last))}`:''}</span></span></button>`:'';
   const kp=(d.kpi||[]).filter(k=>!/^Tasks/.test(k.k)).slice(0,4).map(k=>`<div class="hb-stat"><span>${esc(k.k.replace(' finish',''))}</span><b>${k.v}</b><em>${k.s||''}</em></div>`);
   let scs=null;try{scs=typeof scbState==='function'?scbState():null;}catch(e){}

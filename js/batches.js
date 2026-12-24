@@ -166,7 +166,7 @@ function changeoverHtml(){
     let st='';
     if(n.place&&n.place<=today)st=`${escapeHtml(nu.key)} · day ${daysBetween(n.place,today)}`;
     else if(o.out&&o.out<today)st=n.place?`empty · in ${daysBetween(today,n.place)} d`:'empty';
-    else if(o.out){const k=daysBetween(today,o.out);st=`${k===0?'out today':'out in '+k+' d'} · ${escapeHtml(fmt(o.out))}`;}
+    else if(o.out){const k=daysBetween(today,o.out);st=`${k===0?'out last night':k===1?'out tonight':'out in '+k+' d'} · ${escapeHtml(fmt(o.out))}`;}
     return `<div class="co2-lane"><div class="co2-ln"><b>Shed ${escapeHtml(String(id))}</b><span>${st}</span></div><div class="co2-track">${seg}</div></div>`;});
   const firstIdx=(()=>{let i=pairs.findIndex(x=>x.o.out&&x.o.out>=today&&!(x.n.place&&x.n.place<=today));
     if(i<0)i=pairs.findIndex(x=>!x.n.place||x.n.place>today);return i<0?0:i;})();

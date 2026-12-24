@@ -1514,6 +1514,31 @@ console.log('55. Batch Performance › Compare: three batches by bird age (2026-
   const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');ok(/batchcompare\.js/.test(h)&&/batchcompare\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'in the page and saved for use with no signal');
 }
 
+console.log('56. A pickup is caught the evening before its kill-sheet date (2026-12-24)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','ask.js'),'utf8'),ctx,{filename:'ask.js'});passed++;}catch(e){failed++;console.log('  ✗ ask.js:',e.message);}
+  const r=run('pickup night before',`(()=>{const T=mgrToday(),keep=JSON.stringify(farmData),wk=mgrWeekSel;
+    try{mgrWeekSel=null;arPlanCache.clear();
+      farmData.sheds.forEach((s,i)=>Object.assign(s,{placementDate:addDays(T,-36),initialPopulation:50000,mortality:500,closed:false,predictedPickups:[],pickups:[],cleanoutDate:addDays(T,12)}));
+      const S=n=>farmData.sheds.find(s=>s.id===n),P=(d,b,f)=>({date:iso(addDays(T,d)),birds:b,isFinal:!!f,totalWeightKg:b*2.2});
+      S(2).pickups=[P(0,9000)];S(3).pickups=[P(1,8000)];S(4).pickups=[P(4,7000)];
+      S(5).pickups=[P(0,49000,true)];S(5).cleanoutDate=T;S(6).pickups=[P(1,49000,true)];S(6).cleanoutDate=addDays(T,1);
+      const b=mgrBriefData(),d=rsData(),ctx=rsContext(d),R=rsModel({},d),H=hbData();
+      const near=arDensity(S(2),T),left=arDensity(S(2),T,true);
+      return {today:b.G.today.map(x=>x.tone+'|'+x.html.replace(/<[^>]+>/g,'')),co:b.G.co.map(x=>x.html.replace(/<[^>]+>/g,'')).join('\\n'),
+        head:d.sheds.map(s=>s.id+':'+s.head+'|'+s.fact),wk0:d.week[0].ev.map(e=>e.t).join(),wk1:d.week[1].ev.map(e=>e.t).join(),wk4:d.week[4].ev.map(e=>e.t).join(),since:d.since.map(x=>x.html).join(),
+        ctx,lines:R.lines.sheds,next:iso(H.batch.next)===iso(addDays(T,1)),hero:hbInner(),ratio:left/near,md:aiReportMd(),home:mgrWeekHtml(),act:mrActive().map(s=>s.id).join()};
+    }finally{const k=JSON.parse(keep);Object.keys(farmData).forEach(x=>delete farmData[x]);Object.assign(farmData,k);farmData.sheds.forEach(s=>['placementDate','cleanoutDate','mortalityUpdatedAt'].forEach(f=>{if(s[f])s[f]=new Date(s[f]);}));mgrWeekSel=wk;arPlanCache.clear();gompertzCache=new Map();autoPlanCache=new Map();}})()`);
+  const has=(a,re)=>(a||[]).some(x=>re.test(x)),h=n=>r&&r.head.find(x=>x.startsWith(n+':'))||'';
+  ok(r&&has(r.today,/^g\|Shed 2 picked up last night · about 9,000 birds/)&&has(r.today,/^a\|Pickup tonight · Shed 3/)&&has(r.today,/^g\|Shed 5 picked up last night · final pickup, shed is empty/)&&!has(r.today,/Shed 4/),'today: last night is done, tomorrow is tonight '+JSON.stringify(r&&r.today));
+  ok(r&&/picked up last night$/.test(h(2).split('|')[0])&&/pickup tonight/.test(h(3))&&/next pickup/.test(h(4))&&/Emptied last night/.test(h(5))&&/last birds go tonight/.test(h(6)),'shed lines '+JSON.stringify(r&&r.head));
+  ok(r&&/S2 picked up last night/.test(r.wk0)&&/Pickup S3 \(tonight\)/.test(r.wk1)&&/Pickup S4$/.test(r.wk4.split(',')[0])&&/Sheds 2, 5<\/b> picked up last night/.test(r.since)&&/emptied last night/.test(r.co)&&/last birds go tonight/.test(r.co),'week, since yesterday and changeover '+JSON.stringify(r&&[r.wk0,r.wk1,r.wk4,r.since,r.co]));
+  ok(r&&/PICKUPS: every pickup is caught the evening BEFORE/.test(r.ctx)&&!/pickup today(?!,)/i.test(r.ctx)&&/picked up last night/.test(r.lines)&&/pickup tonight/.test(r.lines),'Plumo is told the rule '+(r&&r.lines));
+  ok(r&&/caught the evening before/.test(r.md)&&/\(picked up last night\)/.test(r.md)&&/\(caught tonight\)/.test(r.md)&&!/could not be worked out/.test(r.md),'the farm report says it too');
+  ok(r&&r.next&&/First out tonight|Next out tonight/.test(r.hero)&&/caught tonight/.test(r.home)&&/picked up last night/.test(r.home),'Home: countdown and week list');
+  ok(r&&r.ratio>.75&&r.ratio<.88&&!/(^|,)5(,|$)/.test(r.act),'density this morning leaves out last night\'s birds; an emptied shed is off the list '+(r&&r.ratio+' '+r.act));
+}
+
 Promise.all(pending).then(async()=>{
 // after the others: it changes the batch number for a moment
 console.log('52. iLeader checked list survives looking at another batch (2026-12-23)');

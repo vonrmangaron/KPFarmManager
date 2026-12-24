@@ -12,7 +12,7 @@ function mrN(x){return x==null||x===''||!Number.isFinite(Number(x))?null:Number(
 function mrMedian(a){a=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;}
 function mrSk(id,k){try{return typeof scSkovFor==='function'?scSkovFor(id,k).v||{}:{};}catch(e){return {};}}
 function mrLive(s,k){try{return Math.max(0,liveAtStartOfDay(s,parseExcelDate(k)));}catch(e){return 0;}}
-function mrActive(){const t=mgrToday();return (farmData&&farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&dateOnly(s.placementDate)<=t&&!(s.cleanoutDate&&dateOnly(s.cleanoutDate)<t));}
+function mrActive(){const t=mgrToday();return (farmData&&farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&dateOnly(s.placementDate)<=t&&!(s.cleanoutDate&&dateOnly(s.cleanoutDate)<=t));}
 function mrWd(k){const d=parseExcelDate(k);return d?MR_WD[d.getDay()]:'';}
 // Hoed days: Routine's hoeing jobs (2026-12-15, scHoeDays in shedcard.js) + the old "Hoed today" ticks kept in farmData.hoed
 function mrHoed(id){const h=farmData&&farmData.hoed&&farmData.hoed[String(id)],old=Array.isArray(h)?h:[];let r=[];try{r=typeof scHoeDays==='function'?Object.keys(scHoeDays(id)):[];}catch(e){}return [...new Set(old.concat(r))].sort();}
@@ -47,7 +47,7 @@ function mrLitter(){
   const dens=(typeof predState!=='undefined'&&predState.densityGlobal)||(typeof DEFAULT_DENSITY_GLOBAL!=='undefined'?DEFAULT_DENSITY_GLOBAL:{triggerDensity:27});
   return mrActive().map(s=>{
     const id=s.id,rh=ks.map(k=>mrN(mrSk(id,k).humidity)).filter(x=>x!=null),tl=ks.map(k=>mrN(mrSk(id,k).tempLow)).filter(x=>x!=null);
-    let dn=null;try{dn=typeof arDensity==='function'?arDensity(s,t):null;}catch(e){}
+    let dn=null;try{dn=typeof arDensity==='function'?arDensity(s,t,true):null;}catch(e){}
     let wp=null;try{const w=mrN(mrSk(id,y).water),age=ageInDays(s,parseExcelDate(y)),g=mrLive(s,y)*(typeof skovGuideMl==='function'?skovGuideMl(age):0)/1000;if(w!=null&&g>0)wp=Math.round(w/g*100);}catch(e){}
     const hd=mrHoedDays(id),rhMax=rh.length?Math.max(...rh):null,rhMin=rh.length?Math.min(...rh):null,tMin=tl.length?Math.min(...tl):null;
     const why=[];
@@ -88,12 +88,12 @@ function mrSheds(){
   const t=mgrToday(),trig=Number(((typeof predState!=='undefined'&&predState.densityGlobal)||{}).triggerDensity||27);
   return mrActive().map(s=>{
     const age=ageInDays(s,t);let kg=null,dv=null;try{const f=currentShedWeightEstimate(s,t);if(f&&f.kg!=null){kg=f.kg;dv=daysVsTarget(age,f.kg);}}catch(e){}
-    let dn=null;try{dn=typeof arDensity==='function'?arDensity(s,t):null;}catch(e){}
+    let dn=null;try{dn=typeof arDensity==='function'?arDensity(s,t,true):null;}catch(e){}
     let chip=null;
     if(dn!=null&&dn>=trig+2)chip={tone:'r',text:dn.toFixed(1)+' kg/m²'};
     else if(dv!=null){const sev=typeof daysBehindSeverity==='function'?daysBehindSeverity(dv):'ok';chip={tone:sev==='bad'?'a':'g',text:Math.abs(dv)<0.5?'on target':dv>0?dv.toFixed(1)+' d ahead':(-dv).toFixed(1)+' d behind'};}
     let next='';try{const nx=mgrComingPickups(s)[0],out=typeof shedOutDate==='function'?shedOutDate(s):null;
-      if(nx)next=`Next pickup ${fmtShortNoYear(nx.date)} · ${Number(nx.birds).toLocaleString('en-US')} birds`;else if(out)next=`Out ${fmtShortNoYear(out)}`;}catch(e){}
+      if(nx)next=`${pkWhen(nx.date)==='tonight'?'Pickup tonight':'Next pickup '+fmtShortNoYear(nx.date)} · ${Number(nx.birds).toLocaleString('en-US')} birds`;else if(out)next=`Out ${fmtShortNoYear(out)}`;}catch(e){}
     return {id:s.id,g:Math.ceil(s.id/2),age,kg,chip,next};
   });
 }

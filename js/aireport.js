@@ -17,9 +17,10 @@ function arWeight(s,D){const t=dateOnly(D);try{if(t<=mgrToday()){const f=current
 const arPlanCache=new Map();
 function arPlan(s){if(arPlanCache.has(s.id))return arPlanCache.get(s.id);let pr=null;try{pr=computePredictions(s,Math.ceil(s.id/2));}catch(e){}
   const v={pr,picks:pr&&pr.pickupDetails?pr.pickupDetails:(s.pickups||[]).map(p=>({date:p.date,birds:Number(p.birds)||0}))};arPlanCache.set(s.id,v);return v;}
-// Birds in the shed at the start of D (before that day's pickup) × weight ÷ floor area
-function arDensity(s,D){const w=arWeight(s,D);if(!w)return null;const t=dateOnly(D);
-  const gone=arPlan(s).picks.filter(p=>dateOnly(p.date)<t).reduce((a,p)=>a+(Number(p.birds)||0),0);
+// Birds in the shed × weight ÷ floor area: before the pickup dated D, or with after=true the birds left that morning
+// (each pickup is caught the evening before its kill-sheet date, so on the morning of D those birds are gone)
+function arDensity(s,D,after){const w=arWeight(s,D);if(!w)return null;const t=dateOnly(D);
+  const gone=arPlan(s).picks.filter(p=>after?dateOnly(p.date)<=t:dateOnly(p.date)<t).reduce((a,p)=>a+(Number(p.birds)||0),0);
   const live=Math.max(0,(Number(s.initialPopulation)||0)-Math.max(0,Number(s.mortality)||0)-gone);
   return live*w/FIXED_FLOOR_AREA_M2;}
 function arTasks(){try{return typeof window.__cwReport==='function'?window.__cwReport():null;}catch(e){return null;}}
@@ -97,11 +98,11 @@ function aiReportMd(){
     const act=(farmData.sheds||[]).filter(s=>s.placementDate&&!s.closed&&dateOnly(s.placementDate)<=today);if(!act.length)return;
     out.push(H('Weight and density forecast'),'');
     const dens=predState.densityGlobal||DEFAULT_DENSITY_GLOBAL;
-    const cell=(s,D)=>{const outD=typeof shedOutDate==='function'?shedOutDate(s):null;if(outD&&D>outD)return 'birds out';const w=arWeight(s,D),dn=arDensity(s,D);
+    const cell=(s,D,last)=>{const outD=typeof shedOutDate==='function'?shedOutDate(s):null;if(outD&&!last&&D>=outD)return 'birds out';const w=arWeight(s,D),dn=arDensity(s,D,!last);
       const age=ageInDays(s,D);return w?`${w.toFixed(3)} kg (std ${stdWeightKg(age).toFixed(3)}) · ${dn!=null?dn.toFixed(1)+' kg/m²':''}`:'';};
-    const rows=act.map(s=>{const outD=typeof shedOutDate==='function'?shedOutDate(s):null;return [`Shed ${s.id}`,cell(s,today),cell(s,addDays(today,3)),cell(s,addDays(today,7)),cell(s,addDays(today,14)),outD?`${arD(outD)} (day ${ageInDays(s,outD)}): ${cell(s,outD)}`:''];});
+    const rows=act.map(s=>{const outD=typeof shedOutDate==='function'?shedOutDate(s):null;return [`Shed ${s.id}`,cell(s,today),cell(s,addDays(today,3)),cell(s,addDays(today,7)),cell(s,addDays(today,14)),outD?`${arD(outD)} (day ${ageInDays(s,outD)}): ${cell(s,outD,true)}`:''];});
     out.push(arTable(['Shed','Today','In 3 days','In 7 days','In 14 days','Last birds out'],rows),'');
-    out.push(`Density = birds in the shed × weight ÷ ${arN(FIXED_FLOOR_AREA_M2)} m², counted before that day's pickup. Farm limits: thin when it reaches ${dens.triggerDensity} kg/m², thin down to ${dens.targetDensity} kg/m², never above ${dens.maxDensity} kg/m². Target weight (whole farm): ${farmTargetKg().toFixed(2)} kg. Today is the latest weighing carried forward on the growth curve; coming days are the app's growth forecast (the same one its pickup plan and "forecast finish" use), so the two can differ by a few % on the first day. Weights are the shed average; at the final pickup the plant weight is forecast ${Math.round((finalUpliftFactor()-1)*100)}% higher (final-catch uplift, see Pickups).`,'');
+    out.push(`Density = birds in the shed × weight ÷ ${arN(FIXED_FLOOR_AREA_M2)} m², counted that morning: a pickup with that date was caught the evening before, so its birds are already out ("Last birds out" shows the shed before its last catch). Farm limits: thin when it reaches ${dens.triggerDensity} kg/m², thin down to ${dens.targetDensity} kg/m², never above ${dens.maxDensity} kg/m². Target weight (whole farm): ${farmTargetKg().toFixed(2)} kg. Today is the latest weighing carried forward on the growth curve; coming days are the app's growth forecast (the same one its pickup plan and "forecast finish" use), so the two can differ by a few % on the first day. Weights are the shed average; at the final pickup the plant weight is forecast ${Math.round((finalUpliftFactor()-1)*100)}% higher (final-catch uplift, see Pickups).`,'');
     const ages=[...new Set(act.map(s=>ageInDays(s,today)))].sort((a,b)=>a-b);
     out.push(`Standard (${stdName()}) at today's ages: `+ages.map(a=>`day ${a} ${stdWeightKg(a).toFixed(3)} kg`).join(' · ')+'.','');
   });
@@ -172,6 +173,7 @@ function aiReportMd(){
   // 4. Pickups
   safe('Pickups',()=>{
     out.push(H('Pickups'),'');
+    out.push('**Dates are kill-sheet dates. Every pickup is caught the evening before:** a pickup dated today was done last night and its birds are already gone; a pickup dated tomorrow is caught tonight. There is never a catch still to do for a pickup dated today.','');
     const done=[],coming=[];
     (farmData.sheds||[]).forEach(s=>{if(!s.placementDate||s.closed&&false)return;
       (s.pickups||[]).filter(p=>p.date&&Number(p.birds)>0&&dateOnly(p.date)<=today).forEach(p=>done.push([dateOnly(p.date),`Shed ${s.id}`,arN(p.birds),p.totalWeightKg&&p.birds?(p.totalWeightKg/p.birds).toFixed(3)+' kg':'',`day ${ageInDays(s,dateOnly(p.date))}`,p.isFinal?'final':'thinning']));
@@ -183,12 +185,12 @@ function aiReportMd(){
         coming.push([D,`Shed ${s.id}`,arN(p.birds),`day ${p.age!=null?p.age:ageInDays(s,D)}`,w?w.toFixed(3)+' kg':'',w?arT(w*(Number(p.birds)||0)):'',dn?dn.toFixed(1)+' kg/m²':'',
           p.isAuto?'app forecast (to clean-out)':p.isPredicted?'your planned pickup':'booked (kill sheet)',p.isFinal?'final':'thinning']);});});
     coming.sort((a,b)=>a[0]-b[0]);done.sort((a,b)=>b[0]-a[0]);
-    out.push('**Coming — the app\'s whole pickup plan to clean-out**','',arTable(['Date','Shed','Birds','Age','Est. avg weight','Est. live weight','Density before pickup','Source','Type'],coming.map(r=>[arD(r[0]),...r.slice(1)])),'');
+    out.push('**Coming — the app\'s whole pickup plan to clean-out**','',arTable(['Kill-sheet date','Shed','Birds','Age','Est. avg weight','Est. live weight','Density before pickup','Source','Type'],coming.map(r=>[arD(r[0])+(pkWhen(r[0])==='tonight'?' (caught tonight)':''),...r.slice(1)])),'');
     const byWeek={};coming.forEach(r=>{const k=iso(addDays(r[0],-((r[0].getDay()+6)%7)));byWeek[k]=(byWeek[k]||0)+(Number(String(r[2]).replace(/,/g,''))||0);});
     out.push(`"Est. avg weight" is the plant weight the app forecasts for that pickup (from each shed's growth curve; a final pickup includes the farm's final-catch uplift of ${Math.round((finalUpliftFactor()-1)*100)}%). "App forecast" pickups are not booked yet: the app spreads the birds to keep density under the farm limits until clean-out.`,'');
     if(Object.keys(byWeek).length)out.push('Birds going out per week (Mon start): '+Object.entries(byWeek).sort().map(([k,n])=>`${arD(new Date(k+'T12:00:00'))} ${arN(n)}`).join(' · ')+'.','');
     try{const fo=typeof foEvents==='function'?foEvents(30):[];if(fo.length)out.push('**Feed off (the morning before each shed\'s last pickup)**','',arTable(['Feed off','Sheds','Catch / kill sheet','Birds','Done'],fo.map(e=>[arD(new Date(e.date+'T12:00:00'))+' '+feedOffLabel(),e.sheds.map(n=>'Shed '+n).join(', '),arD(new Date(e.kill+'T12:00:00')),e.birds?arN(e.birds):'',e.done?'yes':'not yet'])),'');}catch(e){}
-    out.push('**Done this batch (newest first)**','',arTable(['Date','Shed','Birds','Average weight','Age','Type'],done.map(r=>[arD(r[0]),...r.slice(1)])),'');
+    out.push('**Done this batch (newest first)**','',arTable(['Kill-sheet date','Shed','Birds','Average weight','Age','Type'],done.map(r=>[arD(r[0])+(iso(r[0])===T?' (picked up last night)':''),...r.slice(1)])),'');
   });
 
   // 5. Feed and silos
@@ -325,6 +327,7 @@ function aiReportMd(){
   out.push(H('Words used in this report'),'',
     '- **Pair:** two sheds sharing 3 silos (Sheds 1–2 use Silos 1–3, Sheds 3–4 Silos 4–6, Sheds 5–6 Silos 7–9, Sheds 7–8 Silos 10–12).',
     '- **Thinning:** a pickup that takes part of a shed; the **final** pickup empties it, then **clean-out**.',
+    '- **Pickup date:** the kill-sheet date; the birds are caught the evening before.',
     '- **FCR:** feed eaten ÷ live weight sent. **Cfcr2.45:** FCR corrected to a 2.45 kg bird (FCR − (average weight − 2.45) × 0.27), so batches with different weights compare fairly.',
     '- **PEF:** livability % × average weight kg ÷ (average age × FCR) × 100. Higher is better.',
     '- **Livability:** birds picked up ÷ birds placed. **DOC:** day-old chick weight.',

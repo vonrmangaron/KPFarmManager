@@ -81,6 +81,9 @@ function mgrWeekDays(){
   out.forEach(x=>x.pick.sort((a,b)=>a.shed-b.shed));
   return out;
 }
+// Birds are always caught the evening before the kill-sheet date (the user, 2026-12-24): a pickup dated today is
+// already gone this morning, one dated tomorrow is caught tonight.
+function pkWhen(date){const n=mgrDays(mgrToday(),dateOnly(date));return n<=0?'gone':n===1?'tonight':'';}
 let mgrWeekSel=null;   // a day picked in the strip (iso), or null for the whole week
 document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('[data-wk-day]');if(!d)return;mgrWeekSel=mgrWeekSel===d.dataset.wkDay?null:d.dataset.wkDay;render();});
 function mgrWeekHtml(){
@@ -98,7 +101,7 @@ function mgrWeekHtml(){
     const when=`<span class="wk-when"><small>${WD[x.date.getDay()]}</small><b>${x.date.getDate()}</b></span>`;
     x.loads.forEach(l=>{const gs=[1,2,3,4].filter(g=>Number(l.splitKg&&l.splitKg[g])>0);
       evs.push(`<div class="wk-ev">${when}<span class="wk-ic feed">${I.feed}</span><span class="wk-tx"><b>Feed load${l.feedType?' · '+escapeHtml(feedTypeLabel(l.feedType).toLowerCase()):''}</b><span>${gs.map(g=>`${escapeHtml(pairLabel(g))} ${mgrT(Number(l.splitKg[g]))}`).join(' · ')||'not split yet'}</span></span><span class="wk-amt">${mgrT(kgOf(l))}</span></div>`);});
-    x.pick.forEach(p=>evs.push(`<div class="wk-ev">${when}<span class="wk-ic pick">${I.pick}</span><span class="wk-tx"><b>${p.final?'Final pickup':'Pickup'} · Shed ${p.shed}</b><span>${p.final?'clean-out · ':''}day ${p.age}${p.planned?' · planned':''}</span></span><span class="wk-amt">${p.birds.toLocaleString('en-US')}<small>birds</small></span></div>`));
+    x.pick.forEach(p=>evs.push(`<div class="wk-ev">${when}<span class="wk-ic pick">${I.pick}</span><span class="wk-tx"><b>${p.final?'Final pickup':'Pickup'} · Shed ${p.shed}</b><span>${pkWhen(x.date)==='gone'?'picked up last night · ':pkWhen(x.date)==='tonight'?'caught tonight · ':''}${p.final?'clean-out · ':''}day ${p.age}${p.planned?' · planned':''}</span></span><span class="wk-amt">${p.birds.toLocaleString('en-US')}<small>birds</small></span></div>`));
   });
   const chips=[nLoads?`<span class="wk-chip feed">${nLoads} load${nLoads===1?'':'s'} · ${mgrT(tLoads)}</span>`:'',picks.length?`<span class="wk-chip pick">${nFin&&nFin===picks.length?`${nFin} final pickup${nFin===1?'':'s'}`:`${picks.length} pickup${picks.length===1?'':'s'}`} · ${nBirds.toLocaleString('en-US')} birds</span>`:''].join('');
   return `<section class="mgr-card mgr-week2">
@@ -115,7 +118,7 @@ function mgrWeek(){
   mgrPlaced().forEach(s=>(s.pickups||[]).concat((s.predictedPickups||[]).map(p=>({...p,planned:true}))).forEach(p=>{if(!p.date)return;const d=dateOnly(p.date);if(d<today||d>end)return;const x=day(d);if(!x.pick.some(q=>q.shed===s.id&&iso(q.date)===iso(d)))x.pick.push({shed:s.id,birds:Number(p.birds)||0,date:d,final:!!p.isFinal,planned:!!p.planned,age:ageInDays(s,d)});}));
   return [...days.values()].sort((a,b)=>a.date-b.date).map(x=>{
     const parts=[];
-    if(x.pick.length){const b=x.pick.reduce((n,p)=>n+p.birds,0);parts.push(`Pickup${x.pick.length>1?'s':''} Shed${x.pick.length>1?'s':''} ${x.pick.map(p=>p.shed).sort((a,b)=>a-b).join(', ')} · ${b.toLocaleString('en-US')} birds`);}
+    if(x.pick.length){const b=x.pick.reduce((n,p)=>n+p.birds,0);parts.push(`${pkWhen(x.date)==='gone'?'Picked up last night:':'Pickup'+(x.pick.length>1?'s':'')+(pkWhen(x.date)==='tonight'?' tonight:':'')} Shed${x.pick.length>1?'s':''} ${x.pick.map(p=>p.shed).sort((a,b)=>a-b).join(', ')} · ${b.toLocaleString('en-US')} birds`);}
     if(x.loads.length){const kg=x.loads.reduce((n,l)=>n+(l.actualKg!=null?Number(l.actualKg):Number(l.plannedKg)||0),0);const types=[...new Set(x.loads.map(l=>l.feedType).filter(Boolean))];const pairs=[...new Set(x.loads.flatMap(l=>[1,2,3,4].filter(g=>Number(l.splitKg&&l.splitKg[g])>0)))].sort();
       parts.push(`Feed ${x.loads.length>1?x.loads.length+' loads · ':''}${mgrT(kg)}${types.length?' '+types.join(' + '):''}${pairs.length?' → '+pairs.map(g=>pairLabel(g).replace('Sheds ','')).join(', '):''}`);}
     return {date:x.date,text:parts.join(' · ')};
@@ -1427,7 +1430,9 @@ function mgrBriefData(){
     G.today.push(L(r.call==='yes'?'g':r.call==='part'?'a':'r',t,'',r.call!=='yes'));}}
   // Today
   const d0=days[0];
-  d0.pick.forEach(p=>G.today.push(L('r',p.final?`<b>Final pickup · Shed ${p.shed}</b> · clean-out`:`<b>Pickup Shed ${p.shed}</b> · about ${p.birds.toLocaleString('en-US')} birds${p.planned?' (planned)':''}`,'data-mgr-pickups')));
+  const pkB=p=>`${p.birds?` · about ${p.birds.toLocaleString('en-US')} birds`:''}${p.planned?' (planned)':''}`;
+  d0.pick.forEach(p=>G.today.push(L('g',`<b>Shed ${p.shed} picked up last night</b>${p.final?' · final pickup, shed is empty':''}${pkB(p)}`,'data-mgr-pickups')));
+  days[1].pick.forEach(p=>G.today.push(L('a',`<b>Pickup tonight · Shed ${p.shed}</b>${p.final?' · last birds go':''}${pkB(p)}`,'data-mgr-pickups')));
   if(d0.loads.length){const kg=d0.loads.reduce((n,l)=>n+(l.actualKg!=null?Number(l.actualKg)||0:Number(l.plannedKg)||0),0);
     G.today.push(L('b',`<b>Feed ${d0.loads.length>1?d0.loads.length+' loads':'load'}</b> arriving today · ${mgrT(kg)}`,'data-mgr-loads'));}
   if(cw){
@@ -1478,7 +1483,7 @@ function mgrBriefData(){
     G.feed.push(L('g',nx?`Every silo covered to ${fmtShortNoYear(nx.dep)}`:'Every silo covered for the next 60 days','data-mgr-loads'));}
   // Changeover & prep
   mgrPlaced().forEach(s=>{if(s.closed||!s.cleanoutDate)return;const n=mgrDays(today,dateOnly(s.cleanoutDate));
-    if(n===0||n===1)G.co.push(L('b',`<b>Shed ${s.id}</b> cleans out ${n===0?'today':'tomorrow'}`,`data-brief-pair="${Math.ceil(s.id/2)}:${s.id}"`));});
+    if(n===0||n===1)G.co.push(L('b',n===0?`<b>Shed ${s.id}</b> emptied last night · clean-out today`:`<b>Shed ${s.id}</b> cleans out tomorrow · last birds go tonight`,`data-brief-pair="${Math.ceil(s.id/2)}:${s.id}"`));});
   try{const rl=typeof pwRunningList==='function'?pwRunningList():[];if(rl.length>1){const nu=rl[rl.length-1];
     (nu.rows||[]).forEach(r=>{if(!r.place)return;const n=mgrDays(today,dateOnly(r.place));if(n>=0&&n<=3)G.co.push(L('b',`<b>Shed ${r.id}</b> chicks arrive ${n===0?'today':n===1?'tomorrow':fmtShortNoYear(r.place)} (${escapeHtml(nu.key)})`));});}}catch(e){}
   // Shed prep not marked ready a day after the chicks went in (2026-10-29)

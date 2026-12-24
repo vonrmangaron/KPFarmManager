@@ -78,21 +78,23 @@ function rsData(){
   kpi.push(lo?{k:'Feed cover',v:`${lo.days} day${lo.days===1?'':'s'}`,s:pairLabel(lo.g),tone:lo.days<=3?'up':''}:{k:'Feed cover',v:'60+ days',s:'every pair',tone:'ok'});
   if(cw)kpi.push({k:'Tasks today',v:String(cw.today.length),s:cw.overdue.length?`${cw.overdue.length} overdue`:'none overdue',tone:cw.overdue.length?'up':'ok'});
   // sheds
-  const days=mgrWeekDays(),pickToday=new Set(days[0].pick.map(p=>p.shed)),prepBy={};(cw&&cw.prep||[]).forEach(p=>prepBy[String(p.shed)]=p);
+  const days=mgrWeekDays(),pickGone=new Map(days[0].pick.map(p=>[p.shed,p])),pickNight=new Map(days[1].pick.map(p=>[p.shed,p])),prepBy={};(cw&&cw.prep||[]).forEach(p=>prepBy[String(p.shed)]=p);
   const sheds=(farmData.sheds||[]).map(s=>{
     const id=s.id,pr=prepBy[String(id)],placedD=s.placementDate?dateOnly(s.placementDate):null,clean=s.cleanoutDate?dateOnly(s.cleanoutDate):null;
     const empty=s.closed||!placedD||placedD>today||(clean&&clean<today);
     if(empty){const dn=pr&&pr.chicks?mgrDays(today,dateOnly(new Date(pr.chicks+'T00:00:00'))):null;
       return {id,tone:'b',pct:pr&&pr.total?pr.done/pr.total:0,head:pr?`Empty · prep ${pr.done} of ${pr.total}`:'Empty',fact:pr?`Empty, prep ${pr.done} of ${pr.total} jobs${dn!=null?', chicks in '+dn+' days':''}${pr.left.length?', left: '+pr.left.join(', '):''}`:'Empty'};}
+    if(clean&&iso(clean)===iso(today))return {id,tone:'b',pct:1,head:'Emptied last night',fact:'Empty: the last birds were picked up last night, clean-out today'};
     const age=ageInDays(s,today),pop=Number(s.initialPopulation)||0,m=Math.max(0,Number(s.mortality)||0),pc=pop?m/pop*100:0;
     let dv=null;try{const f=currentShedWeightEstimate(s,today);if(f&&f.kg!=null)dv=daysVsTarget(age,f.kg);}catch(e){}
     const dvt=dv==null?'':Math.abs(dv)<0.5?'on target':dv>0?`${dv.toFixed(1)} d ahead`:`${(-dv).toFixed(1)} d behind`;
     const out1=clean?mgrDays(today,clean):null,nx=mgrComingPickups(s)[0],sev=dv==null?'ok':daysBehindSeverity(dv);
     const mDay=yd&&yd.mort[id]!=null?m-yd.mort[id]:null;
-    const tone=pickToday.has(id)?'r':sev==='bad'?'a':out1!=null&&out1<=1?'b':'g';
-    const head=`Day ${age}${dvt?' · '+dvt:''}${pickToday.has(id)?' · pickup today':out1===0?' · clean-out today':out1===1?' · out tomorrow':''}`;
+    const gone=pickGone.get(id),night=pickNight.get(id),nb=p=>p.birds?' ('+p.birds.toLocaleString('en-US')+' birds)':'';
+    const tone=sev==='bad'?'a':out1!=null&&out1<=1?'b':'g';
+    const head=`Day ${age}${dvt?' · '+dvt:''}${out1===1?' · last birds go tonight':night?' · pickup tonight':gone?' · picked up last night':''}`;
     const span=clean?mgrDays(placedD,clean):0;
-    return {id,tone,head,pct:span>0?Math.min(1,age/span):0,fact:`Day ${age}, ${dvt||'no weight yet'}, mortality ${pc.toFixed(2)}%${mDay!=null?' ('+(mDay>=0?'+':'')+mDay+' since yesterday)':''}${pickToday.has(id)?', pickup today':''}${nx&&!pickToday.has(id)?', next pickup '+fmtShortNoYear(nx.date)+' '+nx.birds.toLocaleString('en-US')+' birds':''}${clean?', clean-out '+fmtShortNoYear(clean):''}`};
+    return {id,tone,head,pct:span>0?Math.min(1,age/span):0,fact:`Day ${age}, ${dvt||'no weight yet'}, mortality ${pc.toFixed(2)}%${mDay!=null?' ('+(mDay>=0?'+':'')+mDay+' since yesterday)':''}${gone?', picked up last night'+nb(gone)+', those birds are gone':''}${night?', '+(night.final?'last ':'')+'pickup tonight'+nb(night):''}${nx&&!night?', next pickup '+fmtShortNoYear(nx.date)+' '+nx.birds.toLocaleString('en-US')+' birds':''}${clean?', clean-out '+fmtShortNoYear(clean):''}`};
   });
   // crew
   const crew=[];if(cw){const by={};const add=(t,od)=>{const who=t.who.length?t.who:[''];who.forEach(w=>{(by[w]=by[w]||[]).push({name:t.name,done:t.done,od});});};
@@ -102,6 +104,7 @@ function rsData(){
   const since=[];
   if(dM!=null){let worst=null;sh.forEach(s=>{const was=yd.mort[s.id];if(was==null)return;const d=Math.max(0,Number(s.mortality)||0)-was;if(!worst||d>worst.d)worst={id:s.id,d};});
     since.push({tone:dM>0?'a':'g',html:`Mortality <b>${dM>=0?'+':'−'}${Math.abs(dM).toLocaleString('en-US')} birds</b>${worst&&worst.d>0&&dM>0?` — ${worst.d.toLocaleString('en-US')} of them in Shed ${worst.id}`:''}`});}
+  if(days[0].pick.length){const pk=days[0].pick,b=pk.reduce((n,p)=>n+p.birds,0);since.push({tone:'g',html:`<b>Shed${pk.length>1?'s':''} ${pk.map(p=>p.shed).join(', ')}</b> picked up last night${b?` · about ${b.toLocaleString('en-US')} birds gone`:''}`});}
   if(cw&&cw.yesterday.total)since.push({tone:cw.yesterday.done===cw.yesterday.total?'g':'a',html:`<b>${cw.yesterday.done} of ${cw.yesterday.total}</b> jobs done yesterday`});
   (cw&&cw.newReports||[]).slice(0,3).forEach(r=>since.push({tone:r.urgent?'r':'a',html:`New problem report: <b>${escapeHtml(r.label)}</b>${r.by?' ('+escapeHtml(r.by)+')':''}`}));
   farmLoads.filter(l=>l.date&&iso(dateOnly(l.date))===iso(addDays(today,-1))).forEach(l=>{const gs=[1,2,3,4].filter(g=>Number(l.splitKg&&l.splitKg[g])>0).map(g=>pairLabel(g)).join(', ');
@@ -115,12 +118,12 @@ function rsData(){
   (cw&&cw.urgent||[]).filter(r=>r.days>=3).slice(0,2).forEach(r=>trends.push({tone:r.urgent?'r':'a',text:`${r.label} — ${r.status.toLowerCase()} for ${r.days} days`}));
   (cw&&cw.prep||[]).forEach(p=>{if(!p.chicks)return;const dn=mgrDays(today,dateOnly(new Date(p.chicks+'T00:00:00'))),left=p.total-p.done;if(left>0&&dn>0&&dn<=4&&p.done/p.total<.5&&left/dn>1)trends.push({tone:'a',text:`Shed ${p.shed} prep needs about ${Math.ceil(left/dn)} jobs a day to be ready for chicks`});});   // only under half done and chicks within 4 days (2026-11-01)
   // week ahead
-  const week=days.map((x,i)=>{const ev=[];x.pick.forEach(p=>ev.push({k:'p',t:`${p.final?'Final ':''}Pickup S${p.shed}`}));
+  const week=days.map((x,i)=>{const ev=[];x.pick.forEach(p=>ev.push({k:'p',done:i===0,t:i===0?`S${p.shed} picked up last night`:`${p.final?'Final pickup':'Pickup'} S${p.shed}${i===1?' (tonight)':''}`}));
     x.loads.forEach(l=>ev.push({k:'f',t:`Load ${mgrT(l.actualKg!=null?Number(l.actualKg):Number(l.plannedKg)||0)}`}));
     (farmData.sheds||[]).forEach(s=>{if(!s.closed&&s.cleanoutDate&&iso(dateOnly(s.cleanoutDate))===iso(x.date))ev.push({k:'c',t:`S${s.id} clean-out`});});
     (cw&&cw.prep||[]).forEach(p=>{if(p.chicks===iso(x.date))ev.push({k:'p',t:`Chicks S${p.shed}`});});
     const nt=cw&&cw.perDay?cw.perDay[iso(x.date)]||0:0;if(nt)ev.push({k:'k',t:`${nt} task${nt===1?'':'s'}`});
-    return {date:x.date,ev,busy:ev.length>=3||nt>=10};});
+    return {date:x.date,ev,busy:ev.filter(e=>!e.done).length>=3||nt>=10};});
   return {T,cw,facts,kpi,sheds,crew,since,trends,week,wx:cw&&cw.wx||[]};
 }
 // Everything Plumo reads besides the alert lines (2026-10-29): batches, feed and silos per pair, next batch's Starter,
@@ -170,8 +173,8 @@ function rsFarmSheet(d){
           p.push(`mortality ${m.toLocaleString('en-US')} (${pop?(m/pop*100).toFixed(2):'0'}%)${daily.length?', daily last days: '+daily.join(', '):''}${s.mortalityUpdatedAt?', entered '+D(dateOnly(s.mortalityUpdatedAt)):''}`);
           safe(()=>{const f=currentShedWeightEstimate(s,today);if(f&&f.kg!=null){const dv=daysVsTarget(age,f.kg);p.push(`weight ${f.kg.toFixed(2)} kg vs ${stdName()} ${stdWeightKg(age).toFixed(2)} kg${dv!=null?' ('+(Math.abs(dv)<0.5?'on target':dv>0?dv.toFixed(1)+' d ahead':(-dv).toFixed(1)+' d behind')+')':''}${f.isEstimate?f.basis==='curve'?' (estimated from the growth curve)':' (projected from the last pickup weighing)':' (weighed today)'}`);}});
           if(pr&&pr.fcr)p.push(`FCR ${Number(pr.fcr).toFixed(3)}, cFCR ${Number(pr.cfcr).toFixed(3)}, finish about day ${Math.round(pr.finalAge||0)} at ${Number(pr.estFinalALW||0).toFixed(2)} kg`);
-          const done=(s.pickups||[]).filter(x=>x.date&&dateOnly(x.date)<=today&&Number(x.birds)>0);if(done.length)p.push(`${done.length} pickup(s) done, ${done.reduce((a,x)=>a+Number(x.birds),0).toLocaleString('en-US')} birds`);
-          const nx=mgrComingPickups(s);if(nx.length)p.push('coming pickups '+nx.slice(0,3).map(x=>`${D(x.date)} ${x.birds.toLocaleString('en-US')}${x.planned?' (planned)':''}`).join(', '));
+          const done=(s.pickups||[]).filter(x=>x.date&&dateOnly(x.date)<=today&&Number(x.birds)>0);if(done.length)p.push(`${done.length} pickup(s) done${gonePk(s)?' (the latest one last night)':''}, ${done.reduce((a,x)=>a+Number(x.birds),0).toLocaleString('en-US')} birds`);
+          const nx=mgrComingPickups(s);if(nx.length)p.push('coming pickups '+nx.slice(0,3).map(x=>`${D(x.date)}${pkWhen(x.date)==='tonight'?' (caught tonight)':''} ${x.birds.toLocaleString('en-US')}${x.planned?' (planned)':''}`).join(', '));
           if(out)p.push(`last birds out ${D(out)}${s.cleanoutDate?', clean-out '+D(dateOnly(s.cleanoutDate)):''}`);}}
       const n=nrow(s.id);if(n&&n.place){const out=s.placementDate&&typeof shedOutDate==='function'?shedOutDate(s):null;p.push(`next batch placement ${D(n.place)}${out?' ('+mgrDays(out,n.place)+' days after birds out)':''}`);}
       const pr=(d.cw&&d.cw.prep||[]).find(x=>String(x.shed)===String(s.id));if(pr)p.push(`shed prep ${pr.done} of ${pr.total} jobs${pr.left&&pr.left.length?' (left: '+pr.left.slice(0,4).join(', ')+')':''}`);
@@ -183,12 +186,14 @@ function rsFarmSheet(d){
     if(lk)L.push(`- last batch ${lr.batch||''}: average weight ${Number(lk.alw).toFixed(2)} kg, FCR ${Number(lk.fcr).toFixed(3)}, cFCR2.45 ${Number(lk.cfcr).toFixed(3)}, livability ${Number(lk.livability).toFixed(1)}%`);});
   return L.join('\n');
 }
+const gonePk=s=>(s.pickups||[]).some(x=>x.date&&Number(x.birds)>0&&iso(dateOnly(x.date))===iso(mgrToday()));
 function rsContext(d){
   const L=[];
   L.push('YOUR NAME: you are Plumo, the farm AI (not Cluck, not Ross — Ross 308 is only the breed standard). Never call yourself Cluck or Ross.');
   L.push('PLAN TITLES: say plainly what to do about that FACT, naming the same shed numbers it names (a pair stays "Sheds 5–6" unless the fact names one shed). Never invent a different job such as "review the feeding plan". Never book feed for a shed that cleans out before its silos run low. Use FARM DATA for the numbers in each "why": feed, silos, the next batch Starter and starter silo, clean-outs, placements, mortality and performance.');
   L.push('FACTS (red = urgent, amber = soon, blue = info, green = fine). ONLY facts marked JOB can be plan items: feed ordering, the next batch Starter, tasks, records to enter (mortality, silo readings, dockets, kill sheets), shed prep, feed off, pop doors (ranging). Growth vs target, mortality % and weather are never plan items — mention them in warnings or the overview only:',...d.facts.map(f=>`${f.id} [${{r:'red',a:'amber',b:'blue',g:'green'}[f.tone]}${f.job?', JOB':''}] ${f.grp}: ${f.text}`));
   L.push('FREE RANGE: this is a free-range farm. The manager does not range the birds (pop doors stay shut) in drizzle or rain, in a storm, or at 27°C and up. The ranging FACT ("Range …", "No ranging today" or "Good ranging day") is that call, worked out from today\'s hourly forecast: use its exact words and times, never decide ranging yourself from the weather. Mention it in the overview.');
+  L.push('PICKUPS: every pickup is caught the evening BEFORE its kill-sheet date, and all dates here are kill-sheet dates. A pickup dated today was done last night: those birds are already gone this morning, so say "picked up last night" and never call it a pickup today, a pickup day or a job still to do. A pickup dated tomorrow is caught tonight: say "pickup tonight". Any later pickup is caught the evening before its date, so judge heat, storms and wind for a catch by that evening. A shed with its clean-out today was emptied last night.');
   const sheet=rsFarmSheet(d);if(sheet)L.push('FARM DATA (check every plan item against this before you write it):',sheet);
   L.push('KEY NUMBERS:',...d.kpi.map(k=>`- ${k.k}: ${String(k.v).replace(/<[^>]+>/g,'')} (${String(k.s).replace(/<[^>]+>/g,'')})`));
   L.push('SHEDS:',...d.sheds.map(s=>`- Shed ${s.id}: ${s.fact}`));
@@ -196,7 +201,7 @@ function rsContext(d){
   try{const rd=(typeof arTasks==='function'&&arTasks()||{}).readings||[];if(rd.length&&typeof RD!=='undefined')L.push('TASK READINGS (numbers typed into tasks, latest day each; OUT OF RANGE = outside the normal range set on the task, worth a plan item or a warning):',...rd.map(g=>`- ${g.task}, ${g.date}${g.done?'':' (open, '+g.filled+' of '+g.total+' typed)'}: `+g.list.map(r=>`${r.n} ${r.v==null?'not typed':RD.fmt(r.v)+(r.u?' '+r.u:'')}${r.delta!=null?' (change '+(r.delta>=0?'+':'')+RD.fmt(r.delta)+')':''}${r.out?' OUT OF RANGE ('+(r.out==='lo'?'below ':'above ')+r.range+')':''}`).join('; ')));}catch(e){}
   if(d.since.length)L.push('SINCE YESTERDAY:',...d.since.map(x=>'- '+x.html.replace(/<[^>]+>/g,'')));
   if(d.trends.length)L.push('TRENDS:',...d.trends.map(t=>'- '+t.text));
-  L.push('WEEK AHEAD:',...d.week.map(w=>`- ${fmtShortNoYear(w.date)}: ${w.ev.map(e=>e.t).join(', ')||'nothing booked'}`));
+  L.push('WEEK AHEAD (pickups sit on their kill-sheet date, the birds go the evening before):',...d.week.map(w=>`- ${fmtShortNoYear(w.date)}: ${w.ev.map(e=>e.t).join(', ')||'nothing booked'}`));
   if(d.wx.length)L.push('WEATHER:',...d.wx.map(w=>`- ${fmtShortNoYear(new Date(w.date+'T00:00:00'))}: ${w.maxT} / ${w.minT}, ${w.label}${w.rain!=null?', rain '+Math.round(w.rain)+'%':''}${w.wind!=null?', wind '+Math.round(w.wind)+' km/h':''}${w.alerts.length?' — '+w.alerts.join(', '):''}`));
   return L.join('\n');
 }
@@ -249,18 +254,19 @@ function rsModel(st,d){
   const red=d.facts.some(f=>f.tone==='r'),amber=d.facts.some(f=>f.tone==='a');
   const ticks=rsTicks(plan),allDone=plan.length>0&&plan.every((p,i)=>ticks.has(i));
   const mood=st.busy?'thinking':allDone?'happy':red?'alert':(!M&&st.err)?'rest':amber?'calm':'happy';
-  const busiest=d.week.slice().sort((x,y)=>y.ev.length-x.ev.length)[0];
+  const left=w=>w.ev.filter(e=>!e.done),busiest=d.week.slice().sort((x,y)=>left(y).length-left(x).length)[0];
   const sheds=d.sheds.map(s=>({...s,note:S[String(s.id)]||''}));
   const nTone=t=>sheds.filter(s=>s.tone===t);
+  const pkSay=(re,t)=>{const a=sheds.filter(s=>re.test(s.head)).map(s=>s.id);return a.length?`; Shed${a.length>1?'s':''} ${a.join(', ')} ${t}`:'';};
   const hot=d.wx.filter(w=>w.alerts.length);
   const lines={
     ov:M&&M.overview?rsFirst(M.overview.replace(/^Morning[^.]*\.\s*/,''))||rsFirst(M.overview):plan[0]?`Top of the list: ${plan[0].title}.`:'Nothing urgent this morning.',
     plan:plan.length?`${plan.length} thing${plan.length===1?'':'s'} for today, most urgent first. Tick them off as you go.`:'Nothing urgent today — every shed, silo and task is on track.',
-    sheds:`${nTone('g').length} shed${nTone('g').length===1?' is':'s are'} fine${nTone('a').length?`; Shed ${nTone('a').map(s=>s.id).join(', ')} need${nTone('a').length===1?'s':''} a look`:''}${nTone('r').length?`; Shed ${nTone('r').map(s=>s.id).join(', ')} ${nTone('r').length===1?'has':'have'} a pickup today`:''}${nTone('b').length?`; ${nTone('b').length} empty or nearly out`:''}.`,
+    sheds:`${nTone('g').length} shed${nTone('g').length===1?' is':'s are'} fine${nTone('a').length?`; Shed ${nTone('a').map(s=>s.id).join(', ')} need${nTone('a').length===1?'s':''} a look`:''}${pkSay(/picked up last night|Emptied last night/,'picked up last night')}${pkSay(/tonight/,'pickup tonight')}${nTone('b').length?`; ${nTone('b').length} empty or nearly out`:''}.`,
     crew:M&&M.crew?String(M.crew):d.cw?`${d.crew.filter(c=>c.who).length} people on today${d.crew.some(c=>!c.who)?`, ${d.crew.find(c=>!c.who).list.length} job(s) with nobody on them`:''}.`:'Tasks hasn\'t loaded yet.',
     since:d.since.length?d.since[0].html.replace(/<[^>]+>/g,'')+'.':'From tomorrow I\'ll show what changed since today.',
     warn:warns.length?`${warns.length} thing${warns.length===1?'':'s'} building up. ${warns[0].text}`:'No risks building up.',
-    week:busiest&&busiest.ev.length?`${RS_WD[busiest.date.getDay()]} is the busiest day: ${busiest.ev.map(e=>e.t).join(', ')}.`:'A quiet week ahead.',
+    week:busiest&&left(busiest).length?`${RS_WD[busiest.date.getDay()]} is the busiest day: ${left(busiest).map(e=>e.t).join(', ')}.`:'A quiet week ahead.',
     wx:M&&M.weather?rsFirst(M.weather):hot.length?`${hot.map(w=>RS_WD[new Date(w.date+'T00:00:00').getDay()]+': '+w.alerts.join(', ')).join(' · ')}.`:d.wx.length?'No weather warnings this week.':'No weather location set yet.'};
   const tone={plan:plan.some(p=>p.f&&p.f.tone==='r')?'r':plan.length?'a':'',sheds:nTone('a').length||nTone('r').length?'a':'',warn:warns.some(w=>w.tone==='r')?'r':warns.length?'a':'',wx:hot.length?'a':''};
   const stepMood={ov:mood==='happy'?'happy':red?'alert':'calm',plan:'thinking',sheds:nTone('a').length?'alert':'calm',crew:'thinking',since:'calm',warn:warns.length?'alert':'happy',week:'calm',wx:hot.length?'alert':'calm'};
