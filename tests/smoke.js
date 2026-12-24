@@ -936,7 +936,7 @@ console.log('39. SKOV on each shed: morts fill in, water vs the Guide, Day by da
 
 console.log('40. Pair page › Sheds: Overview + Growth in one tab (2026-12-11)');
 {
-  for(const f of ['closeout','shedtabs','pairsheds']){try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js',f+'.js'),'utf8'),ctx,{filename:f+'.js'});passed++;}catch(e){failed++;console.log('  ✗',f+'.js:',e.message);}}
+  for(const f of ['closeout','shedtabs','growthcurve','pairsheds']){try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js',f+'.js'),'utf8'),ctx,{filename:f+'.js'});passed++;}catch(e){failed++;console.log('  ✗',f+'.js:',e.message);}}
   const p=run('pair sheds',`(()=>{const keepFarm=syncFarmName;syncFarmName='demo-test-farm';const sh=farmData.sheds;
     skovSetOn(false);skov.now=null;const off=pairShedsHtml(1),tabs=pairTabsHtml(1,'growth'),page=groupViewHtml(1);
     skovSetOn(true);skov.now={at:Date.now(),day:iso(T),sheds:{[sh[0].id]:{dead:1000,culled:200,day:32,deadToday:5,culledToday:2,water24:15000,waterY:14500}}};
@@ -1457,6 +1457,24 @@ console.log('53. Silo forecast page (2026-12-23)');
   ok(r&&!r.off.length,'every later day is the same as Feed Balance: '+JSON.stringify(r&&r.off.slice(0,3)));
   ok(r&&r.load==='1:30000'&&r.low==='Emptybad'&&r.none==='No reading'&&r.same,'a load shows on its day, an empty pair is red, a pair with no reading says so, readings untouched');
   const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');ok(/id="siloForecastModal"/.test(h)&&['compare','silo'].every(k=>h.includes('data-open-sf="'+k+'"'))&&/siloforecast\.js/.test(h)&&/siloforecast\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'buttons in Silo reading and Feed Balance; saved for use with no signal');
+}
+
+console.log('54. Growth curve and its big view (2026-12-24)');
+{
+  const r=run('growth curve',`(()=>{const T=dateOnly(new Date()),s=farmData.sheds[4],keep={...s},ku=predState.finalUpliftPct;
+    try{const P=addDays(T,-44),pk=(d,kg,o)=>({date:addDays(P,d),birds:5000,totalWeightKg:5000*kg,...o});Object.assign(s,{placementDate:P,initialPopulation:53000,closed:false,scaleOverride:.9,inYardSamples:[],predictedPickups:[],cleanoutDate:addDays(P,50),targetCurve:{7:.15,14:.41,21:.93,28:1.54}});predState.finalUpliftPct=5;
+      const make=p=>{s.pickups=p;gompertzCache=new Map();return gcModel(s);};
+      const fin=pk(50,3.4,{isFinal:true,weightEstimated:true}),a=make([pk(34,1.98),pk(43,2.84),pk(46,3.1,{weightEstimated:true}),fin]),est=estWithUplift(estimatedPickupWeight(s,dateOnly(fin.date)),true),svg=growthChartSvg(s);
+      gc.day=50;gc.zoom='all';const big=gcSvg(a,{w:374,h:320,full:true,from:28}),read=gcReadHtml(a),list=gcListHtml(a);
+      let step=0;for(let d=30;d<=50;d++)step=Math.max(step,Math.abs(a.own[d]-a.own[d-1]));
+      s.closed=true;const c=make([pk(34,1.98),pk(50,3.5,{isFinal:true})]);s.closed=false;s.targetCurve={};const none=make([]),nsvg=growthChartSvg(s);s.placementDate=null;const un=growthChartSvg(s);
+      return {last:a.last.kg,est,at43:a.own[43],step,coming:a.coming.length,bad:/NaN|undefined|Infinity/.test(svg+big+read+list+nsvg),exp:/data-gc-open="5"/.test(svg),read:/[+]5%/.test(read),list:(list.match(/<li>/g)||[]).length,yard:/1\.54 kg × 90%/.test(list),done:c.done&&c.last.kg===3.5&&c.end===50&&!c.coming.length,none:none.none&&/No weights yet/.test(nsvg),un};}
+    finally{Object.keys(s).forEach(k=>{if(!(k in keep))delete s[k];});Object.assign(s,keep);predState.finalUpliftPct=ku;gompertzCache=new Map();gc.day=null;}})()`);
+  ok(r&&Math.abs(r.last-r.est)<0.002&&Math.abs(r.at43-2.84)<1e-6,'ends on the pickup’s own estimate and passes through the latest plant weight '+JSON.stringify(r));
+  ok(r&&r.step<0.2&&!r.bad&&r.exp&&r.coming===1,'no step in the line, no broken numbers, Expand button, coming pickup shown');
+  ok(r&&r.read&&r.yard&&r.list===8,'big view: the +5% is named, in-yard weights show the correction, every weight is listed');
+  ok(r&&r.done&&r.none&&r.un==='','finished shed ends on its plant weight; a shed with no weights says so');
+  const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');ok(/id="growthCurveModal"/.test(h)&&/growthcurve\.js/.test(h)&&/growthcurve\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'in the page and saved for use with no signal');
 }
 
 Promise.all(pending).then(async()=>{

@@ -67,29 +67,7 @@ document.addEventListener('click',e=>{const m=e.target.closest('.pk2-menu-list b
 // ── Growth: a status line, a small chart (this shed vs the standard), the in-yard weights for
 // day 7–28 (still typed here), extra readings, and the daily table opening in place.
 const growthDaily={};   // per pair: {open, shed}
-function growthChartSvg(shed){
-  const today=dateOnly(new Date());if(!shed.placementDate)return '';
-  const place=dateOnly(shed.placementDate),ageNow=ageInDays(shed,today);
-  const end=Math.max(ageNow,shed.cleanoutDate?ageInDays(shed,dateOnly(shed.cleanoutDate)):ageNow+7,14);
-  const W=320,H=130,L=30,R=8,T=8,B=20;
-  const std=[],own=[];let top=0;
-  for(let d=0;d<=end;d++){const s=stdWeightKg(d);std.push(s);let k=null;try{const f=forecastWeightModeAware(shed,addDays(place,d));k=f&&f.kg!=null?f.kg:null;}catch(e){}own.push(k);top=Math.max(top,s||0,k||0);}
-  top=Math.ceil(top*1.08*2)/2||1;
-  const x=d=>L+(W-L-R)*d/end,y=k=>T+(H-T-B)*(1-k/top);
-  const path=(arr,from,to)=>{let p='';for(let d=from;d<=to;d++){if(arr[d]==null)continue;p+=(p?'L':'M')+x(d).toFixed(1)+','+y(arr[d]).toFixed(1);}return p;};
-  const pts=[];
-  TARGET_DAYS.forEach(d=>{const v=Number(shed.targetCurve&&shed.targetCurve[d]);if(v>0)pts.push({d,k:v*shedBiasFactor(shed),c:'#0F8A75'});});
-  (shed.pickups||[]).forEach(p=>{const a=pickupAvgKg(p);if(a&&!p.weightEstimated)pts.push({d:pickupAge(shed,p),k:a,c:'#2F6BD8'});});
-  const ticks=[0,top/2,top].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L-4}" y="${(y(v)+3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--muted)">${v.toFixed(v>=10?0:1)}</text>`).join('');
-  const xt=[0,Math.round(end/2),end].map(d=>`<text x="${x(d).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--muted)">d${d}</text>`).join('');
-  return `<svg class="gr2-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shed ${shed.id} weight against ${escapeAttr(stdName())}">${ticks}${xt}
-    <path d="${path(std,0,end)}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="4 4"/>
-    <path d="${path(own,0,Math.min(ageNow,end))}" fill="none" stroke="var(--primary)" stroke-width="2.6"/>
-    <path d="${path(own,Math.min(ageNow,end),end)}" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="2 3" opacity=".8"/>
-    ${pts.map(p=>`<circle cx="${x(p.d).toFixed(1)}" cy="${y(p.k).toFixed(1)}" r="3.4" fill="${p.c}"/>`).join('')}
-    ${ageNow<=end&&own[ageNow]!=null?`<circle cx="${x(ageNow).toFixed(1)}" cy="${y(own[ageNow]).toFixed(1)}" r="4.5" fill="var(--primary)" stroke="var(--surface)" stroke-width="1.5"/>`:''}
-  </svg><div class="gr2-key"><span><i style="background:var(--primary)"></i>This shed</span><span><i class="dash"></i>${escapeHtml(stdName())}</span><span><i style="background:#0F8A75;border-radius:50%"></i>In-yard</span><span><i style="background:#2F6BD8;border-radius:50%"></i>Kill sheet</span></div>`;
-}
+// the chart itself: growthChartSvg in js/growthcurve.js
 function growthTabCardHtml(shed,g){
   const today=dateOnly(new Date());
   const head=`<div class="pk2-head"><b>Shed ${shed.id}</b>${shed.closed?(typeof csChipHtml==='function'?csChipHtml(shed.id):'<span class="cs-chip">Closed</span>'):pairGrowthChip(shed,today)}</div>`;

@@ -33,8 +33,9 @@ function psShedCardHtml(s,g,both){
   const std=stdWeightKg(age),dv=kg!=null?daysVsTarget(age,kg):null,sev=dv!=null?daysBehindSeverity(dv):'';
   const sk=typeof skovShedNow==='function'?skovShedNow(s.id):null;
   const skOn=typeof skovOn==='function'&&(skovOn()||!!(typeof skov!=='undefined'&&skov.now));
-  // tiles
-  const wTile=psTile('Weight',kg!=null?kg.toFixed(2)+' kg':'—',kg!=null?`${kg-std>=0?'+':'−'}${Math.abs(kg-std).toFixed(2)} vs std`:'no weight yet',sev==='bad'?'bad':sev==='warn'?'warn':kg!=null?'ok':'',`Forecast weight today against ${stdName()} (${std.toFixed(2)} kg at day ${age})`);
+  // tiles (the weight is the one the curve below shows: lined up with the latest plant weight)
+  const wk=typeof gcEst==='function'&&!closed?gcEst(s,age)||kg:kg;
+  const wTile=psTile('Weight',wk!=null?wk.toFixed(2)+' kg':'—',wk!=null?`${wk-std>=0?'+':'−'}${Math.abs(wk-std).toFixed(2)} vs std`:'no weight yet',sev==='bad'?'bad':sev==='warn'?'warn':kg!=null?'ok':'',`Forecast weight today against ${stdName()} (${std.toFixed(2)} kg at day ${age})`);
   const bTile=psTile('Birds now',psN(live),picked?psN(picked)+' thinned':`${psN(placed)} placed`,'',`${psN(placed)} placed · ${psN(picked)} picked up · ${psN(mort)} dead + culled`);
   let todayDC='';if(sk&&typeof skovTodayRow==='function'){const t=skovTodayRow(s.id);if(t.d!=null||t.c!=null)todayDC=` · <strong>+${(t.d||0)+(t.c||0)} today</strong>`;}
   const mTile=psTile('Mortality',placed>0?(mort/placed*100).toFixed(2)+'%':'—',`${psN(mort)}${todayDC}`,'',sk?`Dead ${psN(sk.dead)} + culled ${psN(sk.culled)} (SKOV) of ${psN(placed)} placed`:`${psN(mort)} dead + culled of ${psN(placed)} placed`);
@@ -72,7 +73,7 @@ function psShedCardHtml(s,g,both){
     const loggedFinal=(s.pickups||[]).find(p=>p.isFinal&&p.date&&dateOnly(p.date)<=today);
     const finalP=coming.length?coming[coming.length-1]:loggedFinal?{date:dateOnly(loggedFinal.date),birds:Number(loggedFinal.birds)||0,planned:false}:null;
     const next=coming.length>1?coming[0]:null;
-    let out=null;if(s.cleanoutDate){try{const co=shedCleanoutInfo(s,today);out=co&&co.finalKg>0?co.finalKg:null;}catch(e){}}
+    let out=null;if(s.cleanoutDate){try{const l=typeof gcModel==='function'?(gcModel(s)||{}).last:null;if(l)out=l.kg;else{const co=shedCleanoutInfo(s,today);out=co&&co.finalKg>0?co.finalKg:null;}}catch(e){}}
     const row=(k,v)=>`<div class="ps-row"><span>${k}</span><b>${v}</b></div>`;
     const x=typeof shedDensityNow==='function'?shedDensityNow(s,today,live):null;
     const samples=s.inYardSamples||[];
