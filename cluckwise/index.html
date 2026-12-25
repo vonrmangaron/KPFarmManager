@@ -16,19 +16,19 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
-<script src="../js/core.js?v=471"></script>
-<script src="../js/farmsync.js?v=471"></script>
-<script src="../js/taskstore.js?v=471"></script>
-<script src="../js/farmkey.js?v=471"></script>
-<script src="../js/notify.js?v=471"></script>
-<script src="../js/readings.js?v=471"></script>
-<script src="../js/prepcarry.js?v=471"></script>
-<script src="../js/prepcard.js?v=471"></script>
-<script src="../js/reminders.js?v=471"></script>
-<script src="../js/reportform.js?v=471"></script>
-<script src="../js/plumo-face.js?v=471"></script>
-<script src="guide2.js?v=471"></script>
-<script src="guide-mgr.js?v=471"></script>
+<script src="../js/core.js?v=472"></script>
+<script src="../js/farmsync.js?v=472"></script>
+<script src="../js/taskstore.js?v=472"></script>
+<script src="../js/farmkey.js?v=472"></script>
+<script src="../js/notify.js?v=472"></script>
+<script src="../js/readings.js?v=472"></script>
+<script src="../js/prepcarry.js?v=472"></script>
+<script src="../js/prepcard.js?v=472"></script>
+<script src="../js/reminders.js?v=472"></script>
+<script src="../js/reportform.js?v=472"></script>
+<script src="../js/plumo-face.js?v=472"></script>
+<script src="guide2.js?v=472"></script>
+<script src="guide-mgr.js?v=472"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4505,6 +4505,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   tr.sortable-fallback > td, tbody.sortable-fallback td{ background:var(--surface) !important; }
   .task-card.sortable-ghost, .kcard.sortable-ghost, .frequent-chip.sortable-ghost{ opacity:1 !important; background:rgba(22,25,27,.07) !important; border-color:transparent !important; box-shadow:inset 0 0 0 1.5px rgba(22,25,27,.06) !important; }
   .task-card.sortable-ghost > *, .kcard.sortable-ghost > *, .frequent-chip.sortable-ghost > *{ visibility:hidden; }
+  body.drag-off .sortable-ghost{ opacity:.25 !important; }   /* not over a day: letting go here puts it back */
   body.theme-dark .task-card.sortable-ghost, body.theme-dark .kcard.sortable-ghost, body.theme-dark .frequent-chip.sortable-ghost{ background:rgba(255,255,255,.07) !important; box-shadow:none !important; }
   tr.sortable-ghost > td, tbody.sortable-ghost > tr > td{ background:rgba(240,162,26,.10) !important; }
   tr.sortable-ghost > td > *, tbody.sortable-ghost > tr > td > *{ visibility:hidden; }
@@ -11822,6 +11823,51 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     BODY.classList.remove('is-dragging');
     try{ const sel = window.getSelection(); if(sel) sel.removeAllRanges(); }catch(e){}
   }
+  // Picking up and dropping a task (2026-12-25). A mouse has to move 12 px before the card lifts, so a small slip while
+  // clicking still opens the task. The drop counts only on a day or on Backlog: let go anywhere else, or press Esc,
+  // and the card goes back to where it was. (Sortable alone leaves it on the last day it passed over.)
+  const DRAG_LISTS = '.day-tasks, .backlog-list, .frequent-list';
+  let dragHome = null, dragBack = false;
+  function dragChoose(evt){
+    const o = evt.originalEvent || {}, touch = o.pointerType ? o.pointerType !== 'mouse' : !!o.touches;
+    this.options.fallbackTolerance = touch ? HOLD_DRAG.fallbackTolerance : 12;
+    beginDragNoSelect();
+  }
+  function dragStarted(evt){
+    let next = evt.item.nextElementSibling; if(next && next === evt.clone) next = next.nextElementSibling;
+    dragHome = { item:evt.item, list:evt.from, next, week:currentDate }; dragBack = false;
+  }
+  // The day (or Backlog) list under the pointer: the whole day counts, its heading too
+  function dragListAt(x, y){
+    const el = (document.elementsFromPoint(x, y) || []).find(e=> !e.closest('.sortable-drag')); if(!el) return null;
+    const z = el.closest(DRAG_LISTS + ', .day-cell, .kanban-column, .list-group, .sb-sec');
+    if(z) return z.matches(DRAG_LISTS) ? z : z.querySelector(DRAG_LISTS);
+    const dv = BODY.querySelector('.day-view-tasks'); return dv && dv.parentElement.contains(el) ? dv : null;
+  }
+  function dragGoHome(){
+    const h = dragHome; dragBack = true; currentDate = h.week;   // the board may have turned to another week on the way
+    h.list.insertBefore(h.item, h.next && h.next.parentNode === h.list ? h.next : null);
+  }
+  function dragRelease(e){
+    if(!dragHome || dragBack) return;
+    const p = e.changedTouches ? e.changedTouches[0] : e, at = e.type === 'touchcancel' || !p ? null : dragListAt(p.clientX, p.clientY), h = dragHome;
+    if(at && at === h.item.parentNode) return;
+    // let go on another part of a day than its list (the heading): that day takes it. Frequent tasks only takes what is dropped in its list
+    if(at && at !== h.list && !at.classList.contains('frequent-list') && at.dataset.selectMode !== 'true'){ at.insertBefore(h.item, at.querySelector(':scope > [data-id]')); return; }
+    dragGoHome();
+  }
+  ['pointerup', 'mouseup', 'touchend', 'touchcancel'].forEach(t=> document.addEventListener(t, dragRelease, true));   // capture: before Sortable's own
+  document.addEventListener('pointermove', e=>{ if(dragHome) BODY.classList.toggle('drag-off', !dragListAt(e.clientX, e.clientY)); }, { passive:true });
+  document.addEventListener('keydown', e=>{
+    if(e.key !== 'Escape' || !dragHome) return;
+    e.preventDefault(); e.stopImmediatePropagation(); dragGoHome();
+    suppressNextClick = true; document.addEventListener('pointerup', ()=> setTimeout(()=>{ suppressNextClick = false; }, 80), { once:true, capture:true });
+    if(Sortable.active) Sortable.active._onDrop(new Event('pointerup', { cancelable:true }));
+  }, true);
+  function dragEnded(){
+    const back = dragBack; dragHome = null; dragBack = false; BODY.classList.remove('drag-off');
+    if(back){ if(!suppressNextClick){ suppressNextClick = true; setTimeout(()=>{ suppressNextClick = false; }, 80); } requestAnimationFrame(renderAll); }
+  }
   function taskListSortOpts(list, isSelectModeList){
     return {
           group: { name: 'tasks', pull: true, put: true },
@@ -11831,12 +11877,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
           delay:HOLD_DRAG.delay, chosenClass:HOLD_DRAG.chosenClass, delayOnTouchOnly:true, touchStartThreshold:HOLD_DRAG.touchStartThreshold, fallbackTolerance:HOLD_DRAG.fallbackTolerance, easing:HOLD_DRAG.easing,
           forceFallback: true,
           fallbackOnBody: true,
-          onChoose: beginDragNoSelect,
+          onChoose: dragChoose,
           onUnchoose: endDragNoSelect,
           // Picking up a task while the Batches & audits panel is open flips it to Tasks, so the backlog is there to drop on
-          onStart: ()=>{ if(typeof window.__cwTasksPanelForDrag === 'function') window.__cwTasksPanelForDrag(); },
+          onStart: (evt)=>{ dragStarted(evt); if(typeof window.__cwTasksPanelForDrag === 'function') window.__cwTasksPanelForDrag(); },
           disabled: isSelectModeList,
           onUpdate:(evt)=>{
+            if(dragBack) return;   // back where it was
             const id = evt.item && evt.item.dataset ? evt.item.dataset.id : null;
             // the week flipped under the card: same list, new day
             const tk = id ? tasks.find(x=> x.id === id) : null, toD = evt.to.dataset.date;
@@ -11873,7 +11920,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
             if(evt.to) evt.to.classList.remove('drop-target');
           },
           onEnd:(evt)=>{
-            endDragNoSelect();
+            endDragNoSelect(); dragEnded();
             cwDropFx(evt && evt.item);
             kbEdgeStop();
             if(kbFlipped){ kbFlipped = false; requestAnimationFrame(renderAll); }
@@ -11899,12 +11946,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         delay:HOLD_DRAG.delay, chosenClass:HOLD_DRAG.chosenClass, delayOnTouchOnly:true, touchStartThreshold:HOLD_DRAG.touchStartThreshold, fallbackTolerance:HOLD_DRAG.fallbackTolerance, easing:HOLD_DRAG.easing,
         forceFallback: true,
         fallbackOnBody: true,
-        onChoose: beginDragNoSelect,
+        onChoose: dragChoose,
         onUnchoose: endDragNoSelect,
         // Picking up a task while the Batches & audits panel is open flips it to Tasks, so the backlog is there to drop on
-        onStart: ()=>{ if(typeof window.__cwTasksPanelForDrag === 'function') window.__cwTasksPanelForDrag(); },
-        onEnd: ()=>{ if(typeof window.__cwTasksPanelAfterDrag === 'function') window.__cwTasksPanelAfterDrag(); },
+        onStart: (evt)=>{ dragStarted(evt); if(typeof window.__cwTasksPanelForDrag === 'function') window.__cwTasksPanelForDrag(); },
+        onEnd: ()=>{ dragEnded(); if(typeof window.__cwTasksPanelAfterDrag === 'function') window.__cwTasksPanelAfterDrag(); },
         onUpdate:(evt)=>{
+          if(dragBack) return;
           // The sidebar may show only the first few; keep the hidden ones after them in their old order.
           const ids = Array.from(evt.to.children).map(el=> el.dataset && el.dataset.id).filter(Boolean);
           const shownIds = new Set(ids);
@@ -11958,12 +12006,15 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   // Board: hold a dragged card at the left / right edge (with the board scrolled to that end) and it turns to the
   // week before / after — the same columns get the new days, so the drag carries on and you drop on any day.
   let kbEdge = { dir:0, t:null }, kbFlipped = false;
-  function kbEdgeStop(){ clearTimeout(kbEdge.t); kbEdge.dir = 0; BODY.querySelectorAll('.kanban-canvas.kb-edge-l, .kanban-canvas.kb-edge-r').forEach(c=> c.classList.remove('kb-edge-l', 'kb-edge-r')); }
+  function kbEdgeStop(){ clearTimeout(kbEdge.t); kbEdge.dir = 0; kbEdge.over = false; BODY.querySelectorAll('.kanban-canvas.kb-edge-l, .kanban-canvas.kb-edge-r').forEach(c=> c.classList.remove('kb-edge-l', 'kb-edge-r')); }
   function kbEdgeWatch(x){
     if(viewMode !== 'kanban' || !BODY.classList.contains('is-dragging')) return;
     const canvas = BODY.querySelector('#calendarWrap .kanban-canvas'), board = canvas && canvas.querySelector('.kanban-board'); if(!board) return;
     const r = canvas.getBoundingClientRect(), E = 60;
     let dir = x < r.left + E ? -1 : x > r.right - E ? 1 : 0;
+    // From the side panel (Backlog, Frequent tasks) the card starts left of the board: the edge counts only once it has been over the board
+    if(!dir) kbEdge.over = true;
+    if(x < r.left || x > r.right || (dir && !kbEdge.over && dragHome && !board.contains(dragHome.list))) dir = 0;
     if(dir < 0 && board.scrollLeft > 4) dir = 0;
     if(dir > 0 && board.scrollLeft < board.scrollWidth - board.clientWidth - 4) dir = 0;
     canvas.classList.toggle('kb-edge-l', dir < 0); canvas.classList.toggle('kb-edge-r', dir > 0);

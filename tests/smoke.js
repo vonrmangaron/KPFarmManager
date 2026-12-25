@@ -1584,6 +1584,14 @@ console.log('60. Batch, Sheds and Tools open a floating menu; the page never mov
   ok(/e\.key!=='Escape'\|\|pwPanel==='none'/.test(m)&&!/#pwRail \[data-pw-panel\]'\);if\(b\)openProductionSection/.test(t),'Esc closes it, and opening it over Tasks stays in Tasks');
 }
 
+console.log('61. Dragging a task: no lift on a small slip, and it moves only when let go on a day or Backlog (2026-12-25)');
+{
+  const c=fs.readFileSync(path.join(ROOT,'cluckwise','index.html'),'utf8');
+  ok(/fallbackTolerance = touch \? HOLD_DRAG\.fallbackTolerance : 12/.test(c)&&(c.match(/onChoose: dragChoose/g)||[]).length===2,'a mouse moves 12 px before a card lifts, in every task list');
+  ok(/'pointerup', 'mouseup', 'touchend', 'touchcancel'\]\.forEach\(t=> document\.addEventListener\(t, dragRelease, true\)/.test(c)&&(c.match(/dragStarted\(evt\);/g)||[]).length===2&&(c.match(/if\(dragBack\) return;/g)||[]).length===2,'let go off a day: back where it was');
+  ok(/!kbEdge\.over && dragHome && !board\.contains\(dragHome\.list\)/.test(c),'picking up from Backlog does not turn the board to last week');
+}
+
 Promise.all(pending).then(async()=>{
 // after the others: it changes the batch number for a moment
 console.log('52. iLeader checked list survives looking at another batch (2026-12-23)');
