@@ -4643,8 +4643,7 @@ body.tool-open .main-wrap > #app{display:none}
 .pw-rail{display:none}
 .sb-panel-title{display:none}
 @media (min-width:769px){
-  body.pwp-batch,body.pwp-sheds,body.pwp-tools{--sb-w:332px}
-  body.pwp-none{--sb-w:84px}
+  body{--sb-w:84px}
   .pw-rail{display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;flex-shrink:0;background:#16191B;padding:12px 0;box-sizing:border-box;z-index:201;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
   .pw-rail::-webkit-scrollbar{display:none}
   body.theme-dark .pw-rail{background:#0A101C}
@@ -4656,7 +4655,6 @@ body.tool-open .main-wrap > #app{display:none}
   .pwr-btn.on{color:#FFC56B;background:#2C2A22}
   .pwr-badge{position:absolute;top:3px;right:12px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#DC4A36;color:#fff;font:800 10px/17px Inter,sans-serif;text-align:center}
   .pwr-gap{flex:1 1 auto;min-height:8px}
-  body.pwp-none .sidebar{display:none}
   .sidebar{border-left:1px solid #23282B}
   .sidebar .sb-brand{display:none!important}
   .sb-panel-title{display:block;font:800 17px Sora,sans-serif;color:#FFFFFF;padding:18px 18px 6px}
@@ -4746,12 +4744,15 @@ body.theme-dark .mbc-bar{background:#4A3F28}
 /* ── v172: Batch panel, CluckWise headings + slide, new rail order ── */
 .sb-batchpanel{display:none}
 @media (min-width:769px){
-  /* the panel slides like CluckWise: width animates, content keeps its width and fades in */
-  .sidebar{width:248px;transition:none}
-  .sidebar>*{min-width:248px;box-sizing:border-box}
-  body.pwp-none .sidebar{display:flex!important;width:0;border-width:0;overflow:hidden}
-  body.sb-anim .sidebar{transition:width .28s cubic-bezier(.2,.8,.2,1)}
-  .sidebar.pw-fade>*{animation:sbFadeIn .3s ease both}
+  /* the menu of Batch, Sheds or Tools floats beside its button; the page never moves (2026-12-25) */
+  #sidebar{position:fixed;left:92px;top:var(--fm-top,92px);bottom:auto;width:272px;height:auto;max-height:calc(100vh - 16px);box-sizing:border-box;overflow:hidden auto;border:1px solid #2C3236;border-radius:16px;box-shadow:0 16px 48px rgba(10,14,20,.36);z-index:400;padding:0 0 8px}
+  body.pw-in-tasks #sidebar{z-index:5002}
+  body.theme-dark #sidebar{border-color:#22304C;box-shadow:0 16px 48px rgba(0,0,0,.56)}
+  #sidebar>*{box-sizing:border-box}
+  body:not(.pwp-batch):not(.pwp-sheds):not(.pwp-tools) #sidebar{display:none}
+  #sidebar .sb-panel-title{height:48px}
+  @media (prefers-reduced-motion:no-preference){#sidebar{animation:fmIn .16s ease-out}}
+  @keyframes fmIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
   /* heading bar like CluckWise's panel head */
   .sb-panel-title{display:flex!important;align-items:center;height:var(--ph-h,72px);padding:0 18px!important;box-sizing:border-box;border-bottom:1px solid #2C3236;font:800 17px Sora,sans-serif;color:#FFFFFF;flex-shrink:0;margin-bottom:8px}
   body.theme-dark .sb-panel-title{border-bottom-color:#141E31}
@@ -5714,8 +5715,6 @@ body.theme-dark .st2-nav{background:rgba(255,255,255,.03)}
 .st2-hdr{display:none}
 .st2-nav>.st2-search-m{display:none}
 @media (min-width:769px){
-  body.pw-on-settings:not(.tool-open){--sb-w:84px}
-  body.pw-on-settings:not(.tool-open) .sidebar{display:none!important}
   body.pw-on-settings:not(.tool-open) #pageHeader{display:none}
   body.pw-on-settings #app{padding:0}
   .st2{grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto 1fr;max-width:none;min-height:100%;border:0;border-radius:0;overflow:visible;align-items:stretch}

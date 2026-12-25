@@ -84,7 +84,7 @@ function openProductionSection(opts){
     else history.replaceState(null,'',location.pathname+location.search);   // opened straight at #tasks
   }
   pwSyncSwitch();pwSlide('production');if(typeof syncPwRail==='function')syncPwRail();
-  if(typeof render==='function')render();
+  if(!opts.later&&typeof render==='function')render();
 }
 // the switch slides its highlight across to the section that just opened
 function pwSlide(to){const d=document.getElementById('pwDock');if(!d)return;d.classList.add(to==='tasks'?'ws-from-production':'ws-from-tasks');void d.offsetWidth;requestAnimationFrame(()=>d.classList.remove('ws-from-production','ws-from-tasks'));}
@@ -137,7 +137,9 @@ document.addEventListener('click',e=>{
 // a Production button on the rail while Tasks is open: back to Production first, then the button does its usual job
 document.addEventListener('click',e=>{
   if(pwSection!=='tasks'||!e.target.closest)return;
-  const b=e.target.closest('#pwRail [data-tab],#pwRail [data-pw-panel]');if(b)openProductionSection();
+  if(e.target.closest('#pwRail [data-tab]')){openProductionSection();return;}
+  // picked from the Batch, Sheds or Tools menu; those buttons only open their menu, over Tasks. The redraw waits, so the pick still finds its button
+  if(e.target.closest('#sidebar button:not([data-sb-pred]),#sidebar a[href]')){openProductionSection({later:true});setTimeout(render,0);}
 },true);
 // ── Report a problem from ProdWise's bottom bar (2026-12-23, js/reportform.js) ──
 // The form opens at once, as the camera only opens during the tap; Tasks, loaded behind it, keeps the report and its photos.

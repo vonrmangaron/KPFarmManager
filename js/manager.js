@@ -648,20 +648,24 @@ function syncToolPages(changed){
   renderPwBatchPanel();syncPwRail();
 }
 // ── Icon rail + side panel, like CluckWise (2026-10-11, mockup QW7BBs25AAbiLRddm8s14L) ─────
-// Desktop: a slim rail that never collapses. Sheds and Tools open the side panel; clicking the lit one again hides it.
-const PW_PANEL_KEY='prodwise_pw_panel_v1';
-let pwPanel='sheds';try{const v=localStorage.getItem(PW_PANEL_KEY);if(['batch','sheds','tools','none'].includes(v))pwPanel=v;}catch(e){}
+// Desktop: a slim rail that never collapses. Batch, Sheds and Tools open a menu that floats beside their button
+// (2026-12-25, mockup K69wnzaHPecsSScLNzhh9Z): the page stays where it is, and changes only when something is picked.
+let pwPanel='none';
 const PW_PANEL_TITLES={batch:'Batch Details',sheds:'Sheds Details',tools:'Tools'};
 const PW_SHED_PAGES=['predictions','g1','g2','g3','g4'];
-function setPwPanel(p,animate){
-  // smooth like CluckWise: the panel slides open/shut and its content fades in (only after a click)
-  if(animate&&window.matchMedia('(min-width:769px)').matches){document.body.classList.add('sb-anim');clearTimeout(window.__sbAnimT);window.__sbAnimT=setTimeout(()=>document.body.classList.remove('sb-anim'),360);}
-  if(p!=='none'){const pane=document.querySelector('.sidebar');if(pane&&animate){pane.classList.remove('pw-fade');void pane.offsetWidth;pane.classList.add('pw-fade');}}
+function pwPanelBtn(p){return document.querySelector('#pwRail [data-pw-panel="'+p+'"]');}
+function setPwPanel(p){
   pwPanel=p;['batch','sheds','tools','none'].forEach(k=>document.body.classList.toggle('pwp-'+k,p===k));
-  try{localStorage.setItem(PW_PANEL_KEY,p);}catch(e){}
+  document.querySelectorAll('#pwRail [data-pw-panel]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.pwPanel===p)));
   const t=document.getElementById('sbPanelTitle');if(t&&PW_PANEL_TITLES[p])t.textContent=PW_PANEL_TITLES[p];
-  renderPwBatchPanel();syncPwRail();
+  renderPwBatchPanel();syncPwRail();pwPanelPlace();
 }
+// The menu starts level with its button, and moves up when the window is too short for it
+function pwPanelPlace(){
+  const m=document.getElementById('sidebar'),b=pwPanel!=='none'&&pwPanelBtn(pwPanel);if(!m||!b)return;
+  m.style.setProperty('--fm-top',Math.max(8,Math.min(Math.round(b.getBoundingClientRect().top),window.innerHeight-m.offsetHeight-8))+'px');
+}
+window.addEventListener('resize',()=>{if(pwPanel!=='none')pwPanelPlace();});
 // Batch Details panel: the current batch card, then Result detail and batch details
 function renderPwBatchPanel(){
   const el=document.getElementById('sbBatchPanel');if(!el)return;
@@ -701,9 +705,9 @@ function buildPwRail(){
   const tb=(k,icon,label,title,badge)=>`<button type="button" class="pwr-btn pwr-t" data-pwt="${k}" title="${title}">${badge||''}${tsvg(icon)}<span>${label}</span></button>`;
   nav.innerHTML=`<button type="button" class="pwr-logo" data-tab="home" title="Home" aria-label="Home">${logo}</button>`
     +`<button type="button" class="pwr-synct" data-pwr-sync title="Sync"><span class="pwr-sdot" id="pwrSyncDot2"></span><span id="pwrSyncTime">Sync</span></button>`
-    +b('data-pw-panel="batch"','grid','Batch')
-    +b('data-pw-panel="sheds"','shed','Sheds','<span class="pwr-badge" id="pwrShedBadge" hidden></span>')
-    +b('data-pw-panel="tools"','loads','Tools')
+    +b('data-pw-panel="batch" aria-expanded="false"','grid','Batch')
+    +b('data-pw-panel="sheds" aria-expanded="false"','shed','Sheds','<span class="pwr-badge" id="pwrShedBadge" hidden></span>')
+    +b('data-pw-panel="tools" aria-expanded="false"','loads','Tools')
     +b('data-tab="history"','history','History')
     +'<span class="pwr-sep" aria-hidden="true"></span>'
     +tb('tasks','<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>','Planner','Planner: calendar, list and board')
@@ -719,6 +723,8 @@ function buildPwRail(){
     +`<button type="button" class="pwr-btn pwr-sync" data-pwr-sync title="Sync"><span class="pwr-sdot" id="pwrSyncDot"></span>${navIcon('cloud')}<span id="pwrSyncLbl">Sync</span></button>`
     +`<button type="button" class="pwr-btn pwr-farm" data-pwr-farm title="Account" aria-haspopup="menu" aria-expanded="false"><span class="pwr-badge" id="pwrFarmBadge" hidden></span><span class="pwr-av" id="pwrFarmAv">–</span><span id="pwrFarmLbl">Account</span></button>`;
   lay.insertBefore(nav,lay.firstChild);
+  // the menu floats over every page, Tasks too, so it can't sit inside the page's own layer
+  const sb=document.getElementById('sidebar');if(sb)document.body.appendChild(sb);
   const nv=document.getElementById('sidebarNav');if(nv)new MutationObserver(syncPwRail).observe(nv,{childList:true});
 }
 // One menu: which Tasks page is open, and its Prep / Maintenance counts, read from the Tasks frame
@@ -729,7 +735,7 @@ function pwOneRailSync(r){
     const pb=d.querySelector('#appRail .ar-btn[data-ar="prep"] .ar-badge');if(pb&&!pb.hidden)prep=pb.textContent.trim();
     const mb=d.getElementById('arMaintBadge');if(mb&&!mb.hidden)maint=mb.textContent.trim();}}catch(e){}
   r.querySelectorAll('.pwr-t').forEach(b=>b.classList.toggle('on',inT&&b.dataset.pwt===cur));
-  if(inT)r.querySelectorAll('[data-tab],[data-pw-panel],[data-pwr-farm]').forEach(b=>b.classList.remove('on','cur'));
+  if(inT)r.querySelectorAll('[data-tab],[data-pw-panel],[data-pwr-farm]').forEach(b=>{b.classList.remove('cur');if(b.dataset.pwPanel!==pwPanel)b.classList.remove('on');});   // a menu open over Tasks stays lit
   const set=(id,v)=>{const e=document.getElementById(id);if(e){e.hidden=!v||v==='0';e.textContent=v;}};set('pwrPrepBadge',prep);set('pwrMaintBadge',maint);
 }
 function syncPwRail(){
@@ -768,13 +774,9 @@ function syncPwRail(){
 document.addEventListener('click',e=>{
   const pb=e.target.closest('[data-pw-panel]');
   if(pb){const k=pb.dataset.pwPanel;
-    if(pwPanel===k&&!document.body.classList.contains('pw-on-settings')){setPwPanel('none',true);return;}
-    setPwPanel(k,true);
-    // and goes to the first page of that section: Batch → Home, Sheds → Sheds 1–2, Tools → Feed loads
-    if(k==='tools'){if(toolPageOpen!=='loadsModal'&&typeof openLoadsModal==='function')openLoadsModal();return;}
-    if(toolPageOpen)closeToolPages();
-    if(k==='batch'){activeTab='home';render();}
-    else if(k==='sheds'){if(typeof gotoPair==='function')gotoPair(1,'overview');else{activeTab='g1';render();}}
+    setPwPanel(pwPanel===k?'none':k);
+    // opened from the keyboard: straight to the first item
+    if(pwPanel!=='none'&&e.detail===0){const f=[...document.querySelectorAll('#sidebar button')].find(x=>x.offsetParent);if(f)f.focus();}
     return;}
   const gs=e.target.closest('[data-pw-goset]');if(gs){goSettings(gs.dataset.pwGoset);return;}
   if(e.target.closest('[data-pwb-newbatch]')){if(typeof openNewBatchModal==='function')openNewBatchModal();return;}
@@ -1253,10 +1255,10 @@ document.addEventListener('click',e=>{
     return;
   }
   // anything that leaves the Settings page
-  const nav=t.closest('[data-tab],[data-pw-panel],[data-pwm]:not([data-pwm="theme"]),.mob-nav-btn,.sb-link,.more-row,[data-goto-shedgroup],#sbFarm,.pwr-logo,[data-pw-goset]');
+  const nav=t.closest('[data-tab],[data-pwb-newbatch],[data-pwm]:not([data-pwm="theme"]),.mob-nav-btn,.sb-link,.more-row,[data-goto-shedgroup],#sbFarm,.pwr-logo,[data-pw-goset]');
   if(nav&&sdChanges().length&&!nav.closest('.set-tabs')){
-    // the Settings button, or the open panel's own button (that only closes the panel), don't leave
-    if(nav.matches('[data-pwm="settings"]')||(nav.matches('[data-pw-panel]')&&nav.dataset.pwPanel===pwPanel))return;
+    // the Settings button doesn't leave
+    if(nav.matches('[data-pwm="settings"]'))return;
     if(!sdLeaving()){e.stopPropagation();e.preventDefault();}
   }else if(nav)setDraft=null;
 },true);
@@ -1317,18 +1319,21 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#pwMenu')&&!e.target.closest('[data-pwr-farm]'))pwMenuToggle(false);
 });
 document.addEventListener('keydown',e=>{const m=document.getElementById('pwMenu');if(e.key==='Escape'&&m&&!m.hidden){pwMenuToggle(false);const b=document.querySelector('[data-pwr-farm]');if(b)b.focus();}});
-// Side panels act like menus (2026-10-19): picking a page in Batch, Sheds or Tools opens it and folds
-// the panel back to the icon rail, and so does a click anywhere on the page. Rows that only expand a
-// list (Predictions), the panel's own empty space and the icon rail keep it open.
+// The menu closes when something in it is picked, on a click anywhere else, or on Esc. Rows that only expand a
+// list and the menu's own empty space keep it open. (capture: some parts of a page stop their clicks)
 document.addEventListener('click',e=>{
-  if(pwPanel==='none'||!window.matchMedia('(min-width:769px)').matches||!e.target.closest)return;
-  if(e.target.closest('#pwRail'))return;
+  if(pwPanel==='none'||!e.target.closest||e.target.closest('#pwRail [data-pw-panel]'))return;
   if(e.target.closest('#sidebar')){
     const it=e.target.closest('#sidebar button,#sidebar a[href],#sidebar [role="button"]');
-    if(!it||it.matches('[data-sb-pred]')||it.closest('.sb-foot'))return;
+    if(!it||it.matches('[data-sb-pred]'))return;
   }
-  setTimeout(()=>{if(pwPanel!=='none')setPwPanel('none',true);},0);
-});
+  setTimeout(()=>setPwPanel('none'),0);
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||pwPanel==='none')return;
+  e.stopImmediatePropagation();const b=pwPanelBtn(pwPanel);setPwPanel('none');if(b)b.focus();
+},true);
+window.addEventListener('blur',()=>{if(pwPanel!=='none'&&document.activeElement&&document.activeElement.tagName==='IFRAME')setPwPanel('none');});
 
 // ── Batches & history: every batch of this farm as a list, 5 a page (2026-10-19) ──
 let setBatchList=null,setBatchListFarm='',setBatchListPage=0,setBatchListErr='',setBatchListBusy=false;

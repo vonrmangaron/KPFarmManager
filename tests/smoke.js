@@ -1574,6 +1574,16 @@ console.log('59. A finished pair shows its real result, against the last batch (
   const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8');ok(/pairdone\.js/.test(f('index.html'))&&/pairdone\.js/.test(f('sw.js')),'in the page and saved for use with no signal');
 }
 
+console.log('60. Batch, Sheds and Tools open a floating menu; the page never moves (2026-12-25)');
+{
+  const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8'),css=f('prodwise.css'),m=f('js/manager.js'),t=f('js/tasks.js');
+  ok(!/--sb-w:332px/.test(css)&&/#sidebar\{position:fixed;left:92px/.test(css),'the menu takes no room from the page');
+  const h=m.slice(m.indexOf("const pb=e.target.closest('[data-pw-panel]')"),m.indexOf("const gs=e.target.closest('[data-pw-goset]')"));
+  ok(h.length>50&&!/gotoPair|openLoadsModal|activeTab|render\(/.test(h),'its button only opens the menu, no page change');
+  ok(/let pwPanel='none'/.test(m)&&!/prodwise_pw_panel/.test(m),'always starts closed');
+  ok(/e\.key!=='Escape'\|\|pwPanel==='none'/.test(m)&&!/#pwRail \[data-pw-panel\]'\);if\(b\)openProductionSection/.test(t),'Esc closes it, and opening it over Tasks stays in Tasks');
+}
+
 Promise.all(pending).then(async()=>{
 // after the others: it changes the batch number for a moment
 console.log('52. iLeader checked list survives looking at another batch (2026-12-23)');
