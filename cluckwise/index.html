@@ -7699,6 +7699,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(r) baseTask.rep = r; else delete baseTask.rep;
     let count = 0;
     for(const cur of repeatDates(rule, baseTask.date, baseTask.date, untilDate).slice(0, 366)){
+      const had = tasks.find(x=> x.seriesId === seriesId && x.date === cur && x !== baseTask);   // set again on a job that already repeats: no second copy (2026-12-25)
+      if(had){ if(r) had.rep = Object.assign({}, r); continue; }
       addTask(baseTask.name, baseTask.icon, cur, Object.assign({ seriesId, assignees: (baseTask.assignees || []).slice() }, r ? { id: seriesId + '_' + cur, rep: Object.assign({}, r) } : {}, baseTask.cat ? { cat: baseTask.cat } : {}, baseTask.notes ? { notes: baseTask.notes } : {}, baseTask.priority ? { priority: baseTask.priority } : {}, (baseTask.subs || []).length ? { subs: freshSubs(baseTask.subs) } : {}, rdMeta(baseTask)));
       count++;
     }
@@ -9988,7 +9990,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     $('#repeatCount').textContent = out.length || '';
     const rules = Object.values(repRules()).filter(r=> r && r.name && sbFindMatch(r.name));
     $('#repeatSec').hidden = !out.length && !rules.length && !sbFindQ;
-    const rulesHtml = rules.length ? `<div class="rr-list"><div class="rr-h">Start again every new batch</div>${rules.map(r=> `<div class="rp-row rr-row"><b>${escapeHtml(r.name)}</b><span class="rp-sub">${escapeHtml(REPEAT_LABELS[r.rule] || '')} from day ${escapeHtml(String(r.age))} · last set for batch ${escapeHtml(r.batch)}</span><span class="rp-acts"><button type="button" data-rr-stop="${escapeHtmlAttr(r.id)}" title="Keep this batch's days, but don't add it to the next batch">Stop after this batch</button></span></div>`).join('')}</div>` : '';
+    const rulesHtml = rules.length ? `<div class="rr-list"><div class="rr-h">Start again every new batch</div>${rules.map(r=> `<div class="rp-row rr-row"><b>${escapeHtml(r.name)}</b><span class="rp-sub">${escapeHtml(REPEAT_LABELS[r.rule] || '')} from day ${escapeHtml(String(r.age))} · set for batch ${escapeHtml(r.batch)}${r.next ? ' and ' + escapeHtml(r.next.batch) + ', day ' + escapeHtml(String(r.age)) + ' is ' + formatShort(addDaysStr(r.next.start || r.start, Number(r.age) || 0)) : ''}</span><span class="rp-acts"><button type="button" data-rr-stop="${escapeHtmlAttr(r.id)}" title="Keep this batch's days, but don't add it to the next batch">Stop after this batch</button></span></div>`).join('')}</div>` : '';
     if(!out.length){ box.innerHTML = rulesHtml || '<div class="empty-note">No repeating tasks.</div>'; return; }
     box.innerHTML = rulesHtml + out.map(r=>{
       const when = r.late ? `<em class="rp-late">${r.late} late</em>` : `<em>${r.next.date === today ? 'Today' : escapeHtml(formatShort(r.next.date))}</em>`;
@@ -10036,6 +10038,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function repBatch(){
     const today = dateKey(new Date());
     const live = batches.filter(b=> b.start && b.end && b.end >= today);
+    const ed = taskModalMode === 'edit' ? tasks.find(x=> x.id === editingTaskId) : null, own = ed && ed.rep && live.find(b=> String(b.number) === String(ed.rep.batch)); if(own) return own;
     const pick = list=> list.sort((a, c)=> String(c.start).localeCompare(String(a.start)))[0] || null;
     return pick(live.filter(b=> b.start <= today)) || live.sort((a, c)=> String(a.start).localeCompare(String(c.start)))[0] || null;
   }
@@ -10051,34 +10054,62 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function dateValFromAge(b){ const d = repAgeBase(b); return d ? repFirstDay($('#editTaskRepeatSelect').value, d, dateKey(new Date())) : null; }
   const repCanAgain = ()=> repStart === 'age' && repEnd === 'batch';
   // ---------- Start again every new batch (2026-12-25) ----------
-  // The rule is kept in settings.repeatRules, because a finished batch's done tasks move to its archive. Once a newer
-  // batch has its first shed placed, its days are added (from today on). Task and step ids come from the rule and the
-  // batch, so two devices doing it at once make the same tasks.
+  // The rule is kept in settings.repeatRules, because a finished batch's done tasks move to its archive. The next batch's
+  // days are added as soon as that batch has its dates, and move when its first placement moves (r.next, until it is
+  // placed). Task and step ids come from the rule and the batch, so two devices doing it at once make the same tasks.
   function repRules(){ const r = settings.repeatRules; return r && typeof r === 'object' && !Array.isArray(r) ? r : {}; }
-  function repRuleOf(sid){ return sid ? Object.values(repRules()).find(r=> r && r.sid === sid) || null : null; }
+  function repRuleOf(sid){ return sid ? Object.values(repRules()).find(r=> r && (r.sid === sid || r.next && r.next.sid === sid)) || null : null; }
   function repRuleBody(t){ return JSON.parse(JSON.stringify({ name: t.name, icon: t.icon, assignees: t.assignees || [], notes: t.notes || undefined, priority: t.priority || undefined, cat: t.cat || undefined,
     subs: (t.subs || []).length ? t.subs.map(x=> x.t) : undefined, rd: RD.has(t) ? RD.fresh(t.rd) : undefined, rdReq: t.rdReq || undefined })); }
   function repSetRule(id, r){ const m = Object.assign({}, repRules()); if(r) m[id] = r; else delete m[id]; settings.repeatRules = m; }
-  function repKeepRule(t, rule, age, b){ const old = repRuleOf(t.seriesId), id = old ? old.id : t.seriesId; repSetRule(id, Object.assign({ id, sid: t.seriesId, rule, age, batch: String(b.number), start: b.start }, repRuleBody(t))); }
+  // start '' = the next batch's days are made again with the new words, people or pattern
+  function repKeepRule(t, rule, age, b){ const old = repRuleOf(t.seriesId), id = old ? old.id : t.seriesId, nx = old && old.next && old.next.batch !== String(b.number) ? Object.assign({}, old.next, { start: '' }) : null;
+    repSetRule(id, Object.assign({ id, sid: t.seriesId, rule, age, batch: String(b.number), start: b.start }, nx ? { next: nx } : {}, repRuleBody(t))); }
+  const repUntouched = t=> t.status !== 'done' && !(t.subs || []).some(x=> x.done || x.d || x.doneAt) && !(t.rd || []).some(x=> x.v != null && x.v !== '');
+  function repDrop(test){ const n = tasks.length; tasks = tasks.filter(t=> !(repUntouched(t) && test(t))); return n - tasks.length; }
+  const repDropNext = r=> r.next ? repDrop(t=> t.seriesId === r.next.sid) : 0;
+  // Once for each rule: a day that is in the series twice keeps one, and open days after its batch ends come off
+  // (the job runs from its bird age in the next batch, so days added by hand before that are not wanted)
+  function repTidy(r){
+    const end = repBatchEnd(batches.find(b=> String(b.number) === r.batch)); if(!end) return null;
+    const keep = new Map(), rank = t=> (repUntouched(t) ? 0 : 2) + (t.rep ? 1 : 0);
+    tasks.forEach(t=>{ if(t.seriesId !== r.sid || !t.date) return; const k = keep.get(t.date);
+      if(!k || rank(t) > rank(k) || (rank(t) === rank(k) && (t.createdAt - k.createdAt || t.id.localeCompare(k.id)) < 0)) keep.set(t.date, t); });
+    return repDrop(t=> t.seriesId === r.sid && t.date && (t.date > end || keep.get(t.date) !== t));
+  }
+  // The batch after the rule's own: the newest one already placed, else the first one coming
+  function repNextBatch(r, today){
+    const l = batches.filter(x=> x.start && x.start > r.start && String(x.number) !== r.batch && (repBatchEnd(x) || '') > today).sort((a, c)=> a.start.localeCompare(c.start));
+    return l.filter(x=> x.start <= today).pop() || l[0] || null;
+  }
   function repStartNewBatches(){
     const today = dateKey(new Date()); let n = 0;
-    Object.values(repRules()).forEach(r=>{
-      if(!r || !r.id || !r.name) return;
-      const b = batches.filter(x=> x.start && x.start > r.start && x.start <= today && String(x.number) !== r.batch && (repBatchEnd(x) || '') > today).sort((a, c)=> c.start.localeCompare(a.start))[0];
-      if(!b) return;
-      const end = repBatchEnd(b), sid = r.id + '-' + b.number, first = repFirstDay(r.rule, addDaysStr(b.start, Number(r.age) || 0), today);
-      const days = first > end ? [] : [first, ...repeatDates(r.rule, first, first, end)];
-      days.forEach(d=>{
-        const id = sid + '_' + d; if(tasks.some(t=> t.id === id)) return;
-        const meta = { id, seriesId: sid, assignees: (r.assignees || []).slice(), rep: { batch: String(b.number), age: Number(r.age) || 0, rule: r.rule, to: end } };
-        ['notes', 'priority', 'cat'].forEach(k=>{ if(r[k]) meta[k] = r[k]; });
-        if((r.subs || []).length) meta.subs = r.subs.map((x, i)=> ({ id: id + '_s' + i, t: x }));
-        if((r.rd || []).length){ meta.rd = r.rd.map((x, i)=> Object.assign({}, x, { id: id + '_r' + i })); if(r.rdReq) meta.rdReq = true; }
-        addTask(r.name, r.icon, d, meta);
-      });
-      repSetRule(r.id, Object.assign({}, r, { sid, batch: String(b.number), start: b.start }));
-      addHistory('Repeat started again', `"${r.name}" — batch ${b.number}: ${days.length} day${days.length === 1 ? '' : 's'} added, ${(REPEAT_LABELS[r.rule] || '').toLowerCase()} from day ${r.age}`);
-      n++;
+    Object.values(repRules()).forEach(r0=>{
+      if(!r0 || !r0.id || !r0.name) return;
+      let r = Object.assign({}, r0), changed = false;
+      if(r.next && r.next.batch === r.batch) delete r.next;   // an older copy of the app moved it on
+      if(!r.tidy){ const k = repTidy(r); if(k != null){ r.tidy = 1; changed = true;
+        if(k) addHistory('Repeat tidied', `"${r.name}": ${k} open day${k === 1 ? '' : 's'} taken off (in twice, or after batch ${r.batch} ends)`); } }
+      const b = repNextBatch(r, today);
+      if(b){
+        const no = String(b.number), end = repBatchEnd(b), sid = r.id + '-' + no;
+        if(!r.next || r.next.batch !== no || r.next.start !== b.start){
+          repDropNext(r);
+          const first = repFirstDay(r.rule, addDaysStr(b.start, Number(r.age) || 0), today), days = first > end ? [] : [first, ...repeatDates(r.rule, first, first, end)]; let k = 0;
+          days.forEach(d=>{
+            const id = sid + '_' + d; if(tasks.some(t=> t.id === id || (t.seriesId === r.sid && t.date === d))) return;
+            const meta = { id, seriesId: sid, assignees: (r.assignees || []).slice(), rep: { batch: no, age: Number(r.age) || 0, rule: r.rule, to: end } };
+            ['notes', 'priority', 'cat'].forEach(x=>{ if(r[x]) meta[x] = r[x]; });
+            if((r.subs || []).length) meta.subs = r.subs.map((x, i)=> ({ id: id + '_s' + i, t: x }));
+            if((r.rd || []).length){ meta.rd = r.rd.map((x, i)=> Object.assign({}, x, { id: id + '_r' + i })); if(r.rdReq) meta.rdReq = true; }
+            addTask(r.name, r.icon, d, meta); k++;
+          });
+          addHistory('Repeat set for the next batch', `"${r.name}" — batch ${no}: ${k} day${k === 1 ? '' : 's'}, ${(REPEAT_LABELS[r.rule] || '').toLowerCase()} from day ${r.age}${days.length ? ' (' + formatFull(days[0]) + ')' : ''}`);
+          r.next = { batch: no, start: b.start, sid }; changed = true;
+        }
+        if(b.start <= today){ r.sid = sid; r.batch = no; r.start = b.start; delete r.next; changed = true; }
+      }
+      if(changed){ repSetRule(r.id, r); n++; }
     });
     return n;
   }
@@ -10129,7 +10160,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const base = repStart === 'age' ? repAgeBase(b) : null;
     const from = base ? `from day ${repAgeVal()} (${formatShort(base)})${start !== base ? ', next on ' + formatShort(start) + ',' : ''}` : `from ${formatShort(start)}`;
     const to = repEnd === 'batch' ? `until batch ${b.number} ends (${formatShort(until)} for now)` : (until ? `until ${formatShort(until)}` : '');
-    sum.textContent = `${rule} ${from} ${to}.`.replace(/\s+\./, '.') + (repCanAgain() && repAgain ? ' It starts again when the next batch is placed.' : '');
+    sum.textContent = `${rule} ${from} ${to}.`.replace(/\s+\./, '.') + (repCanAgain() && repAgain ? (()=>{ const nb = repNextBatch({ start: b.start, batch: String(b.number) }, dateKey(new Date())); return nb ? ` Batch ${nb.number} gets it from day ${repAgeVal()} (${formatShort(addDaysStr(nb.start, repAgeVal()))}).` : ' The next batch gets it too, once its dates are set.'; })() : '');
     if(until && until <= start){ sum.classList.add('warn'); sum.textContent = repEnd === 'batch' ? `Day ${repAgeVal()} (${formatShort(start)}) is after batch ${b.number} ends (${formatShort(until)}).` : 'The end date is before the first date.'; }
   }
   // A series that ends with its batch keeps rep:{ batch, rule, to } on every day. When Production moves
@@ -10168,7 +10199,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     return changed + repStartNewBatches();
   }
   document.addEventListener('click', (e)=>{ const b = e.target.closest && e.target.closest('[data-rr-stop]'); if(!b) return;
-    const r = repRules()[b.dataset.rrStop]; if(!r) return; const snap = captureUndo(); repSetRule(r.id, null);
+    const r = repRules()[b.dataset.rrStop]; if(!r) return; const snap = captureUndo(); repDropNext(r); repSetRule(r.id, null);
     addHistory('Repeat stopped', `"${r.name}" won't start again with the next batch`); offerUndo(`"${r.name}" won't start again with the next batch`, snap); persist(); renderAll(); });
   document.addEventListener('click', (e)=>{ const b = e.target.closest && e.target.closest('[data-rp-extend]'); if(!b) return;
     const g = repeatSeriesMap().get(b.dataset.rpExtend); if(!g) return; const last = g[g.length - 1].date, sid = b.dataset.rpExtend;
@@ -17251,7 +17282,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       let count = 0;
       if(repeatRule!=='none' && dateVal && untilDate && untilDate>dateVal){
         count = generateRecurrence(newTask, repeatRule, untilDate, rep);
-        if(again) repKeepRule(newTask, repeatRule, rep.age, again);
+        if(again){ repKeepRule(newTask, repeatRule, rep.age, again); repStartNewBatches(); }
       }
       persist(); renderAll();
       closeOverlays();
@@ -17278,8 +17309,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       if(applyToSeries && et.seriesId) tasks.forEach(sib=>{ if(sib.id !== et.id && sib.seriesId === et.seriesId && sib.date && et.date && sib.date >= et.date && sib.status !== 'done'){ if(subsNow.length) sib.subs = freshSubs(subsNow); else delete sib.subs; } }); } }
     const count = editTask(editingTaskId, name, dateVal, repeatRule, untilDate, assignees, notes, priority, applyToSeries, cat, rep);
     { const et = tasks.find(x=> x.id === editingTaskId), r = et && repRuleOf(et.seriesId);
-      if(et && again) { repKeepRule(et, repeatRule, rep.age, again); persist(); renderAll(); }
-      else if(r && applyToSeries){ const { name:_n, icon:_i, assignees:_a, notes:_o, priority:_p, cat:_c, subs:_s, rd:_r, rdReq:_q, ...keep } = r; repSetRule(r.id, Object.assign(keep, repRuleBody(et))); persist(); } }
+      if(et && again) { repKeepRule(et, repeatRule, rep.age, again); repStartNewBatches(); persist(); renderAll(); }
+      else if(r && applyToSeries){ const { name:_n, icon:_i, assignees:_a, notes:_o, priority:_p, cat:_c, subs:_s, rd:_r, rdReq:_q, ...keep } = r; if(keep.next && et.seriesId === keep.sid) keep.next = Object.assign({}, keep.next, { start: '' }); repSetRule(r.id, Object.assign(keep, repRuleBody(et))); repStartNewBatches(); persist(); renderAll(); } }
     closeOverlays();
     showToast(count>0 ? `Task updated — ${count} more occurrence(s) added.` : (applyToSeries ? 'Task updated — applied to future occurrences too.' : 'Task updated.'));
   });
@@ -17314,7 +17345,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       ? tasks.filter(x=> x.seriesId===target.seriesId && x.date && x.date >= target.date)
       : [target];
     const count = toDelete.length;
-    const undoSnap = captureUndo(), rr = target.date ? repRuleOf(target.seriesId) : null; if(rr) repSetRule(rr.id, null);
+    const undoSnap = captureUndo(), rr = target.date ? repRuleOf(target.seriesId) : null; if(rr){ if(target.seriesId === rr.sid) repDropNext(rr); repSetRule(rr.id, null); }
     tasks = tasks.filter(x=> !toDelete.includes(x));
     reopenReportsWithoutTask();
     addHistory('Removed', `${count} occurrence(s) of "${target.name}" deleted from series`);
