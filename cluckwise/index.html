@@ -1653,7 +1653,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .mlog-filters{ display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
   .mlog-filters input{ width:190px; }
   .mlog-main{ flex:1; min-height:0; display:flex; flex-direction:column; padding:16px 24px max(20px, env(safe-area-inset-bottom)); }
-  .mlog-card{ min-height:0; overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow-sm); overscroll-behavior:contain; }
+  .mlog-card{ min-height:0; overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow-sm); overscroll-behavior:contain auto; }
   .mlog-card.dragging{ cursor:grabbing; user-select:none; }
   .mlog-card.dragging .mlog-box{ cursor:grabbing; }
   .mlog-table{ border-collapse:separate; border-spacing:0; min-width:100%; }
@@ -15198,7 +15198,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         <span><i class="mlog-box planned"></i>Planned</span>
         <span><i class="mlog-wk-swatch"></i>Weekend</span>
         ${Object.keys(mlogCatch).length ? `<span><i class="mlog-catch mlog-catch-lg">${MLOG_CATCH_SVG}</i>Catch (pickup from the kill sheet)</span>` : ''}
-        <span>Tap a day once to plan · twice to mark done · three times to remove · swipe, drag or scroll the wheel for more days · tap a task for its history</span>
+        <span>Tap a day once to plan · twice to mark done · three times to remove · swipe or drag sideways for more days · tap a task for its history</span>
       </div>`;
     const card = main.querySelector('.mlog-card');
     if(mlogScrollToEnd){
@@ -15248,22 +15248,17 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(Math.abs(dx) >= MLOG_PULL_PX && mlogAtEdge(card, dir)){ mlogExtend(dir); return true; }
     return false;
   }
-  // Mouse wheel over the days scrolls through dates (down = later, up = earlier);
-  // over the task column it still scrolls the list up and down.
+  // The wheel moves the page up and down, as on a touch pad (2026-12-25: each click of a mouse wheel moved through the dates
+  // and loaded more of them, until over a month was squeezed in). Sideways, or Shift with the wheel, moves the days.
+  let mlogWheelAt = 0;
   $('#mlogMain').addEventListener('wheel', (e)=>{
     const card = e.target.closest('.mlog-card');
     if(!card || e.ctrlKey) return;
-    const trackpadSideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    let dx = trackpadSideways ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-    if(!dx && !e.target.closest('.mlog-task-col')) dx = e.deltaY;
+    const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY), dx = sideways ? e.deltaX : e.shiftKey ? e.deltaY : 0;
     if(!dx) return;
-    const dir = dx < 0 ? 'before' : 'after';
-    if(!trackpadSideways){
-      e.preventDefault();
-      const unit = e.deltaMode === 1 ? 32 : (e.deltaMode === 2 ? card.clientWidth : 1);
-      card.scrollLeft += dx * unit;
-    }
-    if(mlogAtEdge(card, dir)) mlogExtend(dir);
+    if(!sideways){ e.preventDefault(); card.scrollLeft += dx * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? card.clientWidth : 1); }
+    const dir = dx < 0 ? 'before' : 'after', now = Date.now();
+    if(mlogAtEdge(card, dir) && now - mlogWheelAt > 400){ mlogWheelAt = now; mlogExtend(dir); }
   }, { passive:false });
   let mlogTouch = null;
   $('#mlogMain').addEventListener('touchstart', (e)=>{
