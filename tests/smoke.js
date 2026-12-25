@@ -1539,6 +1539,19 @@ console.log('56. A pickup is caught the evening before its kill-sheet date (2026
   ok(r&&r.ratio>.75&&r.ratio<.88&&!/(^|,)5(,|$)/.test(r.act),'density this morning leaves out last night\'s birds; an emptied shed is off the list '+(r&&r.ratio+' '+r.act));
 }
 
+console.log('57. Daily reminders for the crew (2026-12-25)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','reminders.js'),'utf8'),ctx,{filename:'reminders.js'});passed++;}catch(e){failed++;console.log('  ✗ reminders.js:',e.message);}
+  const r=run('reminders',`(()=>{const R=PWReminders,B=[{number:'1',start:'2026-12-01',end:'2027-01-10',sheds:[{cleanout:'2027-01-08'},{cleanout:'2027-01-10'}]},{number:'2',start:'2027-01-20',end:'2027-02-28',sheds:[]}];
+    const ids=(s,d)=>R.forToday(s,B,d).map(x=>x.id).join(),set={reminders:{a:{n:2,t:'A',on:true,from:5,to:10},b:{n:1,t:'B',on:true,from:0,to:null},c:{n:3,t:'C',on:false,from:0,to:null},d:null}};
+    return {def:ids({},'2026-12-25'),before:ids({},'2026-11-30'),last:ids({},'2027-01-09'),gone:ids({},'2027-01-10'),gap:ids({},'2027-01-15'),next:ids({},'2027-01-20'),d4:ids(set,'2026-12-05'),d5:ids(set,'2026-12-06'),d10:ids(set,'2026-12-11'),d11:ids(set,'2026-12-12'),none:ids({reminders:{}},'2026-12-25'),
+      tl:R.text(R.list({})[0],'tl'),own:R.text({id:'pan',t:'My words'},'tl')};})()`);
+  ok(r&&r.def==='pan,breakdown'&&r.last==='pan,breakdown'&&r.next==='pan,breakdown'&&!r.before&&!r.gone&&!r.gap&&!r.none,'the two starting reminders show only while there are birds '+JSON.stringify(r));
+  ok(r&&r.d4==='b'&&r.d5==='b,a'&&r.d10==='b,a'&&r.d11==='b','bird ages, order, and a switched off one stays hidden '+JSON.stringify(r));
+  ok(r&&/^Alugin/.test(r.tl)&&r.own==='My words','translated until the manager changes the words');
+  const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8');ok(/reminders\.js/.test(f('index.html'))&&/reminders\.js/.test(f('sw.js'))&&/reminders\.js/.test(f('cluckwise/sw.js'))&&/reminders\.js/.test(f('cluckwise/index.html'))&&/reminders\.js/.test(f('cluckwise/viewer.html'))&&/\|reminders\|/.test(f("js/tasksinline.js")),'in both apps and saved for use with no signal');
+}
+
 Promise.all(pending).then(async()=>{
 // after the others: it changes the batch number for a moment
 console.log('52. iLeader checked list survives looking at another batch (2026-12-23)');

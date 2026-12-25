@@ -1039,6 +1039,19 @@
   .fo-say{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.14);font:600 14px/1.45 Inter,sans-serif}
   .fo-sheds{display:flex;gap:6px;flex-wrap:wrap}
   .fo-sheds span{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:9px;padding:5px 10px;font:800 13px Inter,sans-serif}
+  /* Daily reminders (2026-12-25, js/reminders.js) */
+  .rmd-card{ margin:0 0 16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); overflow:hidden; box-shadow:var(--shadow-sm); }
+  .rmd-h{ all:unset; box-sizing:border-box; width:100%; min-height:52px; padding:0 16px; display:flex; align-items:center; gap:8px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .rmd-h h2{ flex:1; margin:0; font:700 16px/24px Inter,system-ui,sans-serif; } .rmd-h svg{ width:20px; height:20px; color:var(--muted); }
+  .rmd-card.shut .rmd-h svg{ transform:rotate(180deg); }
+  .rmd-h:focus-visible,.rmd-rep:focus-visible{ outline:2px solid #F0A21A; outline-offset:-2px; }
+  .rmd-row{ display:flex; gap:12px; margin:0 16px; padding:16px 0; border-top:1px solid var(--line); }
+  .rmd-ic{ flex:none; width:40px; height:40px; border-radius:12px; background:var(--surface-soft); display:grid; place-items:center; } .rmd-ic svg{ width:20px; height:20px; }
+  .rmd-row > div{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+  .rmd-row p{ margin:0; font:700 17px/24px Inter,system-ui,sans-serif; overflow-wrap:anywhere; } .rmd-row.mine p{ color:var(--muted); }
+  .rmd-mine{ display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:14px; background:#DFF3EA; color:#0F6B4F; font:700 13px/20px Inter,system-ui,sans-serif; } .rmd-mine svg{ width:16px; height:16px; flex:none; }
+  body.theme-dark .rmd-mine{ background:#123A33; color:#7FDDB8; }
+  .rmd-rep{ all:unset; box-sizing:border-box; min-height:48px; padding:0 20px; border-radius:8px; background:#C62828; color:#fff; font:700 16px/24px Inter,system-ui,sans-serif; display:inline-flex; align-items:center; gap:8px; cursor:pointer; } .rmd-rep svg{ width:20px; height:20px; }
   .fo-ok,.fo-pre{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:11px 14px;border-radius:14px;font:600 14px/1.4 Inter,sans-serif}
   .fo-ok{background:#DFF4EF;color:#0F6E5D}
   .fo-pre{background:#FFF3DC;color:#7A4E10;border:1px solid #F3D9A6}
@@ -1061,6 +1074,7 @@
 <script src="../js/readings.js"></script>
 <script src="../js/prepcarry.js"></script>
 <script src="../js/prepcard.js"></script>
+<script src="../js/reminders.js"></script>
 <script src="../js/reportform.js"></script>
 <script src="../js/farmkey.js"></script>
 <script src="../js/notify.js"></script>
@@ -1155,6 +1169,7 @@
   <div class="wide-grid">
     <div>
       <div class="nt-card" id="ntCard" hidden></div>
+      <div id="rmdCrew"></div>
       <div class="agenda-filter" id="agendaFilterBar"></div>
       <div id="taskListSection"></div>
     </div>
@@ -1536,6 +1551,10 @@
   Object.assign(TRANSLATIONS.es, {"navGuide": "Guía", "issTitle": "Problemas", "issMine": "Míos", "issAll": "Toda la granja", "issOpenN": "{n} abiertos", "issNone": "No hay problemas abiertos", "issNoneMine": "Aún no has enviado reportes.", "issOpen": "Abierto", "issProgress": "En curso", "issResolved": "Resuelto", "issFixed": "Solución"});
   Object.assign(TRANSLATIONS.tl, {"navGuide": "Gabay", "issTitle": "Mga isyu", "issMine": "Akin", "issAll": "Buong bukid", "issOpenN": "{n} bukas", "issNone": "Walang bukas na isyu", "issNoneMine": "Wala ka pang naipadalang report.", "issOpen": "Bukas", "issProgress": "Inaayos", "issResolved": "Naayos na", "issFixed": "Ginawa"});
   Object.assign(TRANSLATIONS.id, {"navGuide": "Panduan", "issTitle": "Masalah", "issMine": "Milik saya", "issAll": "Seluruh kandang", "issOpenN": "{n} terbuka", "issNone": "Tidak ada masalah terbuka", "issNoneMine": "Anda belum mengirim laporan.", "issOpen": "Terbuka", "issProgress": "Dikerjakan", "issResolved": "Selesai", "issFixed": "Perbaikan"});
+  Object.assign(TRANSLATIONS.en, {"rmWalk": "On your mortality walk", "rmDay": "Remember today", "rmReport": "Report", "rmMine": "The manager is doing this today", "rmHide": "Hide until tomorrow", "rmShow": "Show the reminders"});
+  Object.assign(TRANSLATIONS.es, {"rmWalk": "En tu recorrido de mortalidad", "rmDay": "Recuerda hoy", "rmReport": "Reportar", "rmMine": "El encargado lo hace hoy", "rmHide": "Ocultar hasta mañana", "rmShow": "Mostrar los recordatorios"});
+  Object.assign(TRANSLATIONS.tl, {"rmWalk": "Sa pag-ikot mo para sa morts", "rmDay": "Tandaan ngayon", "rmReport": "I-report", "rmMine": "Ang manager ang gagawa nito ngayon", "rmHide": "Itago hanggang bukas", "rmShow": "Ipakita ang mga paalala"});
+  Object.assign(TRANSLATIONS.id, {"rmWalk": "Saat keliling cek ayam mati", "rmDay": "Ingat hari ini", "rmReport": "Lapor", "rmMine": "Manajer yang mengerjakan ini hari ini", "rmHide": "Sembunyikan sampai besok", "rmShow": "Tampilkan pengingat"});
   Object.assign(TRANSLATIONS.en, {"foK": "Today · before the catch", "foTitle": "Turn the feed off · {s}", "foSay": "Caught tonight for the {d} kill sheet, so the feed comes off this morning. Tell your manager when it's off.", "foDone": "Feed is off · {s}", "foBy": "by {by}", "foTom": "Feed off tomorrow morning · {s}", "foTomSub": "Kill sheet {d}", "foShed": "Shed", "foSheds": "Sheds", "foBirds": "birds"});
   Object.assign(TRANSLATIONS.es, {"foK": "Hoy · antes de la carga", "foTitle": "Apagar el alimento · {s}", "foSay": "Se cargan esta noche para la hoja de faena del {d}, así que el alimento se retira esta mañana. Avisa al encargado cuando esté apagado.", "foDone": "Alimento apagado · {s}", "foBy": "por {by}", "foTom": "Apagar el alimento mañana temprano · {s}", "foTomSub": "Hoja de faena {d}", "foShed": "Galpón", "foSheds": "Galpones", "foBirds": "aves"});
   Object.assign(TRANSLATIONS.tl, {"foK": "Ngayon · bago ang hulihan", "foTitle": "Patayin ang pakain · {s}", "foSay": "Huhulihin mamayang gabi para sa kill sheet ng {d}, kaya aalisin ang pakain ngayong umaga. Sabihan ang manager kapag patay na.", "foDone": "Patay na ang pakain · {s}", "foBy": "ni {by}", "foTom": "Patayin ang pakain bukas ng umaga · {s}", "foTomSub": "Kill sheet {d}", "foShed": "Kulungan", "foSheds": "Mga kulungan", "foBirds": "manok"});
@@ -2495,7 +2514,8 @@
           weatherLocation: parsed.settings.weatherLocation || null,
           prodwiseFarm: String(parsed.settings.prodwiseFarm || '').trim(),
           feedOff: parsed.settings.feedOff && Array.isArray(parsed.settings.feedOff.days) ? parsed.settings.feedOff.days : [],
-          guide: parsed.settings.guide || null
+          guide: parsed.settings.guide || null,
+          reminders: parsed.settings.reminders || null
         };
         syncedProblemTypes = Array.isArray(parsed.settings.reportTypes) ? parsed.settings.reportTypes : null;
         setTimeout(()=> refreshWeather(false), 0);
@@ -3522,6 +3542,7 @@
 
   let showDoneTasks = false;
   function renderList(){
+    renderReminders();
     ntComputeChanged();
     renderAgendaFilterBar();
     const wrap=$('#taskListSection'); wrap.innerHTML='';
@@ -4303,6 +4324,26 @@
     if(!h && tm && !tm.done) h = `<div class="fo-pre">${FO_IC_CAL}<span><b>${escapeHtml(t('foTom').replace('{s}', foShedsLabel(tm.sheds)))}</b> · ${escapeHtml(t('foTomSub').replace('{d}', foDayLabel(tm.kill)))}</span></div>`;
     if(box.innerHTML !== h) box.innerHTML = h;
   }
+  // Daily reminders (js/reminders.js): not tasks, so nothing to tick. Shown on today only; folding one lasts until tomorrow.
+  const rmdFoldKey = ()=> 'cw-rmd-fold-' + (ghPath || 'none');
+  function rmdFolds(){ try{ const v = JSON.parse(localStorage.getItem(rmdFoldKey()) || '{}'); return v.d === dateKey(new Date()) ? v : {}; }catch(e){ return {}; } }
+  function renderReminders(){
+    const box = $('#rmdCrew'); if(!box || !window.PWReminders) return;
+    const today = dateKey(new Date()), P = PWReminders, lang = settings.lang || 'en', folds = rmdFolds();
+    const all = ghPath && batches.length && agendaFilter === 'today' && agendaDayKey() === today ? P.forToday(syncedDisplay, batches, today) : [];
+    const h = [['walk', 'rmWalk'], ['day', 'rmDay']].map(([k, title])=>{
+      const list = all.filter(r=> (r.show === 'day' ? 'day' : 'walk') === k); if(!list.length) return '';
+      const shut = !!folds[k], tip = escapeHtml(t(shut ? 'rmShow' : 'rmHide'));
+      return `<section class="rmd-card${shut ? ' shut' : ''}" aria-label="${escapeHtml(t(title))}"><button type="button" class="rmd-h" data-rmd-fold="${k}" aria-expanded="${!shut}" title="${tip}"><h2>${escapeHtml(t(title))}</h2>${P.IC.fold}</button>${shut ? '' : list.map(r=>{ const mine = r.own && r.mine === today;
+        return `<div class="rmd-row${mine ? ' mine' : ''}"><span class="rmd-ic">${P.icon(r)}</span><div><p>${escapeHtml(P.text(r, lang))}</p>${mine ? `<span class="rmd-mine">${P.IC.who}${escapeHtml(t('rmMine'))}</span>` : ''}${r.btn === 'report' ? `<button type="button" class="rmd-rep" data-rmd-report title="${escapeHtml(t('rmReport'))}">${P.IC.cam}${escapeHtml(t('rmReport'))}</button>` : ''}</div></div>`; }).join('')}</section>`; }).join('');
+    if(box._h !== h){ box._h = h; box.innerHTML = h; }
+  }
+  document.addEventListener('click', (e)=>{
+    if(e.target.closest('[data-rmd-report]')){ openReportProblem(); return; }
+    const f = e.target.closest('[data-rmd-fold]'); if(!f) return;
+    const v = rmdFolds(), k = f.dataset.rmdFold; v.d = dateKey(new Date()); v[k] = !v[k]; try{ localStorage.setItem(rmdFoldKey(), JSON.stringify(v)); }catch(err){}
+    renderReminders(); const b = $(`#rmdCrew [data-rmd-fold="${k}"]`); if(b) b.focus({ preventScroll:true });
+  });
   function renderAll(){
     renderFeedOff();
     renderHero();

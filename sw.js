@@ -5,7 +5,7 @@
    - On new install, wipes all older caches so no stale assets linger.
 */
 
-const CACHE_NAME = 'prodwise-v466';
+const CACHE_NAME = 'prodwise-v467';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   './js/readings.js',
   './js/prepcarry.js',
   './js/prepcard.js',
+  './js/reminders.js',
   './js/reportform.js',
   './js/farmkey.js',
   './js/notify.js',

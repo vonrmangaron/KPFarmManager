@@ -24,6 +24,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 <script src="../js/readings.js"></script>
 <script src="../js/prepcarry.js"></script>
 <script src="../js/prepcard.js"></script>
+<script src="../js/reminders.js"></script>
 <script src="../js/reportform.js"></script>
 <script src="../js/plumo-face.js"></script>
 <script src="guide2.js"></script>
@@ -4914,6 +4915,40 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   body.theme-dark .psg-left{ color:#FF9C8A; } body.theme-dark .psg-clear{ color:#6FD8C3; }
   .psg-foot .btn-app{ width:auto; height:44px; padding:0 18px; }
   .psg-foot .btn-app[disabled]{ opacity:.45; cursor:not-allowed; }
+  /* Daily reminders at the top of Routine, and Start again every new batch (2026-12-25) */
+  .rmd-box{ flex:none; margin:0 0 16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); overflow:hidden; }
+  .rmd-h{ min-height:64px; padding:8px 24px; display:flex; align-items:center; gap:16px; }
+  .rmd-t{ all:unset; box-sizing:border-box; flex:1; min-width:0; min-height:48px; display:flex; align-items:center; gap:12px; cursor:pointer; }
+  .rmd-t > svg{ width:20px; height:20px; flex:none; color:var(--muted); } .rmd-box.shut .rmd-t > svg{ transform:rotate(180deg); }
+  .rmd-t > span, .rmd-tx{ min-width:0; display:flex; flex-direction:column; } .rmd-t b{ font:700 18px/24px Sora,Inter,sans-serif; } .rmd-t span span, .rmd-tx span, .rmd-own span span{ font:500 14px/20px Inter,system-ui,sans-serif; color:var(--muted); }
+  .rmd-box .rmd-add{ width:auto; flex:none; min-height:44px; margin:0; padding:0 16px; display:inline-flex; align-items:center; gap:8px; white-space:nowrap; } .rmd-add svg{ width:18px; height:18px; }
+  .rmd-row{ padding:16px 24px; border-top:1px solid var(--line); display:flex; align-items:center; gap:16px; }
+  .rmd-ic{ flex:none; width:40px; height:40px; border-radius:12px; background:var(--surface-soft); display:grid; place-items:center; } .rmd-ic svg{ width:20px; height:20px; }
+  .rmd-tx{ flex:1; } .rmd-tx b{ font:700 16px/24px Inter,system-ui,sans-serif; overflow-wrap:anywhere; } .rmd-row.off .rmd-tx b{ color:var(--muted); }
+  .rmd-acts{ flex:none; display:flex; align-items:center; gap:12px; }
+  .rmd-mine{ all:unset; box-sizing:border-box; min-width:152px; min-height:44px; padding:0 16px; border:1px solid var(--line); border-radius:8px; background:var(--surface); font:700 14px/20px Inter,system-ui,sans-serif; text-align:center; white-space:nowrap; cursor:pointer; }
+  .rmd-mine:hover{ border-color:#D98B0B; } .rmd-mine.on{ background:#DFF3EA; border-color:#0F6B4F; color:#0F6B4F; }
+  body.theme-dark .rmd-mine.on{ background:#123A33; border-color:#7FDDB8; color:#7FDDB8; }
+  .rmd-sw{ all:unset; flex:none; width:48px; height:44px; display:flex; align-items:center; cursor:pointer; } .rmd-sw i{ box-sizing:border-box; width:48px; height:28px; border-radius:14px; background:#7E8B93; position:relative; transition:background-color .2s; }
+  .rmd-sw i::after{ content:''; position:absolute; top:4px; left:4px; width:20px; height:20px; border-radius:10px; background:#fff; transition:transform .2s; } .rmd-sw[aria-checked=true] i{ background:#1B7447; } .rmd-sw[aria-checked=true] i::after{ transform:translateX(20px); }
+  .rmd-pen{ all:unset; flex:none; width:44px; height:44px; border-radius:8px; display:grid; place-items:center; color:var(--muted); cursor:pointer; } .rmd-pen:hover{ background:var(--surface-soft); color:var(--ink); } .rmd-pen svg{ width:20px; height:20px; }
+  .rmd-t:focus-visible, .rmd-mine:focus-visible, .rmd-sw:focus-visible, .rmd-pen:focus-visible, .rmd-del:focus-visible, .rmd-foot button:focus-visible{ outline:2px solid #F0A21A; outline-offset:2px; }
+  @media (min-width:761px){ #mlogPage .mlog-main{ overflow-y:auto; } #mlogPage .rmd-box ~ .mlog-card{ flex:1 0 auto; min-height:280px; max-height:none; } }
+  #rmdModal .rmd-ed{ display:flex; flex-direction:column; gap:24px; padding:16px; overflow-y:auto; } .rmd-ed section{ display:flex; flex-direction:column; gap:8px; } .rmd-ed h3{ margin:0; font:700 14px/20px Inter,system-ui,sans-serif; color:var(--ink); }
+  #rmdModal textarea, #rmdModal input[type=number]{ box-sizing:border-box; margin:0; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); font:500 16px/24px Inter,system-ui,sans-serif; } #rmdModal textarea{ width:100%; resize:vertical; }
+  #rmdModal .rmd-num{ margin:0; display:flex; align-items:center; gap:12px; font:700 14px/20px Inter,system-ui,sans-serif; color:var(--ink); } #rmdModal .rmd-num[hidden]{ display:none; } #rmdModal .rmd-num input{ width:88px; height:48px; }
+  #rmdModal .et-chips button{ min-height:44px; }
+  #rmdModal .rmd-own{ margin:0; padding:12px 16px; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; gap:16px; cursor:pointer; } .rmd-own > span{ flex:1; display:flex; flex-direction:column; } .rmd-own b{ font:700 16px/24px Inter,system-ui,sans-serif; color:var(--ink); }
+  #rmdModal .rmd-own input{ -webkit-appearance:none; appearance:none; position:relative; box-sizing:border-box; flex:none; width:48px; height:28px; margin:0; border:0; border-radius:14px; background:#7E8B93; cursor:pointer; } #rmdModal .rmd-own input::after{ content:''; position:absolute; top:4px; left:4px; width:20px; height:20px; border-radius:10px; background:#fff; transition:transform .2s; }
+  #rmdModal .rmd-own input:checked{ background:#1B7447; } #rmdModal .rmd-own input:checked::after{ transform:translateX(20px); }
+  .rmd-del{ all:unset; align-self:flex-start; min-height:44px; display:inline-flex; align-items:center; font:700 14px/20px Inter,system-ui,sans-serif; color:var(--danger); cursor:pointer; } .rmd-del[hidden]{ display:none; }
+  .rmd-foot{ flex:none; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); display:flex; gap:8px; } #rmdModal .rmd-foot button{ margin:0; min-height:48px; } #rmdModal .rmd-foot .btn-app{ flex:1; width:auto; }
+  #rmdCancel{ all:unset; box-sizing:border-box; padding:0 16px; border:1px solid var(--line) !important; border-radius:8px; font:700 14px/20px Inter,system-ui,sans-serif; color:var(--ink); cursor:pointer; }
+  .et .rep-again{ margin-top:12px; padding:8px 0; border-top:1px solid var(--line); } .rep-again .et-rt{ flex:1; } .rep-again small{ display:block; font:500 13px/20px Inter,system-ui,sans-serif; color:var(--muted); } .rep-again.off .et-rt, .rep-again.off input{ opacity:.55; cursor:not-allowed; }
+  .rr-list{ display:flex; flex-direction:column; gap:8px; margin:0 0 12px; } .rr-h{ font:700 12px/16px Inter,system-ui,sans-serif; color:var(--muted); }
+  @media (max-width:760px){
+    .rmd-h{ padding:8px 16px; } .rmd-row{ padding:16px; flex-wrap:wrap; gap:12px; align-items:flex-start; } .rmd-tx{ flex:1 1 200px; } .rmd-acts{ flex:1 0 100%; justify-content:flex-end; } .rmd-mine{ flex:1; min-width:0; }
+  }
   /* Shed prep card (2026-12-23, look shared with the Crew app: js/prepcard.js): a dark band with the shed and the days to
      chicks, one block per job, the next jobs to tick on today's card, and who does it */
   body #calendarWrap .kanban-column .kcard.pk{ padding:0; gap:0; border:1px solid var(--pk-line); border-radius:16px; background:var(--pk-card); color:var(--pk-ink); overflow:hidden; box-shadow:0 1px 2px rgba(20,25,30,.06), 0 4px 16px rgba(20,25,30,.06); container-type:inline-size; }
@@ -5937,6 +5972,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
               <h4>Ends</h4>
               <div class="et-chips rep-chips" id="repEndChips"><button type="button" data-rep-end="date" class="on" title="Stop on the date you pick">On a date</button><button type="button" data-rep-end="batch" title="Keep going until the batch ends: its last shed cleaned out or closed in Production">When the batch ends</button></div>
               <div id="repUntilWrap"><label for="editTaskUntilInput">Last date</label><input type="date" id="editTaskUntilInput" title="The last date it can repeat on"></div>
+              <label class="et-row et-sw rep-again" id="repAgainRow" for="repAgainInput" title="The next batch gets this job by itself, from the same bird age"><span class="et-rt">Start again every new batch<small id="repAgainHint"></small></span><input type="checkbox" id="repAgainInput" role="switch"></label>
               <p class="rep-sum" id="repSummary"></p>
             </div>
             <p class="et-hint" id="etRepHint"></p>
@@ -6127,6 +6163,21 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     </div>
   </div>
   <div class="mlog-hist-body" id="mlogHistBody"></div>
+</div>
+
+<div class="form-modal" id="rmdModal" role="dialog" aria-labelledby="rmdModalTitle">
+  <div class="form-modal-head"><h2 id="rmdModalTitle">Edit reminder</h2><button type="button" id="rmdClose" aria-label="Close" title="Close">✕</button></div>
+  <div class="form-modal-body rmd-ed">
+    <section><h3>What to remind</h3><textarea id="rmdText" rows="3" maxlength="160" placeholder="e.g. Close the feed room door" aria-label="What to remind" title="The words the crew reads"></textarea></section>
+    <section><h3>When it shows</h3><div class="et-chips"><button type="button" data-rmd-show="walk" title="In the crew's mortality walk card">Mortality walk</button><button type="button" data-rmd-show="day" title="In its own card, for the whole day">All day</button></div></section>
+    <section><h3>Bird age</h3><label class="rmd-num">From day<input type="number" id="rmdFrom" min="0" max="80" inputmode="numeric" title="Bird age in days. Placement day is day 0."></label>
+      <div class="et-chips"><button type="button" data-rmd-end="batch" title="Stops when the last shed is cleaned out">Until the batch ends</button><button type="button" data-rmd-end="age" title="Stops after a bird age">Until a bird age</button></div>
+      <label class="rmd-num" id="rmdToRow" hidden>Until day<input type="number" id="rmdTo" min="0" max="80" inputmode="numeric" title="The last bird age it shows"></label></section>
+    <section><h3>Button for the crew</h3><div class="et-chips"><button type="button" data-rmd-btn="" title="Words only">None</button><button type="button" data-rmd-btn="report" title="Adds a button that opens the report form">Report a problem</button></div></section>
+    <label class="rmd-own" for="rmdOwn" title="Shows I'll do it today beside this reminder"><span><b>Manager can take it</b><span>Shows "I'll do it today" beside this reminder</span></span><input type="checkbox" id="rmdOwn" role="switch"></label>
+    <button type="button" class="rmd-del" id="rmdDelete" title="Delete this reminder. You can undo it.">Delete reminder</button>
+  </div>
+  <div class="rmd-foot"><button type="button" id="rmdCancel" title="Close without saving">Cancel</button><button type="button" class="btn-app" id="rmdSave" title="Save this reminder">Save</button></div>
 </div>
 
 <div class="form-modal" id="mlogTaskModal">
@@ -7648,7 +7699,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(r) baseTask.rep = r; else delete baseTask.rep;
     let count = 0;
     for(const cur of repeatDates(rule, baseTask.date, baseTask.date, untilDate).slice(0, 366)){
-      addTask(baseTask.name, baseTask.icon, cur, Object.assign({ seriesId, assignees: (baseTask.assignees || []).slice() }, r ? { id: seriesId + '_' + cur, rep: Object.assign({}, r) } : {}, baseTask.cat ? { cat: baseTask.cat } : {}, (baseTask.subs || []).length ? { subs: freshSubs(baseTask.subs) } : {}, rdMeta(baseTask)));
+      addTask(baseTask.name, baseTask.icon, cur, Object.assign({ seriesId, assignees: (baseTask.assignees || []).slice() }, r ? { id: seriesId + '_' + cur, rep: Object.assign({}, r) } : {}, baseTask.cat ? { cat: baseTask.cat } : {}, baseTask.notes ? { notes: baseTask.notes } : {}, baseTask.priority ? { priority: baseTask.priority } : {}, (baseTask.subs || []).length ? { subs: freshSubs(baseTask.subs) } : {}, rdMeta(baseTask)));
       count++;
     }
     if(count>0) addHistory('Recurring task created', `"${baseTask.name}" repeats ${(REPEAT_LABELS[rule]||rule).toLowerCase()} — ${count} occurrence(s) added through ${formatFull(untilDate)}`);
@@ -9935,9 +9986,11 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     });
     out.sort((a, b)=> a.sortKey.localeCompare(b.sortKey));
     $('#repeatCount').textContent = out.length || '';
-    $('#repeatSec').hidden = !out.length && !sbFindQ;
-    if(!out.length){ box.innerHTML = '<div class="empty-note">No repeating tasks.</div>'; return; }
-    box.innerHTML = out.map(r=>{
+    const rules = Object.values(repRules()).filter(r=> r && r.name && sbFindMatch(r.name));
+    $('#repeatSec').hidden = !out.length && !rules.length && !sbFindQ;
+    const rulesHtml = rules.length ? `<div class="rr-list"><div class="rr-h">Start again every new batch</div>${rules.map(r=> `<div class="rp-row rr-row"><b>${escapeHtml(r.name)}</b><span class="rp-sub">${escapeHtml(REPEAT_LABELS[r.rule] || '')} from day ${escapeHtml(String(r.age))} · last set for batch ${escapeHtml(r.batch)}</span><span class="rp-acts"><button type="button" data-rr-stop="${escapeHtmlAttr(r.id)}" title="Keep this batch's days, but don't add it to the next batch">Stop after this batch</button></span></div>`).join('')}</div>` : '';
+    if(!out.length){ box.innerHTML = rulesHtml || '<div class="empty-note">No repeating tasks.</div>'; return; }
+    box.innerHTML = rulesHtml + out.map(r=>{
       const when = r.late ? `<em class="rp-late">${r.late} late</em>` : `<em>${r.next.date === today ? 'Today' : escapeHtml(formatShort(r.next.date))}</em>`;
       const who = (r.next.assignees || []).join(', ') || 'nobody yet';
       return `<div class="rp-row"><button type="button" class="rp-main" data-rp-open="${escapeHtmlAttr(r.next.id)}" title="Open the next one">
@@ -9990,9 +10043,45 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const ends = ((b && b.sheds) || []).map(s=> s.closed || s.cleanout || s.placement).filter(Boolean).sort();
     return ends.length ? ends[ends.length - 1] : (b && b.end) || null;
   }
-  let repStart = 'date', repEnd = 'date';
+  let repStart = 'date', repEnd = 'date', repAgain = false;
   function repAgeVal(){ const n = parseInt($('#repAgeInput').value, 10); return Number.isFinite(n) && n >= 0 && n <= 80 ? n : null; }
-  function dateValFromAge(b){ const n = repAgeVal(); return b && b.start && n != null ? addDaysStr(b.start, n) : null; }
+  // The day of that bird age; when it has passed, the next day of the same pattern, so no days are added in the past
+  function repFirstDay(rule, base, today){ if(base >= today && !(rule === 'weekdays' && isWeekendKey(base))) return base; return repeatDates(rule, base, addDaysStr(base > today ? base : today, -1), addDaysStr(base > today ? base : today, 45))[0] || base; }
+  function repAgeBase(b){ const n = repAgeVal(); return b && b.start && n != null ? addDaysStr(b.start, n) : null; }
+  function dateValFromAge(b){ const d = repAgeBase(b); return d ? repFirstDay($('#editTaskRepeatSelect').value, d, dateKey(new Date())) : null; }
+  const repCanAgain = ()=> repStart === 'age' && repEnd === 'batch';
+  // ---------- Start again every new batch (2026-12-25) ----------
+  // The rule is kept in settings.repeatRules, because a finished batch's done tasks move to its archive. Once a newer
+  // batch has its first shed placed, its days are added (from today on). Task and step ids come from the rule and the
+  // batch, so two devices doing it at once make the same tasks.
+  function repRules(){ const r = settings.repeatRules; return r && typeof r === 'object' && !Array.isArray(r) ? r : {}; }
+  function repRuleOf(sid){ return sid ? Object.values(repRules()).find(r=> r && r.sid === sid) || null : null; }
+  function repRuleBody(t){ return JSON.parse(JSON.stringify({ name: t.name, icon: t.icon, assignees: t.assignees || [], notes: t.notes || undefined, priority: t.priority || undefined, cat: t.cat || undefined,
+    subs: (t.subs || []).length ? t.subs.map(x=> x.t) : undefined, rd: RD.has(t) ? RD.fresh(t.rd) : undefined, rdReq: t.rdReq || undefined })); }
+  function repSetRule(id, r){ const m = Object.assign({}, repRules()); if(r) m[id] = r; else delete m[id]; settings.repeatRules = m; }
+  function repKeepRule(t, rule, age, b){ const old = repRuleOf(t.seriesId), id = old ? old.id : t.seriesId; repSetRule(id, Object.assign({ id, sid: t.seriesId, rule, age, batch: String(b.number), start: b.start }, repRuleBody(t))); }
+  function repStartNewBatches(){
+    const today = dateKey(new Date()); let n = 0;
+    Object.values(repRules()).forEach(r=>{
+      if(!r || !r.id || !r.name) return;
+      const b = batches.filter(x=> x.start && x.start > r.start && x.start <= today && String(x.number) !== r.batch && (repBatchEnd(x) || '') > today).sort((a, c)=> c.start.localeCompare(a.start))[0];
+      if(!b) return;
+      const end = repBatchEnd(b), sid = r.id + '-' + b.number, first = repFirstDay(r.rule, addDaysStr(b.start, Number(r.age) || 0), today);
+      const days = first > end ? [] : [first, ...repeatDates(r.rule, first, first, end)];
+      days.forEach(d=>{
+        const id = sid + '_' + d; if(tasks.some(t=> t.id === id)) return;
+        const meta = { id, seriesId: sid, assignees: (r.assignees || []).slice(), rep: { batch: String(b.number), age: Number(r.age) || 0, rule: r.rule, to: end } };
+        ['notes', 'priority', 'cat'].forEach(k=>{ if(r[k]) meta[k] = r[k]; });
+        if((r.subs || []).length) meta.subs = r.subs.map((x, i)=> ({ id: id + '_s' + i, t: x }));
+        if((r.rd || []).length){ meta.rd = r.rd.map((x, i)=> Object.assign({}, x, { id: id + '_r' + i })); if(r.rdReq) meta.rdReq = true; }
+        addTask(r.name, r.icon, d, meta);
+      });
+      repSetRule(r.id, Object.assign({}, r, { sid, batch: String(b.number), start: b.start }));
+      addHistory('Repeat started again', `"${r.name}" — batch ${b.number}: ${days.length} day${days.length === 1 ? '' : 's'} added, ${(REPEAT_LABELS[r.rule] || '').toLowerCase()} from day ${r.age}`);
+      n++;
+    });
+    return n;
+  }
   // ── The task window: what its buttons and closed rows show, read from the form's own fields ──
   const etScroller = el=>{ const b = $('#editTaskModal .et-body'); return b.scrollHeight > b.clientHeight + 1 && getComputedStyle(b).overflowY === 'auto' ? b : (el.closest('.et-side, .et-main') || b); };
   function etNoteFit(){ const n = $('#editTaskNotesInput'); n.style.height = 'auto'; n.style.height = Math.min(320, n.scrollHeight + 2) + 'px'; }
@@ -10006,7 +10095,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const none = $('#etFreq [data-et-rep="none"]'); none.textContent = ser ? 'No change' : 'Never'; none.title = ser ? 'Leave its days as they are' : 'Does not repeat';
     mark('[data-et-rep]', b=> b.dataset.etRep === rule);
     $('#etRepVal').textContent = rule !== 'none' ? REPEAT_LABELS[rule] : ser ? repeatRuleFor(t) : 'Never';
-    $('#etRepHint').textContent = rule !== 'none' ? 'Each day becomes its own task, so you can still change or delete one later.' : ser ? 'This task already repeats. To add more days, use Extend in Repeating tasks.' : '';
+    $('#etRepHint').textContent = rule !== 'none' ? 'Each day becomes its own task, so you can still change or delete one later.' : ser ? 'This task already repeats. To add more days, use Extend in Repeating tasks.' + (repRuleOf(t.seriesId) ? ' It starts again every new batch.' : '') : '';
     const names = editingReads.map(r=> String(r.n || '').trim()).filter(Boolean);
     $('#etRdVal').textContent = names.length ? names.join(', ') : 'None';
     const all = $('#editTaskApplySeriesInput').checked; mark('[data-et-scope]', b=> !!b.dataset.etScope === all);
@@ -10028,6 +10117,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     BODY.querySelectorAll('#repEndChips [data-rep-end]').forEach(x=>{ x.classList.toggle('on', x.dataset.repEnd === repEnd); x.disabled = x.dataset.repEnd === 'batch' && !b; });
     $('#repAgeRow').hidden = repStart !== 'age';
     $('#repUntilWrap').hidden = repEnd === 'batch';
+    { const c = repCanAgain(), i = $('#repAgainInput'); i.disabled = !c; $('#repAgainRow').classList.toggle('off', !c); i.checked = c && repAgain;
+      $('#repAgainHint').textContent = c ? 'The next batch gets this job by itself' : 'Needs At bird age and When the batch ends'; }
     sum.classList.remove('warn');
     if(!on){ sum.textContent = ''; return; }
     if(!b){ sum.textContent = 'Bird age and batch end need a batch with sheds set up in Production.'; return; }
@@ -10035,9 +10126,10 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const start = $('#editTaskDateInput').value, until = repEnd === 'batch' ? repBatchEnd(b) : $('#editTaskUntilInput').value;
     const rule = REPEAT_LABELS[$('#editTaskRepeatSelect').value] || 'Repeats';
     if(!start){ sum.textContent = 'Pick the first date above.'; return; }
-    const from = repStart === 'age' ? `from day ${repAgeVal()} (${formatShort(start)})` : `from ${formatShort(start)}`;
+    const base = repStart === 'age' ? repAgeBase(b) : null;
+    const from = base ? `from day ${repAgeVal()} (${formatShort(base)})${start !== base ? ', next on ' + formatShort(start) + ',' : ''}` : `from ${formatShort(start)}`;
     const to = repEnd === 'batch' ? `until batch ${b.number} ends (${formatShort(until)} for now)` : (until ? `until ${formatShort(until)}` : '');
-    sum.textContent = `${rule} ${from} ${to}.`.replace(/\s+\./, '.');
+    sum.textContent = `${rule} ${from} ${to}.`.replace(/\s+\./, '.') + (repCanAgain() && repAgain ? ' It starts again when the next batch is placed.' : '');
     if(until && until <= start){ sum.classList.add('warn'); sum.textContent = repEnd === 'batch' ? `Day ${repAgeVal()} (${formatShort(start)}) is after batch ${b.number} ends (${formatShort(until)}).` : 'The end date is before the first date.'; }
   }
   // A series that ends with its batch keeps rep:{ batch, rule, to } on every day. When Production moves
@@ -10073,8 +10165,11 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       if(n) addHistory('Repeat follows the batch', `"${first.name}" — batch ${b.number} now ends ${formatFull(end)}: ${n > 0 ? n + ' day' + (n === 1 ? '' : 's') + ' added' : (-n) + ' open day' + (n === -1 ? '' : 's') + ' taken off'}`);
       changed++;
     });
-    return changed;
+    return changed + repStartNewBatches();
   }
+  document.addEventListener('click', (e)=>{ const b = e.target.closest && e.target.closest('[data-rr-stop]'); if(!b) return;
+    const r = repRules()[b.dataset.rrStop]; if(!r) return; const snap = captureUndo(); repSetRule(r.id, null);
+    addHistory('Repeat stopped', `"${r.name}" won't start again with the next batch`); offerUndo(`"${r.name}" won't start again with the next batch`, snap); persist(); renderAll(); });
   document.addEventListener('click', (e)=>{ const b = e.target.closest && e.target.closest('[data-rp-extend]'); if(!b) return;
     const g = repeatSeriesMap().get(b.dataset.rpExtend); if(!g) return; const last = g[g.length - 1].date, sid = b.dataset.rpExtend;
     const nb = batches.filter(x=> x.end && x.end > last).sort((a, c)=> c.end.localeCompare(a.end))[0];
@@ -12099,7 +12194,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   // synced in from another phone since stays.
   let undoState = null, undoTimer = null, undoStack = [];
   const UNDO_KEEP_MS = 30 * 60000, UNDO_MAX = 30, UNDO_TOAST_MS = 15000;
-  function captureUndo(){ return cloneData({ tasks, batches, events, frequentTemplates, maintenance }); }
+  function captureUndo(){ return cloneData({ tasks, batches, events, frequentTemplates, maintenance, extra: undoExtra() }); }
+  const undoExtra = ()=> ({ repeatRules: settings.repeatRules || {}, reminders: PWReminders.map(settings) });
   function undoFresh(){ const now = Date.now(); undoStack = undoStack.filter(x=> now - x.at < UNDO_KEEP_MS); undoState = undoStack[undoStack.length - 1] || null; return undoState; }
   function hideUndoToast(){
     const el = $('#undoToast');
@@ -12137,6 +12233,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const byId = x=> x.id;
     tasks = back('tasks', byId); batches = back('batches', b=> b.number); events = back('events', byId); frequentTemplates = back('frequentTemplates', byId);
     if(Array.isArray(s.maintenance)) maintenance = back('maintenance', byId);
+    if(s.extra && after && after.extra) ['repeatRules', 'reminders'].forEach(k=>{ if(!FarmSync.same(s.extra[k], after.extra[k])) settings[k] = cloneData(FarmSync.merge3(after.extra[k], s.extra[k], undoExtra()[k], { removeWins:true })); });
     // Deleting a linked task cleared its report's link — put it back.
     let relinked = false;
     tasks.forEach(t=>{
@@ -12669,7 +12766,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     $('#editTaskDateInput').value = t.date || '';
     $('#editTaskRepeatSelect').value = 'none';
     $('#editTaskUntilRow').style.display = 'none';
-    repStart = 'date'; repEnd = 'date'; $('#repAgeInput').value = '21';
+    repStart = 'date'; repEnd = 'date'; repAgain = false; $('#repAgeInput').value = '21';
     const base = t.date || dateKey(new Date());
     $('#editTaskUntilInput').value = addDaysStr(base, 56);
     repRefresh();
@@ -12698,7 +12795,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     $('#editTaskDateInput').value = prefillDate || '';
     $('#editTaskRepeatSelect').value = 'none';
     $('#editTaskUntilRow').style.display = 'none';
-    repStart = 'date'; repEnd = 'date'; $('#repAgeInput').value = '21';
+    repStart = 'date'; repEnd = 'date'; repAgain = false; $('#repAgeInput').value = '21';
     const base = prefillDate || dateKey(new Date());
     $('#editTaskUntilInput').value = addDaysStr(base, 56);
     repRefresh();
@@ -14885,7 +14982,63 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     $('#mlogPage').classList.remove('open');
   }
 
-  function renderMlog(opts){ return keepScroll(()=> renderMlogNow(opts)); }
+  function renderMlog(opts){ return keepScroll(()=>{ renderMlogNow(opts); rmdMount(); }); }
+  // ---------- Daily reminders (2026-12-25, js/reminders.js): the list at the top of Routine ----------
+  let rmdEdit = null;   // the reminder open in its window: { id (new: null), show, end, btn }
+  let rmdShut = false; try{ rmdShut = localStorage.getItem('cw-rmd-shut') === '1'; }catch(e){}
+  function rmdSave(id, r, action, detail){ const m = cloneData(PWReminders.map(settings)); if(r) m[id] = r; else delete m[id]; settings.reminders = m; addHistory(action, detail); persist(); renderMlog(); }
+  function rmdMount(){
+    if(!mlogIsOpen() || mlogMode === 'prep') return;
+    const main = $('#mlogMain'), P = PWReminders, today = dateKey(new Date()), a = P.ages(batches, today), all = P.list(settings), n = all.filter(r=> r.on !== false && P.inAge(r, a)).length;
+    const say = !a.length ? 'The crew sees none: no birds on the farm today' : n ? `The crew sees ${n} reminder${n === 1 ? '' : 's'} today` : 'The crew sees none today';
+    const add = `<button type="button" class="btn-app rmd-add" data-rmd-edit="" title="Add a daily reminder for the crew">${P.IC.plus}Add reminder</button>`;
+    const row = r=>{ const on = r.on !== false, mine = r.own && r.mine === today, tx = escapeHtml(r.t);
+      const sub = !on ? 'Off. The crew does not see it.' : `${r.show === 'day' ? 'All day' : 'Mortality walk'}, from day ${Number(r.from) || 0} until ${r.to == null || r.to === '' ? 'the batch ends' : 'day ' + r.to}${r.btn === 'report' ? ', with a Report button' : ''}`;
+      return `<div class="rmd-row${on ? '' : ' off'}"><span class="rmd-ic">${P.icon(r)}</span><span class="rmd-tx"><b>${tx}</b><span>${escapeHtml(sub)}</span></span>
+        <span class="rmd-acts">${on && r.own ? `<button type="button" class="rmd-mine${mine ? ' on' : ''}" data-rmd-mine="${escapeHtmlAttr(r.id)}" aria-pressed="${mine}" title="${mine ? 'Give it back to the crew for today' : "Tells the crew you are doing this one today. Tomorrow it is theirs again."}">${mine ? 'You have it today' : "I'll do it today"}</button>` : ''}
+        <button type="button" class="rmd-sw" role="switch" aria-checked="${on}" data-rmd-on="${escapeHtmlAttr(r.id)}" aria-label="Show to the crew: ${escapeHtmlAttr(r.t)}" title="${on ? 'Turn off: the crew stops seeing it' : 'Turn on: the crew sees it'}"><i></i></button>
+        <button type="button" class="rmd-pen" data-rmd-edit="${escapeHtmlAttr(r.id)}" aria-label="Edit: ${escapeHtmlAttr(r.t)}" title="Edit this reminder">${P.IC.pen}</button></span></div>`; };
+    let el = main.querySelector('.rmd-box'); if(el) el.remove();
+    el = document.createElement('section'); el.className = 'rmd-box' + (rmdShut ? ' shut' : ''); el.setAttribute('aria-label', 'Daily reminders');
+    el.innerHTML = `<div class="rmd-h"><button type="button" class="rmd-t" data-rmd-shut aria-expanded="${!rmdShut}" title="${rmdShut ? 'Show the reminders' : 'Fold the reminders'}">${P.IC.fold}<span><b>Daily reminders</b><span>${say}</span></span></button>${rmdShut ? '' : add}</div>${rmdShut ? '' : all.map(row).join('')}`;
+    main.prepend(el);
+  }
+  function rmdDraw(){
+    const q = s=> $('#rmdModal').querySelectorAll(s), mark = (s, on)=> q(s).forEach(b=>{ const y = on(b); b.classList.toggle('on', y); b.setAttribute('aria-pressed', String(y)); });
+    mark('[data-rmd-show]', b=> b.dataset.rmdShow === rmdEdit.show); mark('[data-rmd-end]', b=> b.dataset.rmdEnd === rmdEdit.end); mark('[data-rmd-btn]', b=> b.dataset.rmdBtn === rmdEdit.btn);
+    $('#rmdToRow').hidden = rmdEdit.end !== 'age';
+  }
+  function rmdOpen(id){
+    const r = id ? PWReminders.list(settings).find(x=> x.id === id) : null; if(id && !r) return;
+    rmdEdit = { id: r ? r.id : null, show: r && r.show === 'day' ? 'day' : 'walk', end: r && r.to != null && r.to !== '' ? 'age' : 'batch', btn: r && r.btn === 'report' ? 'report' : '' };
+    $('#rmdModalTitle').textContent = r ? 'Edit reminder' : 'New reminder'; $('#rmdText').value = r ? r.t : '';
+    $('#rmdFrom').value = r ? Number(r.from) || 0 : 0; $('#rmdTo').value = rmdEdit.end === 'age' ? r.to : 14; $('#rmdOwn').checked = !!(r && r.own); $('#rmdDelete').hidden = !r;
+    rmdDraw(); openDrawer('#rmdModal'); if(!r) setTimeout(()=> $('#rmdText').focus(), 200);
+  }
+  function rmdSaveWindow(){
+    const tx = $('#rmdText').value.trim().replace(/\s+/g, ' '), age = s=>{ const v = $(s).value.trim(), n = Number(v); return v !== '' && Number.isInteger(n) && n >= 0 && n <= 80 ? n : null; };
+    if(!tx){ showToast('Type what to remind the crew about.', true); return; }
+    const from = age('#rmdFrom'), to = rmdEdit.end === 'age' ? age('#rmdTo') : null;
+    if(from == null || (rmdEdit.end === 'age' && to == null)){ showToast('Type a bird age from 0 to 80.', true); return; }
+    if(to != null && to < from){ showToast('The last bird age is before the first one.', true); return; }
+    const all = PWReminders.list(settings), old = all.find(x=> x.id === rmdEdit.id), id = old ? old.id : uid(), own = $('#rmdOwn').checked;
+    const r = { n: old ? old.n || 0 : Math.max(0, ...all.map(x=> x.n || 0)) + 1, t: tx, on: old ? old.on !== false : true, show: rmdEdit.show, from, to, btn: rmdEdit.btn, own, mine: old && own ? old.mine || '' : '' };
+    closeOverlays(); rmdSave(id, r, old ? 'Reminder changed' : 'Reminder added', `"${tx}"`); showToast(old ? 'Reminder saved.' : 'Reminder added.');
+  }
+  document.addEventListener('click', (e)=>{
+    const c = e.target.closest && e.target.closest('[data-rmd-edit],[data-rmd-on],[data-rmd-mine],[data-rmd-shut],[data-rmd-show],[data-rmd-end],[data-rmd-btn]'); if(!c || !BODY.contains(c)) return;
+    const d = c.dataset;
+    if('rmdEdit' in d){ rmdOpen(d.rmdEdit || null); return; }
+    if('rmdShut' in d){ rmdShut = !rmdShut; try{ localStorage.setItem('cw-rmd-shut', rmdShut ? '1' : '0'); }catch(err){} rmdMount(); const b = $('#mlogMain [data-rmd-shut]'); if(b) b.focus({ preventScroll:true }); return; }
+    if('rmdShow' in d || 'rmdEnd' in d || 'rmdBtn' in d){ if('rmdShow' in d) rmdEdit.show = d.rmdShow; else if('rmdEnd' in d) rmdEdit.end = d.rmdEnd; else rmdEdit.btn = d.rmdBtn; rmdDraw(); return; }
+    const id = d.rmdOn || d.rmdMine, m = PWReminders.map(settings)[id]; if(!m) return; const today = dateKey(new Date());
+    if(d.rmdOn){ const on = m.on === false; rmdSave(id, Object.assign({}, m, { on }), on ? 'Reminder turned on' : 'Reminder turned off', `"${m.t}"`); }
+    else { const mine = m.mine !== today; rmdSave(id, Object.assign({}, m, { mine: mine ? today : '' }), mine ? 'Reminder taken by the manager today' : 'Reminder given back to the crew', `"${m.t}"`); }
+    const b = [...BODY.querySelectorAll(d.rmdOn ? '[data-rmd-on]' : '[data-rmd-mine]')].find(x=> (x.dataset.rmdOn || x.dataset.rmdMine) === id); if(b) b.focus({ preventScroll:true });
+  });
+  $('#rmdSave').addEventListener('click', rmdSaveWindow);
+  $('#rmdCancel').addEventListener('click', closeOverlays); $('#rmdClose').addEventListener('click', closeOverlays);
+  $('#rmdDelete').addEventListener('click', ()=>{ const id = rmdEdit && rmdEdit.id, r = id && PWReminders.map(settings)[id]; if(!r) return; const snap = captureUndo(); closeOverlays(); rmdSave(id, null, 'Reminder deleted', `"${r.t}"`); offerUndo('Reminder deleted', snap); });
   function renderMlogNow(opts){
     if(!mlogIsOpen()) return;
     syncPrepChrome();
@@ -15659,6 +15812,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     BODY.classList.remove('mt-open');
     $('#mlogHistDrawer').classList.remove('open');
     $('#mlogTaskModal').classList.remove('open');
+    $('#rmdModal').classList.remove('open');
     $('#cwSettingsDrawer').classList.remove('open');
     $('#dayModal').classList.remove('open');
     $('#taskDetailModal').classList.remove('open');
@@ -16977,6 +17131,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   $('#repStartChips').addEventListener('click', (e)=>{ const b = e.target.closest('[data-rep-start]'); if(!b || b.disabled) return; repStart = b.dataset.repStart; repRefresh(); });
   $('#repEndChips').addEventListener('click', (e)=>{ const b = e.target.closest('[data-rep-end]'); if(!b || b.disabled) return; repEnd = b.dataset.repEnd; repRefresh(); });
   $('#repAgeInput').addEventListener('input', repRefresh);
+  $('#repAgainInput').addEventListener('change', (e)=>{ repAgain = e.target.checked; repRefresh(); });
   $('#editTaskDateInput').addEventListener('input', ()=>{ if(repStart === 'age'){ repStart = 'date'; } repRefresh(); });
   $('#editTaskUntilInput').addEventListener('input', repRefresh);
   $('#editTaskNameInput').addEventListener('input', ()=> updateCharCount($('#editTaskNameInput'), $('#editTaskNameCharCount')));
@@ -17056,11 +17211,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if($('#editTaskRepeatSelect').value !== 'none' && repStart === 'age'){ const rb = repBatch(), d = rb && dateValFromAge(rb); if(d) $('#editTaskDateInput').value = d; }
     const dateVal = $('#editTaskDateInput').value || null;
     const repeatRule = $('#editTaskRepeatSelect').value;
-    let untilDate = $('#editTaskUntilInput').value || null, rep = null;
+    let untilDate = $('#editTaskUntilInput').value || null, rep = null, again = null;
     if(repeatRule !== 'none' && (repStart === 'age' || repEnd === 'batch')){
       const rb = repBatch(); if(!rb){ showToast('No batch with sheds set up yet — set up sheds in Production first.', true); return; }
       if(repStart === 'age' && !dateValFromAge(rb)){ showToast('Enter the bird age to start at.', true); return; }
       if(repEnd === 'batch'){ untilDate = repBatchEnd(rb); rep = { batch: String(rb.number) }; if(repStart === 'age') rep.age = repAgeVal(); }
+      again = repCanAgain() && repAgain ? rb : null;
     }
     const notes = $('#editTaskNotesInput').value.trim();
     const priority = $('#editTaskPriorityInput').checked ? 'high' : null;
@@ -17095,6 +17251,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       let count = 0;
       if(repeatRule!=='none' && dateVal && untilDate && untilDate>dateVal){
         count = generateRecurrence(newTask, repeatRule, untilDate, rep);
+        if(again) repKeepRule(newTask, repeatRule, rep.age, again);
       }
       persist(); renderAll();
       closeOverlays();
@@ -17120,6 +17277,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
           if(req) sib.rdReq = true; else delete sib.rdReq; }); }
       if(applyToSeries && et.seriesId) tasks.forEach(sib=>{ if(sib.id !== et.id && sib.seriesId === et.seriesId && sib.date && et.date && sib.date >= et.date && sib.status !== 'done'){ if(subsNow.length) sib.subs = freshSubs(subsNow); else delete sib.subs; } }); } }
     const count = editTask(editingTaskId, name, dateVal, repeatRule, untilDate, assignees, notes, priority, applyToSeries, cat, rep);
+    { const et = tasks.find(x=> x.id === editingTaskId), r = et && repRuleOf(et.seriesId);
+      if(et && again) { repKeepRule(et, repeatRule, rep.age, again); persist(); renderAll(); }
+      else if(r && applyToSeries){ const { name:_n, icon:_i, assignees:_a, notes:_o, priority:_p, cat:_c, subs:_s, rd:_r, rdReq:_q, ...keep } = r; repSetRule(r.id, Object.assign(keep, repRuleBody(et))); persist(); } }
     closeOverlays();
     showToast(count>0 ? `Task updated — ${count} more occurrence(s) added.` : (applyToSeries ? 'Task updated — applied to future occurrences too.' : 'Task updated.'));
   });
@@ -17154,12 +17314,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       ? tasks.filter(x=> x.seriesId===target.seriesId && x.date && x.date >= target.date)
       : [target];
     const count = toDelete.length;
-    const undoSnap = captureUndo();
+    const undoSnap = captureUndo(), rr = target.date ? repRuleOf(target.seriesId) : null; if(rr) repSetRule(rr.id, null);
     tasks = tasks.filter(x=> !toDelete.includes(x));
     reopenReportsWithoutTask();
     addHistory('Removed', `${count} occurrence(s) of "${target.name}" deleted from series`);
     persist(); renderAll();
-    offerUndo(`${count} occurrence(s) deleted`, undoSnap);
+    offerUndo(`${count} occurrence(s) deleted${rr ? ", and it won't start again next batch" : ''}`, undoSnap);
   });
   $('#closeOverdueModal').addEventListener('click', closeOverlays);
   $('#moveOverdueToTodayBtn').addEventListener('click', ()=>{

@@ -12,7 +12,7 @@
 // can't be loaded, Tasks opens in the frame as before.
 const CW_INLINE_KEY='pw-tasks-inline',CW_INLINE_DEFAULT=true;
 // Scripts both apps load: ProdWise has them already
-const CW_SHARED_JS=/\/js\/(core|farmsync|taskstore|readings|reportform|farmkey|notify|plumo-face)\.js(\?|$)/;
+const CW_SHARED_JS=/\/js\/(core|farmsync|taskstore|readings|reminders|reportform|farmkey|notify|plumo-face)\.js(\?|$)/;
 // Style sheets made by shared scripts: they belong to both apps
 const CW_SHARED_CSS=['plumoFaceCss','plumoMovesCss','fkCss','rdCss','pkCss','rfCss'];   // rdCss: task readings (js/readings.js), 2026-12-14
 let cwInline=null,cwInlineFailed=false;
@@ -153,7 +153,7 @@ document.addEventListener('scroll',()=>{if(cwSlotOn)cwSlotPlace();},true);
 (function(){
   const st=document.createElement('style');st.id='cwHostCss';
   st.textContent=`#cwRoot{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);bottom:max(0px,calc(env(safe-area-inset-bottom,0px) - 14px));height:calc(100% - env(safe-area-inset-top,0px) - max(0px,calc(env(safe-area-inset-bottom,0px) - 14px)));z-index:5000;visibility:hidden;content-visibility:hidden;pointer-events:none;container:cwroot/size;contain:size layout style;overflow-x:hidden;overflow-y:auto;isolation:isolate;outline:none}
-#cwRoot:has(>.form-modal.open){overflow-y:hidden}
+#cwRoot:has(>.form-modal.open,>.mlog-page.open,>.reports-modal.open,>.history-drawer.open:not(.settings-drawer)){overflow-y:hidden}
 #cwRoot #bottomNav{padding-bottom:0}
 @media (max-width:760px){html.has-home-bar body #cwRoot .shell{padding-bottom:64px}}
 body.pw-in-tasks #cwRoot{visibility:visible;content-visibility:visible;pointer-events:auto}
@@ -167,8 +167,11 @@ body.pw-tasks-slot .st2-slot-wait{visibility:hidden}`;
 // Tasks' windows open where you are looking (2026-12-23). #cwRoot is what scrolls, and its layout containment makes fixed
 // windows scroll with it: opened with the page a little way down, a window sat that much too high (its title cut off on a
 // phone). An opening window is moved down by the same amount, and the page behind stays still while one is open (cwHostCss).
+// 2026-12-25: full pages too (Routine, Prep, Maintenance, History): opened from a planner scrolled down they sat off the top.
+// Not Settings: ProdWise draws that one in its own page (#stTasksSlot).
+const CW_IN_VIEW='.form-modal,#scrim,.mlog-page,.reports-modal,.history-drawer:not(.settings-drawer)';
 function cwWindowsInView(root){
-  new MutationObserver(list=>{for(const m of list){const e=m.target;if(!e.classList||!(e.classList.contains('form-modal')||e.id==='scrim'))continue;
+  new MutationObserver(list=>{for(const m of list){const e=m.target;if(e.parentNode!==root||!e.matches(CW_IN_VIEW))continue;
     const on=e.classList.contains(e.id==='scrim'?'show':'open');if(on===!!e._cwOn)continue;e._cwOn=on;
     if(on){const y=root.scrollTop;e.style.translate=y?`0 ${y}px`:'';}
     else setTimeout(()=>{if(!e._cwOn)e.style.translate='';},400);}
