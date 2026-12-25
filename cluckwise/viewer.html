@@ -1040,11 +1040,19 @@
   .fo-sheds{display:flex;gap:6px;flex-wrap:wrap}
   .fo-sheds span{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:9px;padding:5px 10px;font:800 13px Inter,sans-serif}
   /* Daily reminders (2026-12-25, js/reminders.js) */
-  .rmd-card{ margin:0 0 16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); overflow:hidden; box-shadow:var(--shadow-sm); }
-  .rmd-h{ all:unset; box-sizing:border-box; width:100%; min-height:52px; padding:0 16px; display:flex; align-items:center; gap:8px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .rmd-h h2{ flex:1; margin:0; font:700 16px/24px Inter,system-ui,sans-serif; } .rmd-h svg{ width:20px; height:20px; color:var(--muted); }
-  .rmd-card.shut .rmd-h svg{ transform:rotate(180deg); }
-  .rmd-h:focus-visible,.rmd-rep:focus-visible{ outline:2px solid #F0A21A; outline-offset:-2px; }
+  .rmd-top{ all:unset; position:relative; flex:none; width:40px; height:40px; border-radius:12px; background:#F0A21A; color:#16191B; display:grid; place-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent; } .rmd-top[hidden]{ display:none; } .rmd-top svg{ width:24px; height:24px; }
+  .rmd-top::after{ content:''; position:absolute; inset:-4px; } .rmd-top b{ position:absolute; top:-6px; right:-6px; box-sizing:border-box; min-width:20px; height:20px; padding:0 4px; border-radius:10px; border:2px solid var(--surface); background:#16191B; color:#fff; font:700 12px/16px Inter,system-ui,sans-serif; text-align:center; }
+  .rmd-pop{ position:fixed; inset:0; z-index:900; box-sizing:border-box; padding:16px; display:grid; place-items:center; background:rgba(10,16,28,.56); } .rmd-pop[hidden]{ display:none; }
+  .rmd-dlg{ box-sizing:border-box; width:100%; max-width:400px; max-height:100%; display:flex; flex-direction:column; border-radius:16px; background:var(--surface); color:var(--ink); overflow:hidden; box-shadow:0 16px 48px rgba(10,16,28,.32); }
+  .rmd-dlg:focus{ outline:none; }
+  .rmd-hd{ flex:none; padding:16px; background:#F0A21A; color:#16191B; display:flex; align-items:center; gap:12px; } .rmd-hd svg{ width:28px; height:28px; flex:none; } .rmd-hd h2{ margin:0; font:700 20px/28px Sora,Inter,sans-serif; color:inherit; }
+  .rmd-bd{ overflow-y:auto; min-height:0; } .rmd-bd h3{ margin:0 16px; padding:16px 0 0; border-top:1px solid var(--line); font:700 14px/20px Inter,system-ui,sans-serif; color:var(--muted); } .rmd-hd + .rmd-bd > .rmd-row:first-child, .rmd-bd h3 + .rmd-row{ border-top:0; }
+  .rmd-ok{ all:unset; box-sizing:border-box; flex:none; margin:8px 16px 16px; min-height:48px; border-radius:8px; background:#F0A21A; color:#16191B; font:700 16px/24px Inter,system-ui,sans-serif; display:grid; place-items:center; cursor:pointer; }
+  .rmd-dlg.shake{ animation:rmdShake .6s ease-in-out .3s 2; } .rmd-top.nudge{ animation:rmdNudge .5s ease-out 1; }
+  @keyframes rmdShake{ 0%,100%{ transform:none; } 15%,55%{ transform:translateX(-8px) rotate(-1deg); } 35%,75%{ transform:translateX(8px) rotate(1deg); } 90%{ transform:translateX(-4px); } }
+  @keyframes rmdNudge{ 0%{ transform:scale(1.5); } 100%{ transform:none; } }
+  @media (prefers-reduced-motion:reduce){ .rmd-dlg.shake, .rmd-top.nudge{ animation:none; } }
+  .rmd-top:focus-visible, .rmd-ok:focus-visible, .rmd-rep:focus-visible{ outline:3px solid #1F5FBF; outline-offset:2px; }
   .rmd-row{ display:flex; gap:12px; margin:0 16px; padding:16px 0; border-top:1px solid var(--line); }
   .rmd-ic{ flex:none; width:40px; height:40px; border-radius:12px; background:var(--surface-soft); display:grid; place-items:center; } .rmd-ic svg{ width:20px; height:20px; }
   .rmd-row > div{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
@@ -1096,6 +1104,7 @@
   <button class="btn-secondary" id="openSettingsFromErrorBtn" style="max-width:220px;">Open Settings</button>
 </div>
 
+<div class="rmd-pop" id="rmdPop" hidden></div>
 <div class="join-overlay" id="joinOverlay" role="dialog" aria-modal="true" aria-labelledby="joinTitle">
   <div class="join-card">
     <img class="join-logo" src="icons/icon-192.png" alt="">
@@ -1135,6 +1144,7 @@
     <div class="brand-text"><span class="name">ProdWise</span><span class="accent"> Crew</span></div>
   </div>
   <div class="header-actions">
+    <button class="rmd-top" id="rmdTop" type="button" hidden></button>
     <button class="sync-status local" id="syncIndicator" type="button" aria-label="Sync status"><span class="sync-dot"></span><span class="sync-count" id="syncCount"></span><span class="sync-label" id="syncLabel"></span><span class="sync-short" id="syncShort"></span></button>
     <button class="icon-btn" id="overdueBtn" title="Overdue tasks" aria-label="Overdue tasks">🔔<span class="notif-badge hidden" id="overdueBadge">0</span></button>
     <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings" hidden>⚙</button>
@@ -1169,7 +1179,6 @@
   <div class="wide-grid">
     <div>
       <div class="nt-card" id="ntCard" hidden></div>
-      <div id="rmdCrew"></div>
       <div class="agenda-filter" id="agendaFilterBar"></div>
       <div id="taskListSection"></div>
     </div>
@@ -1551,10 +1560,10 @@
   Object.assign(TRANSLATIONS.es, {"navGuide": "Guía", "issTitle": "Problemas", "issMine": "Míos", "issAll": "Toda la granja", "issOpenN": "{n} abiertos", "issNone": "No hay problemas abiertos", "issNoneMine": "Aún no has enviado reportes.", "issOpen": "Abierto", "issProgress": "En curso", "issResolved": "Resuelto", "issFixed": "Solución"});
   Object.assign(TRANSLATIONS.tl, {"navGuide": "Gabay", "issTitle": "Mga isyu", "issMine": "Akin", "issAll": "Buong bukid", "issOpenN": "{n} bukas", "issNone": "Walang bukas na isyu", "issNoneMine": "Wala ka pang naipadalang report.", "issOpen": "Bukas", "issProgress": "Inaayos", "issResolved": "Naayos na", "issFixed": "Ginawa"});
   Object.assign(TRANSLATIONS.id, {"navGuide": "Panduan", "issTitle": "Masalah", "issMine": "Milik saya", "issAll": "Seluruh kandang", "issOpenN": "{n} terbuka", "issNone": "Tidak ada masalah terbuka", "issNoneMine": "Anda belum mengirim laporan.", "issOpen": "Terbuka", "issProgress": "Dikerjakan", "issResolved": "Selesai", "issFixed": "Perbaikan"});
-  Object.assign(TRANSLATIONS.en, {"rmWalk": "On your mortality walk", "rmDay": "Remember today", "rmReport": "Report", "rmMine": "The manager is doing this today", "rmHide": "Hide until tomorrow", "rmShow": "Show the reminders"});
-  Object.assign(TRANSLATIONS.es, {"rmWalk": "En tu recorrido de mortalidad", "rmDay": "Recuerda hoy", "rmReport": "Reportar", "rmMine": "El encargado lo hace hoy", "rmHide": "Ocultar hasta mañana", "rmShow": "Mostrar los recordatorios"});
-  Object.assign(TRANSLATIONS.tl, {"rmWalk": "Sa pag-ikot mo para sa morts", "rmDay": "Tandaan ngayon", "rmReport": "I-report", "rmMine": "Ang manager ang gagawa nito ngayon", "rmHide": "Itago hanggang bukas", "rmShow": "Ipakita ang mga paalala"});
-  Object.assign(TRANSLATIONS.id, {"rmWalk": "Saat keliling cek ayam mati", "rmDay": "Ingat hari ini", "rmReport": "Lapor", "rmMine": "Manajer yang mengerjakan ini hari ini", "rmHide": "Sembunyikan sampai besok", "rmShow": "Tampilkan pengingat"});
+  Object.assign(TRANSLATIONS.en, {"rmWalk": "Before you start morts", "rmDay": "Remember today", "rmReport": "Report", "rmMine": "The manager is doing this today", "rmOk": "Got it", "rmShow": "Show the reminders"});
+  Object.assign(TRANSLATIONS.es, {"rmWalk": "Antes de empezar con la mortalidad", "rmDay": "Recuerda hoy", "rmReport": "Reportar", "rmMine": "El encargado lo hace hoy", "rmOk": "Entendido", "rmShow": "Mostrar los recordatorios"});
+  Object.assign(TRANSLATIONS.tl, {"rmWalk": "Bago mo simulan ang morts", "rmDay": "Tandaan ngayon", "rmReport": "I-report", "rmMine": "Ang manager ang gagawa nito ngayon", "rmOk": "Sige", "rmShow": "Ipakita ang mga paalala"});
+  Object.assign(TRANSLATIONS.id, {"rmWalk": "Sebelum mulai cek ayam mati", "rmDay": "Ingat hari ini", "rmReport": "Lapor", "rmMine": "Manajer yang mengerjakan ini hari ini", "rmOk": "Mengerti", "rmShow": "Tampilkan pengingat"});
   Object.assign(TRANSLATIONS.en, {"foK": "Today · before the catch", "foTitle": "Turn the feed off · {s}", "foSay": "Caught tonight for the {d} kill sheet, so the feed comes off this morning. Tell your manager when it's off.", "foDone": "Feed is off · {s}", "foBy": "by {by}", "foTom": "Feed off tomorrow morning · {s}", "foTomSub": "Kill sheet {d}", "foShed": "Shed", "foSheds": "Sheds", "foBirds": "birds"});
   Object.assign(TRANSLATIONS.es, {"foK": "Hoy · antes de la carga", "foTitle": "Apagar el alimento · {s}", "foSay": "Se cargan esta noche para la hoja de faena del {d}, así que el alimento se retira esta mañana. Avisa al encargado cuando esté apagado.", "foDone": "Alimento apagado · {s}", "foBy": "por {by}", "foTom": "Apagar el alimento mañana temprano · {s}", "foTomSub": "Hoja de faena {d}", "foShed": "Galpón", "foSheds": "Galpones", "foBirds": "aves"});
   Object.assign(TRANSLATIONS.tl, {"foK": "Ngayon · bago ang hulihan", "foTitle": "Patayin ang pakain · {s}", "foSay": "Huhulihin mamayang gabi para sa kill sheet ng {d}, kaya aalisin ang pakain ngayong umaga. Sabihan ang manager kapag patay na.", "foDone": "Patay na ang pakain · {s}", "foBy": "ni {by}", "foTom": "Patayin ang pakain bukas ng umaga · {s}", "foTomSub": "Kill sheet {d}", "foShed": "Kulungan", "foSheds": "Mga kulungan", "foBirds": "manok"});
@@ -2515,7 +2524,7 @@
           prodwiseFarm: String(parsed.settings.prodwiseFarm || '').trim(),
           feedOff: parsed.settings.feedOff && Array.isArray(parsed.settings.feedOff.days) ? parsed.settings.feedOff.days : [],
           guide: parsed.settings.guide || null,
-          reminders: parsed.settings.reminders || null
+          reminders: parsed.settings.reminders || null, reminderTime: parsed.settings.reminderTime || ''
         };
         syncedProblemTypes = Array.isArray(parsed.settings.reportTypes) ? parsed.settings.reportTypes : null;
         setTimeout(()=> refreshWeather(false), 0);
@@ -3542,7 +3551,7 @@
 
   let showDoneTasks = false;
   function renderList(){
-    renderReminders();
+    renderReminders(); setTimeout(()=> rmdCheck(), 800);
     ntComputeChanged();
     renderAgendaFilterBar();
     const wrap=$('#taskListSection'); wrap.innerHTML='';
@@ -4324,25 +4333,50 @@
     if(!h && tm && !tm.done) h = `<div class="fo-pre">${FO_IC_CAL}<span><b>${escapeHtml(t('foTom').replace('{s}', foShedsLabel(tm.sheds)))}</b> · ${escapeHtml(t('foTomSub').replace('{d}', foDayLabel(tm.kill)))}</span></div>`;
     if(box.innerHTML !== h) box.innerHTML = h;
   }
-  // Daily reminders (js/reminders.js): not tasks, so nothing to tick. Shown on today only; folding one lasts until tomorrow.
-  const rmdFoldKey = ()=> 'cw-rmd-fold-' + (ghPath || 'none');
-  function rmdFolds(){ try{ const v = JSON.parse(localStorage.getItem(rmdFoldKey()) || '{}'); return v.d === dateKey(new Date()) ? v : {}; }catch(e){ return {}; } }
+  // Daily reminders (js/reminders.js): not tasks, so nothing to tick (2026-12-25). They pop up at the time the manager set
+  // (7:00 AM), or the first time the app is opened after it. Got it folds them into the orange icon at the top until
+  // tomorrow. Closed any other way, they pop up again the next time the app is opened. A new reminder pops up the same day.
+  const rmdKey = ()=> 'cw-rmd-ok-' + (ghPath || 'none');
+  let rmdOpenNow = false, rmdLater = false;
+  const rmdToday = ()=> ghPath && batches.length && window.PWReminders ? PWReminders.forToday(syncedDisplay, batches, dateKey(new Date())) : [];
+  function rmdSeen(){ try{ const v = JSON.parse(localStorage.getItem(rmdKey()) || '{}'); return v.d === dateKey(new Date()) ? v.ids || [] : []; }catch(e){ return []; } }
   function renderReminders(){
-    const box = $('#rmdCrew'); if(!box || !window.PWReminders) return;
-    const today = dateKey(new Date()), P = PWReminders, lang = settings.lang || 'en', folds = rmdFolds();
-    const all = ghPath && batches.length && agendaFilter === 'today' && agendaDayKey() === today ? P.forToday(syncedDisplay, batches, today) : [];
-    const h = [['walk', 'rmWalk'], ['day', 'rmDay']].map(([k, title])=>{
-      const list = all.filter(r=> (r.show === 'day' ? 'day' : 'walk') === k); if(!list.length) return '';
-      const shut = !!folds[k], tip = escapeHtml(t(shut ? 'rmShow' : 'rmHide'));
-      return `<section class="rmd-card${shut ? ' shut' : ''}" aria-label="${escapeHtml(t(title))}"><button type="button" class="rmd-h" data-rmd-fold="${k}" aria-expanded="${!shut}" title="${tip}"><h2>${escapeHtml(t(title))}</h2>${P.IC.fold}</button>${shut ? '' : list.map(r=>{ const mine = r.own && r.mine === today;
-        return `<div class="rmd-row${mine ? ' mine' : ''}"><span class="rmd-ic">${P.icon(r)}</span><div><p>${escapeHtml(P.text(r, lang))}</p>${mine ? `<span class="rmd-mine">${P.IC.who}${escapeHtml(t('rmMine'))}</span>` : ''}${r.btn === 'report' ? `<button type="button" class="rmd-rep" data-rmd-report title="${escapeHtml(t('rmReport'))}">${P.IC.cam}${escapeHtml(t('rmReport'))}</button>` : ''}</div></div>`; }).join('')}</section>`; }).join('');
-    if(box._h !== h){ box._h = h; box.innerHTML = h; }
+    const top = $('#rmdTop'), pop = $('#rmdPop'); if(!top || !window.PWReminders) return;
+    const all = rmdToday(), P = PWReminders, lang = settings.lang || 'en', today = dateKey(new Date());
+    if(!all.length) rmdOpenNow = false;
+    top.hidden = !all.length; const th = P.IC.alarm + `<b>${all.length}</b>`; if(top._h !== th) top.innerHTML = top._h = th;
+    top.title = t('rmShow'); top.setAttribute('aria-label', `${t('rmShow')} (${all.length})`);
+    pop.hidden = !rmdOpenNow; if(!rmdOpenNow){ pop._h = ''; pop.innerHTML = ''; return; }
+    const walk = all.filter(r=> r.show !== 'day'), day = all.filter(r=> r.show === 'day');
+    const row = r=>{ const mine = r.own && r.mine === today;
+      return `<div class="rmd-row${mine ? ' mine' : ''}"><span class="rmd-ic">${P.icon(r)}</span><div><p>${escapeHtml(P.text(r, lang))}</p>${mine ? `<span class="rmd-mine">${P.IC.who}${escapeHtml(t('rmMine'))}</span>` : ''}${r.btn === 'report' ? `<button type="button" class="rmd-rep" data-rmd-report title="${escapeHtml(t('rmReport'))}">${P.IC.cam}${escapeHtml(t('rmReport'))}</button>` : ''}</div></div>`; };
+    const title = escapeHtml(t(walk.length ? 'rmWalk' : 'rmDay'));
+    const h = `<div class="rmd-hd">${P.IC.alarm}<h2 id="rmdTitle">${title}</h2></div><div class="rmd-bd">${walk.map(row).join('')}${walk.length && day.length ? `<h3>${escapeHtml(t('rmDay'))}</h3>` : ''}${day.map(row).join('')}</div><button type="button" class="rmd-ok" data-rmd-ok title="${escapeHtml(t('rmOk'))}">${escapeHtml(t('rmOk'))}</button>`;
+    if(pop._h === h) return;
+    const dlg = pop.firstElementChild; if(dlg) dlg.innerHTML = h;   // a change while it is open: no second shake
+    else { pop.innerHTML = `<section class="rmd-dlg shake" role="dialog" aria-modal="true" aria-labelledby="rmdTitle" tabindex="-1">${h}</section>`; pop.firstElementChild.focus({ preventScroll:true }); }
+    pop._h = h;
   }
+  function rmdShow(){ rmdOpenNow = true; renderReminders(); }
+  function rmdHide(ok){ rmdOpenNow = false; rmdLater = !ok; if(ok) try{ localStorage.setItem(rmdKey(), JSON.stringify({ d: dateKey(new Date()), ids: rmdToday().map(r=> r.id) })); }catch(e){}
+    renderReminders(); const b = $('#rmdTop'); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); }
+  // Not over something the worker is in the middle of: it comes when that is closed
+  function rmdBusy(){ const a = document.activeElement; return (window.PWReport && PWReport.isOpen()) || !!document.querySelector('.join-overlay.open, .loading-overlay.show, .sheet-overlay:not(.hidden), #vsSheet.open') || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
+  function rmdCheck(){
+    if(rmdOpenNow || document.visibilityState !== 'visible') return;
+    const all = rmdToday(), now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    if(!all.length || hm < PWReminders.time(syncedDisplay)) return;
+    const seen = rmdSeen(), fresh = all.some(r=> !seen.includes(r.id)); if(!fresh || rmdLater || rmdBusy()) return;
+    rmdShow();
+  }
+  let rmdDay = dateKey(new Date());
+  setInterval(()=>{ const d = dateKey(new Date()); if(d !== rmdDay){ rmdDay = d; rmdLater = false; rmdOpenNow = false; renderReminders(); } rmdCheck(); }, 5000);
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState !== 'visible' || (window.PWReport && PWReport.isOpen())) return; rmdLater = false; renderReminders(); setTimeout(rmdCheck, 600); });
+  document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && rmdOpenNow){ rmdHide(false); $('#rmdTop').focus({ preventScroll:true }); } });
   document.addEventListener('click', (e)=>{
-    if(e.target.closest('[data-rmd-report]')){ openReportProblem(); return; }
-    const f = e.target.closest('[data-rmd-fold]'); if(!f) return;
-    const v = rmdFolds(), k = f.dataset.rmdFold; v.d = dateKey(new Date()); v[k] = !v[k]; try{ localStorage.setItem(rmdFoldKey(), JSON.stringify(v)); }catch(err){}
-    renderReminders(); const b = $(`#rmdCrew [data-rmd-fold="${k}"]`); if(b) b.focus({ preventScroll:true });
+    if(e.target.closest('#rmdTop')){ rmdShow(); return; }
+    if(e.target.closest('[data-rmd-report]')){ rmdHide(false); openReportProblem(); return; }
+    if(e.target.closest('[data-rmd-ok]')) rmdHide(true); else if(e.target.id === 'rmdPop') rmdHide(false);
   });
   function renderAll(){
     renderFeedOff();

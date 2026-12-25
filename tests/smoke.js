@@ -1545,10 +1545,11 @@ console.log('57. Daily reminders for the crew (2026-12-25)');
   const r=run('reminders',`(()=>{const R=PWReminders,B=[{number:'1',start:'2026-12-01',end:'2027-01-10',sheds:[{cleanout:'2027-01-08'},{cleanout:'2027-01-10'}]},{number:'2',start:'2027-01-20',end:'2027-02-28',sheds:[]}];
     const ids=(s,d)=>R.forToday(s,B,d).map(x=>x.id).join(),set={reminders:{a:{n:2,t:'A',on:true,from:5,to:10},b:{n:1,t:'B',on:true,from:0,to:null},c:{n:3,t:'C',on:false,from:0,to:null},d:null}};
     return {def:ids({},'2026-12-25'),before:ids({},'2026-11-30'),last:ids({},'2027-01-09'),gone:ids({},'2027-01-10'),gap:ids({},'2027-01-15'),next:ids({},'2027-01-20'),d4:ids(set,'2026-12-05'),d5:ids(set,'2026-12-06'),d10:ids(set,'2026-12-11'),d11:ids(set,'2026-12-12'),none:ids({reminders:{}},'2026-12-25'),
-      tl:R.text(R.list({})[0],'tl'),own:R.text({id:'pan',t:'My words'},'tl')};})()`);
+      tl:R.text(R.list({})[0],'tl'),own:R.text({id:'pan',t:'My words'},'tl'),time:[R.time({}),R.time({reminderTime:'06:30'}),R.time({reminderTime:'25:00'}),R.time(null)].join()};})()`);
   ok(r&&r.def==='pan,breakdown'&&r.last==='pan,breakdown'&&r.next==='pan,breakdown'&&!r.before&&!r.gone&&!r.gap&&!r.none,'the two starting reminders show only while there are birds '+JSON.stringify(r));
   ok(r&&r.d4==='b'&&r.d5==='b,a'&&r.d10==='b,a'&&r.d11==='b','bird ages, order, and a switched off one stays hidden '+JSON.stringify(r));
   ok(r&&/^Alugin/.test(r.tl)&&r.own==='My words','translated until the manager changes the words');
+  ok(r&&r.time==='07:00,06:30,07:00,07:00','pop-up time: 7:00 AM until it is changed '+(r&&r.time));
   const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8');ok(/reminders\.js/.test(f('index.html'))&&/reminders\.js/.test(f('sw.js'))&&/reminders\.js/.test(f('cluckwise/sw.js'))&&/reminders\.js/.test(f('cluckwise/index.html'))&&/reminders\.js/.test(f('cluckwise/viewer.html'))&&/\|reminders\|/.test(f("js/tasksinline.js")),'in both apps and saved for use with no signal');
 }
 
