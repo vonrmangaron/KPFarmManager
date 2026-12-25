@@ -5,7 +5,7 @@
    - On new install, wipes all older caches so no stale assets linger.
 */
 
-const CACHE_NAME = 'prodwise-v468';
+const CACHE_NAME = 'prodwise-v469';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -76,7 +76,7 @@ const CORE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(CORE_ASSETS).catch(() => {}))
+      .then(cache => cache.addAll(CORE_ASSETS.map(u => new Request(u, { cache: 'no-cache' }))).catch(() => {}))
       .then(() => self.skipWaiting())
   );
 });
@@ -88,6 +88,9 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim())
   );
 });
+
+// js/core.js?v=469 is kept as js/core.js: one copy of each file, found with or without its number
+const plainUrl = (u) => u.replace(/\?v=\d+$/, '');
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -116,11 +119,11 @@ self.addEventListener('fetch', (event) => {
         .then(res => {
           if (res && res.ok) {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then(c => c.put(req, clone)).catch(() => {});
+            caches.open(CACHE_NAME).then(c => c.put(/\?v=\d+$/.test(req.url) ? plainUrl(req.url) : req, clone)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
+        .catch(() => caches.match(/\?v=\d+$/.test(req.url) ? plainUrl(req.url) : req).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
     );
     return;
   }

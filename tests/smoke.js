@@ -1539,6 +1539,9 @@ console.log('56. A pickup is caught the evening before its kill-sheet date (2026
   ok(r&&r.ratio>.75&&r.ratio<.88&&!/(^|,)5(,|$)/.test(r.act),'density this morning leaves out last night\'s birds; an emptied shed is off the list '+(r&&r.ratio+' '+r.act));
 }
 
+console.log('58. Every page loads files of its own release');
+ok(require(path.join(ROOT,'tools','stamp.js')).upToDate(),'run node tools/stamp.js');
+
 console.log('57. Daily reminders for the crew (2026-12-25)');
 {
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','reminders.js'),'utf8'),ctx,{filename:'reminders.js'});passed++;}catch(e){failed++;console.log('  ✗ reminders.js:',e.message);}

@@ -53,6 +53,8 @@ function cwLoadScript(src){return new Promise(res=>{const s=document.createEleme
 function cwRunInline(code){const s=document.createElement('script');s.textContent=code;document.body.appendChild(s);}
 function cwLoadCss(href,id){return new Promise(res=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;if(id)l.id=id;l.onload=()=>res(true);l.onerror=()=>{l.remove();res(false);};document.head.appendChild(l);});}
 // Tasks into the page (once). Resolves true when its scripts have run, false when it couldn't (then the frame is used).
+// This page's release, from the number on its own files (tools/stamp.js); '' when they have none
+const pwBuild=(()=>{const s=document.querySelector&&document.querySelector('script[src*="js/tasksinline.js?v="]');return s?s.getAttribute('src').split('?v=')[1]:'';})();
 function cwMountInline(farm){
   if(cwInline)return cwInline.p;
   const root=document.createElement('div');root.id='cwRoot';root.className='cw-root';root.tabIndex=-1;
@@ -62,11 +64,16 @@ function cwMountInline(farm){
   cwFrame=cwFrameStandIn(root);
   cwInline.p=(async()=>{
     const base=new URL(CLUCKWISE_URL,location.href);
-    // Tasks' page and its ready-made styles, side by side
+    // Tasks' page and its ready-made styles, side by side, both of this page's release
+    const bv=pwBuild?'?v='+pwBuild:'';
     const [html,cssOk]=await Promise.all([
-      fetch(new URL('index.html',base),{cache:'no-cache'}).then(r=>r.ok?r.text():null).catch(()=>null),
-      cwLoadCss(new URL('tasks-inline.css',base).href,'cwCss')]);
+      fetch(new URL('index.html'+bv,base),{cache:'no-cache'}).then(r=>r.ok?r.text():null).catch(()=>null),
+      cwLoadCss(new URL('tasks-inline.css'+bv,base).href,'cwCss')]);
     if(!html||!cssOk)throw new Error(!html?'Tasks page unavailable':'Tasks styles unavailable');
+    // Another release came: never mix the two (2026-12-25). ProdWise loads again when nothing is being typed; until then
+    // Tasks opens in the frame, which loads all its own files.
+    const got=(html.match(/js\/core\.js\?v=(\d+)/)||[])[1]||'';
+    if(pwBuild&&got!==pwBuild){if(typeof pwFreshNow==='function')pwFreshNow('prodwise-v'+got);throw new Error('Tasks is release '+got+', this page '+pwBuild);}
     const doc=new DOMParser().parseFromString(html,'text/html');
     for(const l of doc.querySelectorAll('link[rel="stylesheet"]')){
       const href=new URL(l.getAttribute('href'),base).href;
