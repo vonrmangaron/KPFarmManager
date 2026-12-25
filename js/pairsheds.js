@@ -15,6 +15,7 @@ const PS_EDIT='M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',PS_CHEV='m9 6
 
 // The finish numbers for the pair header (the old "Where the pair will finish" card)
 function psFinishHtml(g){
+  if(pairFinished(g)&&typeof pdFinHtml==='function')return pdFinHtml(g);   // finished: the real result (js/pairdone.js)
   let gp=null;try{gp=computeGroupPredictions(g);}catch(e){}
   if(!gp||!gp.hasData)return '';
   return `<div class="ps-fin" title="Where the pair will finish: Cfcr2.45, FCR, average weight, livability, PIF"><span>Pair will finish</span><b>${gp.cfcr.toFixed(3)}</b><span>Cfcr</span><span>FCR <strong>${gp.fcr.toFixed(3)}</strong></span><span>${gp.avgWeight.toFixed(2)} kg</span><span>${gp.livability.toFixed(1)}% liv.</span></div>`;

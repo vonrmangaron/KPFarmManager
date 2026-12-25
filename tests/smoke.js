@@ -1556,6 +1556,24 @@ console.log('57. Daily reminders for the crew (2026-12-25)');
   const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8');ok(/reminders\.js/.test(f('index.html'))&&/reminders\.js/.test(f('sw.js'))&&/reminders\.js/.test(f('cluckwise/sw.js'))&&/reminders\.js/.test(f('cluckwise/index.html'))&&/reminders\.js/.test(f('cluckwise/viewer.html'))&&/\|reminders\|/.test(f("js/tasksinline.js")),'in both apps and saved for use with no signal');
 }
 
+console.log('59. A finished pair shows its real result, against the last batch (2026-12-25)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','pairdone.js'),'utf8'),ctx,{filename:'pairdone.js'});passed++;}catch(e){failed++;console.log('  ✗ pairdone.js:',e.message);}
+  const r=run('pair done',`(()=>{const mk=(o)=>({batchNumber:'9',farmData:{batchNumber:'9',biasFactor:1,sheds:[1,2,3].map(id=>({id,placementDate:'2026-10-01',initialPopulation:50000,mortality:id===1?2000:1000,closed:{date:'2026-11-20'},cleanoutDate:'2026-11-20',inYardSamples:[],predictedPickups:[],targetCurve:{},
+      pickups:[{date:'2026-11-05',birds:18000,totalWeightKg:36000},{date:'2026-11-20',birds:id===1?30000:31000,totalWeightKg:o.noKg?0:id===1?108000:111600,isFinal:true}]}))},siloData:{},
+      farmLoads:[{id:'a',date:'2026-10-02',feedType:'grower',plannedKg:200000,actualKg:210000,splitKg:{1:200000}},{id:'b',date:'2026-10-20',feedType:'finisher',plannedKg:260000,actualKg:o.miss?null:260000,splitKg:{1:260000,2:0}}],predictions:{carryoverFarmKg:30000,pairLeftover:o.lo===0?{}:{1:{kg:18000}}}});
+    const go=(o,open)=>bcWith(mk(o),()=>{const x=pdResult(1,open);return {...x,chips:pdTiles(x,{...x,cfcr:x.cfcr+.05,fcr:x.fcr-.01,mortPct:x.mortPct,alw:x.alw+.1,age:x.age-1,feed:x.feed-1000}).map(t=>t[3]&&t[3].c+' '+t[3].t).join(', ')};}),keep=farmData,p=predState.pairLeftover;
+    const a=go({},20000),b=go({},null),c=go({noKg:1},20000),d=go({lo:0},20000),e=go({miss:1},20000);
+    return {a,b:[b.open,b.shared,b.feed],c:[c.cfcr,c.fcr,c.alw,c.noKg],d:[d.feed,d.cfcr],e:e.miss,same:keep===farmData&&p===predState.pairLeftover};})()`);
+  const a=r&&r.a,fcr=472000/291600,alw=291600/97000;
+  ok(a&&a.loads===470000&&a.open===20000&&a.left===18000&&a.feed===472000&&Math.abs(a.fcr-fcr)<1e-9&&Math.abs(a.cfcr-(fcr-(alw-2.45)*.27))<1e-9&&a.mortPct===3&&a.birds===97000&&a.sheds[0].out===50&&Math.abs(a.sheds[0].last-3.6)<1e-9,'loads + what it started with − leftover, over the plant weight '+JSON.stringify(a));
+  ok(r&&r.b[0]===20000&&r.b[1]&&r.b[2]===472000&&!a.shared,'no pair leftover last batch: the carry-over shared by birds placed '+JSON.stringify(r&&r.b));
+  ok(r&&r.c.slice(0,3).every(x=>x===null)&&r.c[3]===2&&r.d.every(x=>x===null)&&r.e===1,'no plant weight or no leftover: no made-up result '+JSON.stringify(r&&[r.c,r.d,r.e]));
+  ok(a&&a.chips==='g 0.050 better, r 0.010 worse, n same, n 0.10 kg lighter, n 1.0 days older, n '+a.chips.split(', n ').pop()&&/more$/.test(a.chips),'better, worse and plain differences '+(a&&a.chips));
+  ok(r&&r.same,'the open batch is put back');
+  const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8');ok(/pairdone\.js/.test(f('index.html'))&&/pairdone\.js/.test(f('sw.js')),'in the page and saved for use with no signal');
+}
+
 Promise.all(pending).then(async()=>{
 // after the others: it changes the batch number for a moment
 console.log('52. iLeader checked list survives looking at another batch (2026-12-23)');

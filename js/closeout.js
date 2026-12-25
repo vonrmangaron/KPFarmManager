@@ -273,8 +273,7 @@ function undoPairFinish(g){
   savePredState();schedulePush();render();showToast(`${pairLabel(g)} is open again.`);
 }
 function pairLeftoverBannerHtml(g){
-  if(pairFinished(g)){const r=pairLeftovers()[g];
-    return `<div class="cs-banner closed lo-banner"><span class="cs-ic">✓</span><span class="cs-txt"><b>${escapeHtml(pairLabel(g))} finished</b><span>${fmtFeed(Number(r.kg)||0,1)} left in the silos${r.weighed?' (weighed)':''}${allPairsFinished()?' · carries over to the next batch':' · carries over when every pair is done'}</span></span><button type="button" class="cs-undo" data-lo-edit="${g}" title="Change the leftover for ${escapeAttr(pairLabel(g))}">Edit</button><button type="button" class="cs-undo" data-lo-undo="${g}" title="Open ${escapeAttr(pairLabel(g))} again and remove its leftover">Undo</button></div>`;}
+  if(pairFinished(g))return pdCardHtml(g);   // js/pairdone.js
   if(pairNeedsLeftover(g)){const miss=pairMissingDockets(g).length;
     return `<div class="cs-banner due lo-banner"><span class="cs-ic">🧺</span><span class="cs-txt"><b>Both sheds closed — enter the leftover feed</b><span>How much is still in the pair's 3 silos${miss?` · ${miss} load${miss===1?'':'s'} still need${miss===1?'s':''} a docket weight`:''}.</span></span><button type="button" class="cs-go" data-lo-open="${g}" title="Enter the feed left in the silos for ${escapeAttr(pairLabel(g))}">Enter leftover</button></div>`;}
   return '';
