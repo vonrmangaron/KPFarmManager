@@ -19,11 +19,30 @@
 (function(){
   const HISTORY_MAX = 1500;
   const LISTS = ['tasks', 'history', 'batches', 'events', 'frequentTemplates', 'maintenance', 'shedPrep'];
+  // Every task needs an id of its own: ticks, edits and merging all find a task by it. Two with one id (Range & Chase
+  // Birds, 26 Dec 2026: a day moved off its date, then the repeat set again) merged into two copies of one day, and a
+  // tick reached only the first. Same id and day: one stays, the ticked one first. Same id on another day: it gets its
+  // own id, made from the old one, so every device makes the same.
+  function oneEach(list){
+    const n = new Set(list.map(t=> t && t.id)); if(n.size === list.length) return list;
+    const by = new Map(), rank = t=> (t.status === 'done' ? 1000 : 0) + (t.subs || []).filter(x=> x.done || x.doneAt).length * 10 + (t.rd || []).filter(x=> x.v != null && x.v !== '').length * 10 + (t.notes ? 1 : 0);
+    list.forEach(t=>{ if(!t || !t.id) return; let g = by.get(t.id); if(!g) by.set(t.id, g = new Map()); const k = t.date || '', h = g.get(k); if(!h || rank(t) > rank(h)) g.set(k, t); });
+    const used = new Set(by.keys()), out = [];
+    list.forEach(t=>{
+      if(!t || !t.id){ out.push(t); return; }
+      const g = by.get(t.id), k = t.date || ''; if(g.get(k) !== t) return;
+      const own = [...g.keys()].find(d=> d && String(t.id).endsWith('_' + d)), first = own != null ? own : [...g.keys()].sort()[0];
+      if(k === first){ out.push(t); return; }
+      let id = t.id + '_on_' + (k || 'backlog'); while(used.has(id)) id += 'x'; used.add(id);
+      out.push(Object.assign({}, t, { id }));
+    });
+    return out;
+  }
   function normalize(d){
     d = d || {};
     const out = { settings: (d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings)) ? d.settings : {} };
     LISTS.forEach(k=>{ out[k] = Array.isArray(d[k]) ? d[k] : []; });
-    return { tasks: out.tasks, history: out.history, batches: out.batches, events: out.events, settings: out.settings, frequentTemplates: out.frequentTemplates, maintenance: out.maintenance, shedPrep: out.shedPrep };
+    return { tasks: oneEach(out.tasks), history: out.history, batches: out.batches, events: out.events, settings: out.settings, frequentTemplates: out.frequentTemplates, maintenance: out.maintenance, shedPrep: out.shedPrep };
   }
   const EMPTY = ()=> normalize(null);
   const histKey = h=> h.id || `${h.ts}|${h.action}|${h.detail}`;
@@ -126,7 +145,7 @@
         const merged = s.base ? merge(s.base, s.data, cloud) : cloud;
         s.base = clone(cloud);
         s.data = normalize(clone(merged));
-        const needsPush = !same(merged, cloud);
+        const needsPush = !same(merged, cloud) || (Array.isArray(server.data.tasks) && cloud.tasks !== server.data.tasks);   // doubles taken out: save that
         if(needsPush) schedule();
         else if(!s.pending){ s.lastSyncAt = Date.now(); status('idle'); }
         s.saveCache();

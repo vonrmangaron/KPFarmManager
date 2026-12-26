@@ -16,19 +16,19 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
-<script src="../js/core.js?v=472"></script>
-<script src="../js/farmsync.js?v=472"></script>
-<script src="../js/taskstore.js?v=472"></script>
-<script src="../js/farmkey.js?v=472"></script>
-<script src="../js/notify.js?v=472"></script>
-<script src="../js/readings.js?v=472"></script>
-<script src="../js/prepcarry.js?v=472"></script>
-<script src="../js/prepcard.js?v=472"></script>
-<script src="../js/reminders.js?v=472"></script>
-<script src="../js/reportform.js?v=472"></script>
-<script src="../js/plumo-face.js?v=472"></script>
-<script src="guide2.js?v=472"></script>
-<script src="guide-mgr.js?v=472"></script>
+<script src="../js/core.js?v=473"></script>
+<script src="../js/farmsync.js?v=473"></script>
+<script src="../js/taskstore.js?v=473"></script>
+<script src="../js/farmkey.js?v=473"></script>
+<script src="../js/notify.js?v=473"></script>
+<script src="../js/readings.js?v=473"></script>
+<script src="../js/prepcarry.js?v=473"></script>
+<script src="../js/prepcard.js?v=473"></script>
+<script src="../js/reminders.js?v=473"></script>
+<script src="../js/reportform.js?v=473"></script>
+<script src="../js/plumo-face.js?v=473"></script>
+<script src="guide2.js?v=473"></script>
+<script src="guide-mgr.js?v=473"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -7697,6 +7697,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     return out;
   }
   // rep (optional): { batch, age } for a series that ends with the batch — see reconcileBatchRepeats
+  // a day moved off its date still holds that date's id, so the new task for that day takes the next one (2026-12-26)
+  function freeId(id){ while(tasks.some(t=> t.id === id)) id += 'b'; return id; }
   function generateRecurrence(baseTask, rule, untilDate, rep){
     if(rule==='none' || !baseTask.date) return 0;
     const seriesId = baseTask.seriesId || uid();
@@ -7707,7 +7709,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     for(const cur of repeatDates(rule, baseTask.date, baseTask.date, untilDate).slice(0, 366)){
       const had = tasks.find(x=> x.seriesId === seriesId && x.date === cur && x !== baseTask);   // set again on a job that already repeats: no second copy (2026-12-25)
       if(had){ if(r) had.rep = Object.assign({}, r); continue; }
-      addTask(baseTask.name, baseTask.icon, cur, Object.assign({ seriesId, assignees: (baseTask.assignees || []).slice() }, r ? { id: seriesId + '_' + cur, rep: Object.assign({}, r) } : {}, baseTask.cat ? { cat: baseTask.cat } : {}, baseTask.notes ? { notes: baseTask.notes } : {}, baseTask.priority ? { priority: baseTask.priority } : {}, (baseTask.subs || []).length ? { subs: freshSubs(baseTask.subs) } : {}, rdMeta(baseTask)));
+      addTask(baseTask.name, baseTask.icon, cur, Object.assign({ seriesId, assignees: (baseTask.assignees || []).slice() }, r ? { id: freeId(seriesId + '_' + cur), rep: Object.assign({}, r) } : {}, baseTask.cat ? { cat: baseTask.cat } : {}, baseTask.notes ? { notes: baseTask.notes } : {}, baseTask.priority ? { priority: baseTask.priority } : {}, (baseTask.subs || []).length ? { subs: freshSubs(baseTask.subs) } : {}, rdMeta(baseTask)));
       count++;
     }
     if(count>0) addHistory('Recurring task created', `"${baseTask.name}" repeats ${(REPEAT_LABELS[rule]||rule).toLowerCase()} — ${count} occurrence(s) added through ${formatFull(untilDate)}`);

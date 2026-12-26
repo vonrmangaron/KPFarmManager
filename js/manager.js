@@ -649,7 +649,7 @@ function syncToolPages(changed){
 }
 // ── Icon rail + side panel, like CluckWise (2026-10-11, mockup QW7BBs25AAbiLRddm8s14L) ─────
 // Desktop: a slim rail that never collapses. Batch, Sheds and Tools open a menu that floats beside their button
-// (2026-12-25, mockup K69wnzaHPecsSScLNzhh9Z): the page stays where it is, and changes only when something is picked.
+// (2026-12-25, mockup K69wnzaHPecsSScLNzhh9Z), so the page is never pushed aside, and go to the section's first page.
 let pwPanel='none';
 const PW_PANEL_TITLES={batch:'Batch Details',sheds:'Sheds Details',tools:'Tools'};
 const PW_SHED_PAGES=['predictions','g1','g2','g3','g4'];
@@ -774,7 +774,11 @@ function syncPwRail(){
 document.addEventListener('click',e=>{
   const pb=e.target.closest('[data-pw-panel]');
   if(pb){const k=pb.dataset.pwPanel;
-    setPwPanel(pwPanel===k?'none':k);
+    if(pwPanel===k){setPwPanel('none');return;}
+    // goes to the first page of its section, with the menu open beside it: Batch → Home, Sheds → Sheds 1–2, Tools → Feed loads (2026-12-26)
+    if(k==='tools'){if(toolPageOpen!=='loadsModal')openLoadsModal();}
+    else{if(toolPageOpen)closeToolPages();if(k==='batch'){activeTab='home';render();}else gotoPair(1,'overview');window.scrollTo(0,0);}
+    setPwPanel(k);
     // opened from the keyboard: straight to the first item
     if(pwPanel!=='none'&&e.detail===0){const f=[...document.querySelectorAll('#sidebar button')].find(x=>x.offsetParent);if(f)f.focus();}
     return;}
@@ -1255,10 +1259,10 @@ document.addEventListener('click',e=>{
     return;
   }
   // anything that leaves the Settings page
-  const nav=t.closest('[data-tab],[data-pwb-newbatch],[data-pwm]:not([data-pwm="theme"]),.mob-nav-btn,.sb-link,.more-row,[data-goto-shedgroup],#sbFarm,.pwr-logo,[data-pw-goset]');
+  const nav=t.closest('[data-tab],[data-pw-panel],[data-pwb-newbatch],[data-pwm]:not([data-pwm="theme"]),.mob-nav-btn,.sb-link,.more-row,[data-goto-shedgroup],#sbFarm,.pwr-logo,[data-pw-goset]');
   if(nav&&sdChanges().length&&!nav.closest('.set-tabs')){
-    // the Settings button doesn't leave
-    if(nav.matches('[data-pwm="settings"]'))return;
+    // the Settings button, and the open menu's own button (it only closes the menu), don't leave
+    if(nav.matches('[data-pwm="settings"]')||(nav.matches('[data-pw-panel]')&&nav.dataset.pwPanel===pwPanel))return;
     if(!sdLeaving()){e.stopPropagation();e.preventDefault();}
   }else if(nav)setDraft=null;
 },true);

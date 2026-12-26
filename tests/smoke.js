@@ -1574,14 +1574,14 @@ console.log('59. A finished pair shows its real result, against the last batch (
   const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8');ok(/pairdone\.js/.test(f('index.html'))&&/pairdone\.js/.test(f('sw.js')),'in the page and saved for use with no signal');
 }
 
-console.log('60. Batch, Sheds and Tools open a floating menu; the page never moves (2026-12-25)');
+console.log('60. Batch, Sheds and Tools open a floating menu; the page is never pushed (2026-12-25)');
 {
   const f=n=>fs.readFileSync(path.join(ROOT,n),'utf8'),css=f('prodwise.css'),m=f('js/manager.js'),t=f('js/tasks.js');
   ok(!/--sb-w:332px/.test(css)&&/#sidebar\{position:fixed;left:92px/.test(css),'the menu takes no room from the page');
   const h=m.slice(m.indexOf("const pb=e.target.closest('[data-pw-panel]')"),m.indexOf("const gs=e.target.closest('[data-pw-goset]')"));
-  ok(h.length>50&&!/gotoPair|openLoadsModal|activeTab|render\(/.test(h),'its button only opens the menu, no page change');
+  ok(/openLoadsModal\(\)/.test(h)&&/activeTab='home';render\(\)/.test(h)&&/gotoPair\(1,'overview'\)/.test(h)&&/if\(pwPanel===k\)\{setPwPanel\('none'\);return;\}/.test(h),'its button goes to Home, Sheds 1–2 or Feed Loads; pressed again it only closes the menu');
   ok(/let pwPanel='none'/.test(m)&&!/prodwise_pw_panel/.test(m),'always starts closed');
-  ok(/e\.key!=='Escape'\|\|pwPanel==='none'/.test(m)&&!/#pwRail \[data-pw-panel\]'\);if\(b\)openProductionSection/.test(t),'Esc closes it, and opening it over Tasks stays in Tasks');
+  ok(/e\.key!=='Escape'\|\|pwPanel==='none'/.test(m)&&/#pwRail \[data-tab\],#pwRail \[data-pw-panel\]'\)\)\{openProductionSection/.test(t),'Esc closes it, and from Tasks it goes back to Production');
 }
 
 console.log('61. Dragging a task: no lift on a small slip, and it moves only when let go on a day or Backlog (2026-12-25)');
@@ -1590,6 +1590,23 @@ console.log('61. Dragging a task: no lift on a small slip, and it moves only whe
   ok(/fallbackTolerance = touch \? HOLD_DRAG\.fallbackTolerance : 12/.test(c)&&(c.match(/onChoose: dragChoose/g)||[]).length===2,'a mouse moves 12 px before a card lifts, in every task list');
   ok(/'pointerup', 'mouseup', 'touchend', 'touchcancel'\]\.forEach\(t=> document\.addEventListener\(t, dragRelease, true\)/.test(c)&&(c.match(/dragStarted\(evt\);/g)||[]).length===2&&(c.match(/if\(dragBack\) return;/g)||[]).length===2,'let go off a day: back where it was');
   ok(/!kbEdge\.over && dragHome && !board\.contains\(dragHome\.list\)/.test(c),'picking up from Backlog does not turn the board to last week');
+}
+
+console.log('62. Two tasks with one id: one tick, one task (2026-12-26)');
+{
+  const r=run('one id',`(()=>{const A=(id,date,status,x)=>Object.assign({id,date,status,name:'Walk the birds',order:0},x||{}),N=l=>TaskStore.normalize({tasks:l}).tasks,C=x=>JSON.parse(JSON.stringify(x));
+    const clean=[A('S_2026-01-02','2026-01-02','open'),A('z',null,'open')],same=N(clean)===clean;
+    const day=N([A('S_2026-01-02','2026-01-02','open'),A('S_2026-01-02','2026-01-02','done',{doneBy:'P'})]);
+    const mv=[A('S_2026-01-02','2026-01-01','done'),A('S_2026-01-02','2026-01-02','open')],a=N(C(mv)),b=N(C(mv).reverse());
+    const m=TaskStore.merge({tasks:C(mv)},{tasks:C(mv)},{tasks:[...C(mv),A('new','2026-01-05','open')]}).tasks;
+    const back=N([A('q','2026-01-01','open'),A('q',null,'open')]);
+    return {same,day,a,b,m,back,again:N(a)===a};})()`);
+  const k=l=>l.map(t=>t.id+' '+t.date+' '+t.status).sort().join('|');
+  ok(r.same&&r.again,'a clean list is left alone');
+  ok(r.day.length===1&&r.day[0].status==='done','the same day twice: one stays, the ticked one');
+  ok(k(r.a)==='S_2026-01-02 2026-01-02 open|S_2026-01-02_on_2026-01-01 2026-01-01 done'&&k(r.a)===k(r.b),'a moved day gets its own id, the same on every device',r.a);
+  ok(r.m.length===3&&r.m.filter(t=>t.date==='2026-01-01'&&t.status==='done').length===1&&new Set(r.m.map(t=>t.id)).size===3,'merging keeps the moved day and makes no copy',r.m);
+  ok(r.back.length===2&&new Set(r.back.map(t=>t.id)).size===2,'a dated one and a Backlog one both stay');
 }
 
 Promise.all(pending).then(async()=>{
