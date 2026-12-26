@@ -1613,18 +1613,20 @@ console.log('63. Home: End of batch vs Ross 308 (2026-12-26)');
 {
   ok(!/renderGrowthChartSvg/.test(fs.readFileSync(path.join(ROOT,'js/render.js'),'utf8')+fs.readFileSync(path.join(ROOT,'js/manager.js'),'utf8')),'the old Home graph is gone');
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js/farmgrowth.js'),'utf8'),ctx,{filename:'farmgrowth.js'});}catch(e){ok(false,'farmgrowth.js: '+e.message);}
-  const r=run('farm growth',`(()=>{const K=farmData,T=dateOnly(new Date());window.matchMedia=window.matchMedia||(()=>({matches:false}));try{
+  const r=run('farm growth',`(()=>{const K=farmData,H=predState.farmHistory,N=predState.batchNumber,T=dateOnly(new Date());window.matchMedia=window.matchMedia||(()=>({matches:false}));try{
     const mk=(ago,closed)=>{farmData=buildDefaultFarmData('T9');farmData.biasFactor=1;farmData.sheds.forEach((s,i)=>{const P=addDays(T,-ago[i]);Object.assign(s,{placementDate:P,initialPopulation:50000,mortality:0,targetCurve:{7:.21,14:.53,21:1.01,28:1.62},cleanoutDate:addDays(P,50),closed:closed(i)?{date:iso(addDays(P,50))}:null,pickups:[]});[[35,2.3],[42,3.0]].forEach(([d,k])=>{if(d<ago[i])s.pickups.push({date:addDays(P,d),birds:5000,totalWeightKg:5000*k});});if(closed(i))s.pickups.push({date:addDays(P,50),birds:40000,totalWeightKg:40000*3.79,isFinal:true});});};
-    mk([58,53,46,46,46,46,44,44],i=>i<2);const m=hfModel(),h=homeGrowthHtml(),q=computeFarmTotals();
+    mk([58,53,46,46,46,46,44,44],i=>i<2);predState.batchNumber='T9';predState.farmHistory=[{id:'a',batch:'T8',endDate:'2026-01-02',picked:100000,liveWeightKg:308000,feedKg:500000,avgAge:45.35,savedAt:1},{id:'b',batch:'T9',endDate:'2026-06-02',picked:100000,liveWeightKg:200000,feedKg:500000,avgAge:40,savedAt:2},{id:'c',batch:'T7',endDate:'2025-06-02',picked:100000,liveWeightKg:200000,feedKg:500000,avgAge:40,savedAt:2}];const m=hfModel(),h=homeGrowthHtml(),q=computeFarmTotals(),lr=rossWeightKg(45.35);predState.farmHistory=[];const h0=homeGrowthHtml();
     mk([80,79,78,77,76,75,74,73],()=>true);const dh=homeGrowthHtml();
     mk([1,-2,-3,-4,-5,-6,-7,-8],()=>false);let y=homeGrowthHtml();
     mk([-1,-2,-3,-4,-5,-6,-7,-8],()=>false);const none=homeGrowthHtml();
-    return {m,h,rn:rossWeightKg(Math.round(m.age)),q:[q.avgWeight,q.weightedAge],ross:rossWeightKg(q.weightedAge),dh,y,none};
-  }finally{farmData=K;}})()`);
+    return {lr,h0,m,h,rn:rossWeightKg(Math.round(m.age)),q:[q.avgWeight,q.weightedAge],ross:rossWeightKg(q.weightedAge),dh,y,none};
+  }finally{farmData=K;predState.farmHistory=H;predState.batchNumber=N;}})()`);
   ok(r.m.kg===r.q[0]&&r.m.age===r.q[1]&&r.m.ross===r.ross,'weight and age are the final result\'s own, Ross 308 is at that age',r.m);
   ok(Math.abs(r.m.pct-(r.q[0]/r.ross-1)*100)<1e-9&&Math.abs(r.m.line[Math.round(r.m.age)]/r.rn-r.q[0]/r.ross)<.001,'the farm line meets the estimate',[r.m.pct,r.m.f]);
-  ok(/Estimated average weight/.test(r.h)&&/Estimated average age/.test(r.h)&&/(below|above|Level with) (Ross 308)?/.test(r.h)&&!/NaN|undefined|Infinity/.test(r.h),'says how far below or above');
-  ok(!/Estimated/.test(r.dh)&&!/NaN|undefined/.test(r.dh),'all sheds finished: no longer an estimate');
+  ok(/This batch, estimated/.test(r.h)&&/Average weight/.test(r.h)&&/Average age/.test(r.h)&&/(below|above|Level with) (Ross 308)?/.test(r.h)&&!/NaN|undefined|Infinity/.test(r.h),'says how far below or above');
+  ok(!/estimated/i.test(r.dh)&&!/NaN|undefined/.test(r.dh),'all sheds finished: no longer an estimate');
+  ok(r.m.last&&r.m.last.batch==='T8'&&Math.abs(r.m.last.kg-3.08)<1e-9&&Math.abs(r.m.last.pct-(3.08/r.lr-1)*100)<1e-9,'last batch: the one before this, against Ross 308 at its own age',r.m.last);
+  ok(/Last batch, T8/.test(r.h)&&/(better|worse) than last batch|About the same as last batch/.test(r.h)&&!/last batch/i.test(r.h0)&&!/NaN|undefined|null/.test(r.h0),'says better or worse; leaves it out with no history');
   ok(!/NaN|undefined|Infinity/.test(r.y)&&r.none==='','first days, and nothing before placement');
   ok(/js\/farmgrowth\.js/.test(fs.readFileSync(path.join(ROOT,'index.html'),'utf8'))&&/farmgrowth\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'in the page and saved for use with no signal');
 }
