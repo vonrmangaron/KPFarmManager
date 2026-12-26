@@ -8703,7 +8703,6 @@ body.theme-dark .sc-onote li.d,body.theme-dark .sc-diff svg{color:#FFD58A}body.t
 .db-sn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:color-mix(in srgb,var(--pc) 18%,var(--surface));color:var(--ink);font:700 12px Inter,sans-serif;margin-right:8px}
 .db-page .dco-date{border:1px solid transparent;background:transparent;font-weight:700;min-height:36px;border-radius:8px;transition:border-color .15s,background .15s}
 .db-page .dco-date:hover,.db-page .dco-date:focus{border-color:var(--line);background:var(--surface)}
-.db-growth svg{max-height:300px}
 @media (max-width:1100px){.db-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.db-main{grid-template-columns:1fr}.db-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.db-band{padding:16px;border-radius:16px}.db-kpis{grid-template-columns:1fr 1fr}.db-kpis>.db-kpi:first-child{grid-column:1/-1}.db-kpi>b{font-size:22px}.db-top h1{font-size:22px}
   .db-card{padding:16px}.db-strip{grid-template-columns:1fr}.db-strip>div{border-right:0;border-bottom:1px solid var(--line)}.db-strip>div:last-child{border-bottom:0}.db-stats{grid-template-columns:1fr 1fr}.db-run{grid-template-columns:84px minmax(0,1fr) 76px}}
@@ -8740,11 +8739,9 @@ body.theme-dark .fb-off{color:#D9C2F0}
    own content (no stretching to a taller neighbour). The Cfcr card's min/max note moved into its tooltip. */
 .hm-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .hm-pair>*{min-width:0}
-.mgr-home .hm-growth{margin:0}.mgr-home .hm-growth svg{max-height:none}
 .mgr-home .mk-tile .mk-s.faint{display:none}
 @media (max-width:1000px){.hm-pair{grid-template-columns:1fr}}
 .mgr-home .mk-row{align-items:start}
-.mgr-home .hm-growth svg text{font-size:12px}
 
 /* iLeader batch record lists in the office panel (2026-12-17, js/mbr.js) */
 .mb{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px}
@@ -9021,3 +9018,15 @@ body.theme-dark .pd-hd{background:#14302F}
 .ps-fin.pd-fin{border-left:0;padding-left:0;font-size:14px;line-height:20px}.ps-fin.pd-fin>b{font-size:24px;line-height:32px}
 @media (max-width:1100px){.pd-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:620px){.pd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pd-tt{flex:1 1 calc(100% - 48px)}.pd-hd .pd-btn{flex:1}.pd-tab th,.pd-tab td{padding:8px;white-space:normal}.pd-tab span{display:block;margin-left:0}}
+
+/* Home: Farm growth vs Ross 308 (js/farmgrowth.js, 2026-12-26) */
+.hf{padding:20px 24px}.hf-nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 24px;margin:16px 0 20px}
+.hf-nums span,.hf-nums small{display:block;font-size:13px;color:var(--muted)}.hf-nums b{display:block;font-size:22px;line-height:1.4;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hf-main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:start}.hf .gc{margin:0;padding:0;border:0;background:none}
+.hf-gap{fill:#E0A339;opacity:.1}.hf-pt{fill:#2D6BD8;opacity:.55}body.theme-dark .hf-pt{fill:#6C9BF5;opacity:.7}.hf-now{fill:var(--surface);stroke:#D9890B;stroke-width:3}
+.hf-main>*{min-width:0}.hf .gc-key{flex-wrap:wrap}.hf-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.hf-t th,.hf-t td{padding:0 8px;height:40px;text-align:right;font-weight:500;border-top:1px solid var(--line);white-space:nowrap;color:var(--ink)}
+.hf-t thead th{font-size:12px;height:32px;border:0;color:var(--muted)}.hf-t th:first-child{text-align:left}.hf-t .on th,.hf-t .on td{background:rgba(224,163,57,.18);font-weight:700}.hf-t small{color:var(--muted);font-size:12px}
+.hf-t .bad b{color:#C23B2F}.hf-t .warn b{color:#8A5A00}.hf-t .ok b{color:#1F7A50}body.theme-dark .hf-t .bad b{color:#FF8A7E}body.theme-dark .hf-t .warn b{color:#F2C063}body.theme-dark .hf-t .ok b{color:#5FD39B}
+.hf-read{display:flex;flex-wrap:wrap;gap:2px 12px;min-height:22px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.hf-read b{color:var(--ink)}.hf-svg{touch-action:pan-y;cursor:crosshair}
+@media (max-width:1340px){.hf-nums{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.hf-main{grid-template-columns:minmax(0,1fr);gap:20px}}
+@media (max-width:640px){.hf{padding:16px}.hf-read{min-height:42px}.hf-nums{grid-template-columns:1fr 1fr;gap:14px 16px}.hf-nums b{font-size:18px}.hf-nums>:last-child{grid-column:1/-1}.hf-t{font-size:13px}.hf-t th,.hf-t td{padding:0 4px}}

@@ -1609,6 +1609,26 @@ console.log('62. Two tasks with one id: one tick, one task (2026-12-26)');
   ok(r.back.length===2&&new Set(r.back.map(t=>t.id)).size===2,'a dated one and a Backlog one both stay');
 }
 
+console.log('63. Home: Farm growth vs Ross 308 (2026-12-26)');
+{
+  ok(!/renderGrowthChartSvg/.test(fs.readFileSync(path.join(ROOT,'js/render.js'),'utf8')+fs.readFileSync(path.join(ROOT,'js/manager.js'),'utf8')),'the old Home graph is gone');
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js/farmgrowth.js'),'utf8'),ctx,{filename:'farmgrowth.js'});}catch(e){ok(false,'farmgrowth.js: '+e.message);}
+  const r=run('farm growth',`(()=>{const K=farmData,T=dateOnly(new Date());window.matchMedia=window.matchMedia||(()=>({matches:false}));try{
+    const mk=(ago,closed)=>{farmData=buildDefaultFarmData('T9');farmData.biasFactor=1;farmData.sheds.forEach((s,i)=>{const P=addDays(T,-ago[i]);Object.assign(s,{placementDate:P,initialPopulation:50000,mortality:0,targetCurve:{7:.21,14:.53,21:1.01,28:1.62},cleanoutDate:addDays(P,50),closed:closed(i)?{date:iso(addDays(P,50))}:null,pickups:[]});[[35,2.3],[42,3.0]].forEach(([d,k])=>{if(d<ago[i])s.pickups.push({date:addDays(P,d),birds:5000,totalWeightKg:5000*k});});if(closed(i))s.pickups.push({date:addDays(P,50),birds:40000,totalWeightKg:40000*3.79,isFinal:true});});};
+    mk([58,53,46,46,46,46,44,44],i=>i<2);const m=hfModel(),h=homeGrowthHtml();
+    mk([80,79,78,77,76,75,74,73],()=>true);const d=hfModel(),dh=homeGrowthHtml();
+    mk([1,-2,-3,-4,-5,-6,-7,-8],()=>false);let y=homeGrowthHtml();
+    mk([-1,-2,-3,-4,-5,-6,-7,-8],()=>false);const none=homeGrowthHtml();
+    return {age:m.age,kg:m.kg,ross:rossWeightKg(m.age),sheds:m.sheds,t:m.t,end:m.end,l28:m.line[28].kg,h,ddone:d.done,dage:d.age,dkg:d.kg,dh,y,none};
+  }finally{farmData=K;}})()`);
+  ok(Math.abs(r.age-45.33)<.3&&r.sheds===6&&r.t===45,'today is the average age of the birds in the sheds, not the oldest shed',r.age);
+  ok(Math.abs(r.kg/r.ross-1)<.05&&Math.abs(r.l28-1.62)<.12,'birds grown like Ross 308 come out level with it',[r.kg,r.ross,r.l28]);
+  ok(/Average age/.test(r.h)&&/Ross 308 at that age/.test(r.h)&&/Whole batch at the finish/.test(r.h)&&/Last pickups, day 50/.test(r.h)&&!/NaN|undefined|Infinity/.test(r.h),'figures, table and the last pickups');
+  ok(r.ddone&&Math.abs(r.dage-50)<.1&&Math.abs(r.dkg-3.79)<.01&&!/Today, /.test(r.dh)&&!/NaN|undefined/.test(r.dh),'all sheds finished: the plant weights stand',[r.dage,r.dkg]);
+  ok(!/NaN|undefined|Infinity/.test(r.y)&&r.none==='','first days, and nothing before placement');
+  ok(/js\/farmgrowth\.js/.test(fs.readFileSync(path.join(ROOT,'index.html'),'utf8'))&&/farmgrowth\.js/.test(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8')),'in the page and saved for use with no signal');
+}
+
 Promise.all(pending).then(async()=>{
 // after the others: it changes the batch number for a moment
 console.log('52. iLeader checked list survives looking at another batch (2026-12-23)');

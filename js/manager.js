@@ -227,7 +227,7 @@ function renderHomeView(){
     ${typeof finBannerHtml==='function'?finBannerHtml():''}
     ${kpis}
     <div class="mgr-after">
-    ${typeof renderGrowthChartSvg==='function'?renderGrowthChartSvg({home:true}):''}
+    ${typeof homeGrowthHtml==='function'?homeGrowthHtml():''}
     <div class="hm-pair">${feed}${shedsHtml}</div>
     <div class="hm-pair">${mgrFeedUseHtml()}${flock}</div>
     ${typeof leftoverCardHtml==='function'?leftoverCardHtml():''}
