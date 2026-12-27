@@ -305,7 +305,17 @@ async function scRunLoad(){
     // a shed ticked during the run: read the cards again so the shed list shows it
     if(scRunLive(sc.run.run)||(sc.run.run&&sc.run.run.endAt&&Date.now()-sc.run.run.endAt<120e3))scLoad(true);}
   else sc.run.err=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r);
+  if(!sc.run.err)scRunKeepStop();
   scRunRender();
+}
+// A Stop you tapped is kept until the run is really over: the office could save over it, and then it ran on (2026-12-27,
+// the user: 'I cant stop it'). sc.run.want = { id, at, force }; every read of the run asks again if it was lost.
+function scRunWant(){const w=sc.run.want,r=sc.run.run;return w&&r&&w.id===r.id&&scRunLive(r)&&Date.now()-w.at<30*60e3?w:null;}
+async function scRunKeepStop(){
+  const w=scRunWant();if(!w||sc.run.busy||(sc.run.run.stopReq&&!w.force))return;
+  if(w.force)sc.run.run=Object.assign({},sc.run.run,{state:'stopped',stopReq:true});   // you ended it: it doesn't come back on screen
+  const r=await skovCall('runstop',w.force?{force:true}:{});
+  if(r.status===200&&r.j&&r.j.run){sc.run.run=r.j.run;scRunRender();}
 }
 function scRunRender(){const el=document.getElementById('scOffice');if(el&&!scTyping())el.outerHTML=scOfficeHtml();}
 function scRunTick(){
@@ -326,8 +336,11 @@ async function scRunSend(){
   else{showToast(r.j&&r.j.error||skovErrText(r),true);if(r.j&&r.j.run)sc.run.run=r.j.run;}
   scRunRender();scRunTick();
 }
+const SC_STOP_WAIT=15e3;
 async function scRunStop(force){
+  const was=sc.run.run,w=sc.run.want;if(was)sc.run.want={id:was.id,at:w&&w.id===was.id?w.at:Date.now(),force:!!force};
   sc.run.busy='stop';scRunRender();
+  setTimeout(scRunRender,SC_STOP_WAIT+500);   // End now shows by itself
   const r=await skovCall('runstop',force?{force:true}:{});sc.run.busy='';
   if(r.status===200&&r.j){sc.run.run=r.j.run;showToast(r.j.run&&r.j.run.state==='stopped'?'Stopped.':'The office computer stops after the shed it\'s on.');}else showToast(skovErrText(r),true);
   scRunRender();
@@ -343,8 +356,10 @@ function scOfficeHtml(){
     :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
   const t=scToSend(),mbs=typeof mbToSend==='function'?mbToSend():[],nc=new Set([...t.pm,...t.il]).size,n=nc+mbs.length;
   const what=[nc?`${nc} card${nc===1?'':'s'}`:'',mbs.length?`${mbs.length} batch record${mbs.length===1?'':'s'}`:''].filter(Boolean).join(' + ');
-  const stuck=live&&run.stopReq&&run.state==='running'&&now-(run.upd||run.at)>60e3;
-  const sendBtn=stuck?`<button type="button" class="sc-btn" data-sc="runend" ${R.busy?'disabled':''} title="The office hasn't answered the Stop for over a minute: end this run here">End now</button>`:live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||(run.stopReq&&run.state==='running')?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${run.stopReq&&run.state==='running'?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
+  const want=scRunWant(),stopping=live&&(run.stopReq||!!want)&&run.state==='running';
+  // the Stop is asked: End now after 15 seconds, whatever the office does (it used to wait for a minute without news, and news kept coming)
+  const stuck=live&&stopping&&run.state==='running'&&(!want||Date.now()-want.at>=SC_STOP_WAIT);
+  const sendBtn=stuck?`<button type="button" class="sc-btn" data-sc="runend" ${R.busy?'disabled':''} title="End this run here now, without waiting for the office. The shed it is on may still be saved">End now</button>`:live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||stopping?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${stopping?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
     :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length} cards${mbs.length?`, ${mbs.length} batch record`:''})`:'Every applied card, load and pickup is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${what}`:'Send to PMTS &amp; iLeader'}</button>`;
   // the PMTS and iLeader tiles
   let pState=!p?['gr','Not seen','The PMTS tab with script v7.7 hasn\'t checked in.']:p.state==='signedout'?['am','Signed out','PMTS has signed out. Sign in again over AnyDesk.']:p.busy?['am','Someone is using it','It waits until the PMTS tab has been left alone for 2 minutes.']:now-p.seen>75*60e3?['am','Not seen','The PMTS tab may be closed.']:['ok','Ready','Signed in · tab open'];

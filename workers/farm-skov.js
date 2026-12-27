@@ -51,6 +51,7 @@
 //   mblist / mbseen / mbdone                       script  · read the items; what the batch record holds; update done
 //   runstatus  { farm }                           manager · → { office, run }
 //   runstop    { farm }                           manager · stop after the shed it's on (a run not started yet just ends)
+//              kept in its own key stop:<farm>; not answered in 3 minutes, or force (End now) = the run is over
 //   officepoll { farm, site, st }  X-Card-Key     the script · "I'm here" (written at most every 10 minutes, or when
 //              something changes: Cloudflare's free storage allows ~1,000 writes a day) → { run }
 //   runupdate  { farm, run, state?, phase?, note?, ilWait?, res? }  X-Card-Key   the script · progress, one shed at a time
@@ -478,6 +479,18 @@ async function cardRole(request, env, farm) {
 
 // ---------- Send to the office computer ----------
 const runActive = r => !!r && RUN_LIVE.includes(r.state) && Date.now() - (r.upd || r.at) < 12 * 3600e3;
+// STOP IS KEPT ON ITS OWN (2026-12-27, the user: "I cant stop it"). The office saves its progress into the run record, and
+// KV may hand it a copy up to a minute old: a Stop written into that record was saved over and lost. So Stop has its own
+// key, stop:<farm> = { run, at, force }, that only ProdWise writes, and every read of the run goes through loadRun.
+// "End now" (force), a run that isn't filling a shed, or a Stop not answered in 3 minutes: the run is over.
+const stopKey = farm => `stop:${farm}`, STOP_WAIT_MS = 3 * 60e3;
+async function loadRun(env, farm) {
+  const [r, s] = await Promise.all([getJson(env.SKOV, runKey(farm)), getJson(env.SKOV, stopKey(farm))]);
+  if (!r || !s || s.run !== r.id || r.state === 'done' || r.state === 'stopped') return r;
+  r.stopReq = true;
+  if (s.force || r.state !== 'running' || Date.now() - s.at > STOP_WAIT_MS) { r.state = 'stopped'; r.stoppedBy = 'prodwise'; r.endAt = s.at; }
+  return r;
+}
 async function runAlert(env, farm, title, body) {
   const q = (await getJson(env.KEYS, `runq:${farm}`)) || [];
   q.push({ at: Date.now(), title: clip(title, 80), body: clip(body, 240) });
@@ -496,12 +509,14 @@ async function runScript(action, env, farm, b) {
   const now = Date.now();
   if (action === 'officepoll') {
     const site = b.site === 'ileader' ? 'ileader' : 'pmts', st = b.st && typeof b.st === 'object' ? b.st : {};
-    const r = await getJson(env.SKOV, runKey(farm)), live = runActive(r);
+    const r = await loadRun(env, farm), live = runActive(r);
     const o = (await getJson(env.SKOV, officeKey(farm))) || {};
     const prev = o[site] || {}, next = { state: clip(st.state, 20), busy: live ? !!st.busy : !!prev.busy, ver: clip(st.ver, 10), il: clip(st.il, 20) };
     const changed = ['state', 'busy', 'ver', 'il'].some(k => (prev[k] || '') !== (next[k] || ''));
     if (changed || !prev.seen || now - prev.seen > OFFICE_WRITE_MS) { o[site] = { ...next, seen: now }; await putJson(env.SKOV, officeKey(farm), o); }
-    return { s: 200, b: { run: live ? r : null } };
+    // a run stopped in the last 20 minutes is still told to the script, with stopReq, so a tab still filling it stops
+    const told = live || (r && r.state === 'stopped' && now - (r.endAt || 0) < 20 * 60e3);
+    return { s: 200, b: { run: told ? { ...r, stopReq: live ? r.stopReq : true } : null } };
   }
   if (action === 'mblist' || action === 'mbseen' || action === 'mbdone') {
     const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
@@ -516,8 +531,10 @@ async function runScript(action, env, farm, b) {
     return { s: 200, b: { ok: true } };
   }
   // runupdate
-  const r = await getJson(env.SKOV, runKey(farm));
-  if (!r || r.id !== String(b.run || '')) return { s: 400, b: { error: 'No such run' } };
+  const r = await loadRun(env, farm);
+  if (!r || r.id !== String(b.run || '')) return { s: 400, b: { error: 'No such run', stop: true } };
+  const over = r.state === 'stopped';   // ended: a shed saved after that still counts, but the run never starts again
+  if (over) { if (!b.res) return { s: 200, b: { ok: true, stop: true } }; b = { run: b.run, res: b.res }; }
   const was = r.state, wasWait = !!r.ilWait;
   if (b.res && typeof b.res === 'object') {
     const sys = b.res.sys === 'ileader' ? 'ileader' : b.res.sys === 'mbr' ? 'mbr' : 'pmts', id = String(b.res.id || '');
@@ -537,7 +554,7 @@ async function runScript(action, env, farm, b) {
   if (r.state !== was && r.state === 'waiting' && was === 'running') await runAlert(env, farm, 'Shed cards: waiting at the office', `${r.note || 'It is waiting.'} ${runSummary(r)}`.trim());
   if (r.state !== was && r.state === 'paused') await runAlert(env, farm, 'Shed cards: the office computer needs you', `${r.note || 'It paused.'} ${runSummary(r)}`.trim());
   if (r.state !== was && r.state === 'stopped' && r.stoppedBy === 'office') await runAlert(env, farm, 'Shed cards stopped at the office', `Someone pressed Stop on the office computer. ${runSummary(r)}`.trim());
-  return { s: 200, b: { ok: true, stop: !!r.stopReq } };
+  return { s: 200, b: { ok: true, stop: over || !!r.stopReq } };
 }
 // the hourly check: a run nobody picked up
 async function runWatch(env) {
@@ -546,7 +563,7 @@ async function runWatch(env) {
     const page = await env.SKOV.list({ prefix: 'run:', cursor });
     for (const k of page.keys) {
       try {
-        const farm = k.name.slice(4), r = await getJson(env.SKOV, k.name);
+        const farm = k.name.slice(4), r = await loadRun(env, farm);
         if (!r || !['queued', 'waiting'].includes(r.state) || r.alertedOff || Date.now() - r.at < 30 * 60e3) continue;
         // the office records "I'm here" once an hour; a waiting run's own updates also show it's alive
         const o = (await getJson(env.SKOV, officeKey(farm))) || {}, seen = Math.max((o.pmts || {}).seen || 0, (o.ileader || {}).seen || 0, r.state === 'waiting' ? (r.upd || 0) : 0);
@@ -742,7 +759,7 @@ async function handle(request, env, ctx) {
     return { s: 200, b: { ok: true, n, marks: rec.marks } };
   }
   if (action === 'runstatus') {
-    const r = await getJson(env.SKOV, runKey(farm)), mb = await getJson(env.SKOV, mbKey(farm));
+    const r = await loadRun(env, farm), mb = await getJson(env.SKOV, mbKey(farm));
     return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now(), mb: mb ? { batch: mb.batch || '', seen: mb.seen || null, upd: mb.upd || {}, at: mb.at || null } : null } };
   }
   if (action === 'mbsave') {
@@ -763,7 +780,7 @@ async function handle(request, env, ctx) {
     return { s: 200, b: { ok: true, upd: rec.upd } };
   }
   if (action === 'runsend') {
-    const cur = await getJson(env.SKOV, runKey(farm));
+    const cur = await loadRun(env, farm);
     if (runActive(cur)) return { s: 409, b: { error: 'A run is already going. Stop it first, or wait for it to finish.', run: cur } };
     const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
     const ok = id => !!rec.cards[id], pick = a => [...new Set((Array.isArray(a) ? a : []).map(String))].filter(ok).slice(0, 120)
@@ -777,12 +794,14 @@ async function handle(request, env, ctx) {
     return { s: 200, b: { ok: true, run: r } };
   }
   if (action === 'runstop') {
-    const r = await getJson(env.SKOV, runKey(farm));
+    const r = await loadRun(env, farm);
     if (!runActive(r)) return { s: 200, b: { ok: true, run: r || null } };
-    r.stopReq = true; r.upd = Date.now();
+    const had = await getJson(env.SKOV, stopKey(farm)), same = had && had.run === r.id;
+    if (!same || (b.force && !had.force)) await putJson(env.SKOV, stopKey(farm), { run: r.id, at: same ? had.at : Date.now(), force: !!b.force });
+    r.stopReq = true;
     // force (2026-12-16): "End now" in ProdWise, when the office hasn't answered a Stop (it showed "Stopping…" forever)
     if (r.state === 'queued' || r.state === 'waiting' || r.state === 'paused' || b.force) { r.state = 'stopped'; r.endAt = Date.now(); r.stoppedBy = 'prodwise'; }
-    await putJson(env.SKOV, runKey(farm), r);
+    // the run record itself is left to the office: loadRun puts the two together
     return { s: 200, b: { ok: true, run: r } };
   }
   if (action === 'cardkey') {

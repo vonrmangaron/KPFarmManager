@@ -1104,7 +1104,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
     sc.run.office={pmts:{seen:Date.now()-60e3,state:'ready',busy:false,il:'unreach',ver:'7.8'}};
     sc.run.run={id:'r',at:Date.now(),state:'waiting',phase:'ileader',ilWait:true,pm:[id(1),id(2)],il:[id(1),id(2)],res:{pmts:{[id(1)]:{ok:true},[id(2)]:{ok:false,why:'no ammonia reading'}},ileader:{}},stopReq:false};
     const off1=scOfficeHtml();sc.run.run=null;const off2=scOfficeHtml();
-    sc.run.run={id:'rs',at:Date.now()-300e3,upd:Date.now()-120e3,state:'running',phase:'ileader',stopReq:true,pm:[],il:[id(1)],res:{pmts:{},ileader:{}}};const offS=scOfficeHtml();sc.run.run.upd=Date.now()-10e3;const offS2=scOfficeHtml();sc.run.run=null;
+    sc.run.run={id:'rs',at:Date.now()-300e3,upd:Date.now()-120e3,state:'running',phase:'ileader',stopReq:true,pm:[],il:[id(1)],res:{pmts:{},ileader:{}}};const offS=scOfficeHtml();sc.run.run.upd=Date.now()-10e3;sc.run.want={id:'rs',at:Date.now()-2e3};const offS2=scOfficeHtml();sc.run.want.at=Date.now()-20e3;const offS3=scOfficeHtml();sc.run.run.stopReq=false;const offS4=scOfficeHtml();sc.run.want=null;sc.run.run=null;
     sc.list.marks[id(0)]={pmts:1,pmtsHow:'posted',pmtsDiff:'dead 5 (card 7)'};sc.date=tk;sc.shed=sh[0].id;const pageP=renderShedCardPage();
     sc.list.marks[id(0)]={pmts:1,pmtsHow:'manual'};const pageM=renderShedCardPage();
     sc.list.start=iso(addDays(today,-2));sc.catch=true;const cuH=renderShedCardPage();sc.catch=false;
@@ -1112,7 +1112,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
     const mh=typeof mrHoed==='function'?mrHoed(sh[0].id):null;
     globalThis.TaskStore=keepTS;sc.run.office=null;sc.list=null;
     sh.forEach((s,i)=>{s.placementDate=keep[i].p;s.cleanoutDate=keep[i].c;s.targetCurve=keep[i].t;});syncFarmName=keepFarm;
-    return {tk,noNh3,withNh3,oldDay,v1,est,cl,clOld,hd1,hd3,hd5,page,page3,ts,off0,off1,off2,pageP,pageM,cuH,off3,offS,offS2,mh,s1:sh[0].id,s2:sh[1].id,s3:sh[2].id};})()`);
+    return {tk,noNh3,withNh3,oldDay,v1,est,cl,clOld,hd1,hd3,hd5,page,page3,ts,off0,off1,off2,pageP,pageM,cuH,off3,offS,offS2,offS3,offS4,mh,s1:sh[0].id,s2:sh[1].id,s3:sh[2].id};})()`);
   ok(c&&/Ammonia: the reading is needed every day/.test(c.noNh3)&&!/Ammonia/.test(c.withNh3)&&!/Ammonia/.test(c.oldDay),'ammonia is required every day from 14 Dec (not before)');
   ok(c&&c.v1.litter==='No'&&c.v1.freshLitter==='No'&&c.cl.litter==='Yes'&&c.cl.freshLitter==='No'&&c.clOld.litter==='No'&&c.clOld.freshLitter==='No','litter answers start on No; an old card sends No');
   ok(c&&c.est&&c.v1.weight===c.est&&/sc-est/.test(c.page)&&/ProdWise\\'s estimate|ProdWise's estimate/.test(c.page),'weigh day with no weigh-in: the weight is ProdWise\'s estimate, tagged');
@@ -1128,6 +1128,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
   ok(c&&/script v7\.8 \(update to v9\.5\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
+  ok(c&&/data-sc="runend"/.test(c.offS3)&&/data-sc="runend"/.test(c.offS4)&&!/data-sc="runstop"/.test(c.offS4),'End now shows 15 seconds after Stop, even while the office keeps reporting or lost the Stop');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
 }
 
@@ -1640,6 +1641,38 @@ console.log('52. iLeader checked list survives looking at another batch (2026-12
     finally{skovCall=c;skovFarm=f;currentBatchKey=b;mb.srv=u;}})()`);
   ok(r&&r.looked===0,'looking at the next or a past batch leaves the office copy alone');
   ok(r&&r.same==='mbsave2702'&&r.sent==='mbsave2702,mbsave2703'&&r.srv==='2703','the same batch is kept up to date; Send changes over to a new batch');
+
+console.log('64. Stop a run at the office');
+{ const {webcrypto}=require('crypto');
+  let W=fs.readFileSync(path.join(__dirname,'..','workers','farm-skov.js'),'utf8').replace('export default','globalThis.__w=');
+  const c2=vm.createContext({console,crypto:webcrypto,TextEncoder,TextDecoder,URL,Request:globalThis.Request,Response:globalThis.Response,Date,atob,btoa,setTimeout});
+  vm.runInContext(W+';globalThis.__f={runScript,loadRun,handle,sha256,runKey,stopKey};',c2);
+  const F=c2.__f,kv=()=>{const m=new Map();return {m,get:async k=>m.has(k)?m.get(k):null,put:async(k,v)=>{m.set(k,v);},delete:async k=>{m.delete(k);},list:async()=>({keys:[],list_complete:true})};};
+  const f='demo-test-farm',env={SKOV:kv(),KEYS:kv(),SKOV_SECRET:'x'};
+  env.KEYS.m.set('farm:'+f,JSON.stringify({mgrGen:1,locked:true}));env.KEYS.m.set('dev:'+f+':d',JSON.stringify({role:'manager',gen:1,keyHash:await F.sha256('k')}));
+  const mgr=async(a,b)=>(await F.handle({url:'https://x/?action='+a,headers:new Map([['X-Farm-Device','d'],['X-Farm-Key','k']]),text:async()=>JSON.stringify({farm:f,...b}),json:async()=>({farm:f,...b})},env,{})).b;
+  const run=o=>({id:'r1',at:Date.now(),upd:Date.now(),state:'running',phase:'ileader',pm:[],il:['d|1','d|2'],mb:[],res:{pmts:{},ileader:{}},...o});
+  const put=o=>{env.SKOV.m.clear();env.SKOV.m.set('run:'+f,JSON.stringify(run(o)));};
+  const upd=async b=>(await F.runScript('runupdate',env,f,{run:'r1',...b})).b,poll=async()=>(await F.runScript('officepoll',env,f,{site:'ileader',st:{state:'ok'}})).b.run;
+  put();const a1=await mgr('runstop',{});env.SKOV.m.set('run:'+f,JSON.stringify(run()));   // the office saves an older copy over it
+  const a2=await mgr('runstatus',{}),p1=await poll(),u1=await upd({res:{sys:'ileader',id:'d|1',ok:true}});
+  ok(a1.run.state==='running'&&a1.run.stopReq&&a2.run.stopReq&&p1.stopReq&&u1.stop,'a Stop is not lost when the office saves an older copy over it',[a1,a2,p1,u1]);
+  const q=await upd({state:'queued'}),a3=await mgr('runstatus',{});ok(q.stop&&a3.run.state==='stopped','it ends at the next step');
+  put();await mgr('runstop',{});const a4=await mgr('runstop',{force:true});const u2=await upd({state:'running',phase:'mbr',note:''}),u3=await upd({res:{sys:'ileader',id:'d|2',ok:true}}),a5=await mgr('runstatus',{}),p2=await poll();
+  ok(a4.run.state==='stopped'&&u2.stop&&u3.stop&&a5.run.state==='stopped'&&a5.run.res.ileader['d|2'].ok,'End now: the office cannot start it again, a shed saved after still counts',[a4,u2,a5]);
+  ok(p2&&p2.stopReq&&p2.state==='stopped','a tab still filling it is told to stop');
+  put();env.SKOV.m.set('stop:'+f,JSON.stringify({run:'r1',at:Date.now()-4*60e3,force:false}));const a6=await mgr('runstatus',{});ok(a6.run.state==='stopped','no answer in 3 minutes: it ends by itself');
+  put({state:'waiting',ilWait:true});const a7=await mgr('runstop',{});ok(a7.run.state==='stopped','a waiting run stops at once');
+  env.SKOV.m.set('run:'+f,JSON.stringify(run({id:'r2'})));const p3=await poll();ok(p3.id==='r2'&&!p3.stopReq,'the next run is not touched by the old Stop');
+  const k=await vm.runInContext(`(async()=>{const c=skovCall,f=skovFarm,L=scLoad,R0=scRunRender,o={...sc.run},calls=[];let live={id:'r1',at:Date.now(),state:'running',phase:'pmts',pm:[],il:[],res:{}};
+    try{skovFarm=()=>'demo-test-farm';scLoad=()=>{};scRunRender=()=>{};skovCall=async(a,x)=>{if(/^run/.test(a))calls.push(a+(x&&x.force?'!':''));return {status:200,j:a==='runstatus'?{run:{...live}}:{run:{...live,stopReq:true,state:x&&x.force?'stopped':live.state}}};};
+      await scRunLoad();await scRunStop();await scRunLoad();for(let i=0;i<20;i++)await null;const lost=calls.join();calls.length=0;
+      await scRunStop(true);await scRunLoad();const shown=sc.run.run.state;for(let i=0;i<20;i++)await null;const again=calls.join();calls.length=0;
+      live={...live,id:'r2'};await scRunLoad();for(let i=0;i<20;i++)await null;return {lost,shown,again,next:calls.join(),st:sc.run.run.state};}
+    finally{skovCall=c;skovFarm=f;scLoad=L;scRunRender=R0;Object.assign(sc.run,o);sc.run.want=null;}})()`,ctx);
+  ok(k.lost==='runstatus,runstop,runstatus,runstop'&&k.shown==='stopped'&&k.again==='runstop!,runstatus,runstop!'&&k.next==='runstatus'&&k.st==='running','ProdWise asks again when a Stop was lost, and leaves the next run alone',k);
+  put({state:'done',endAt:Date.now()});ok((await poll())===null,'a run that is done is not told again');
+}
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);
 });
