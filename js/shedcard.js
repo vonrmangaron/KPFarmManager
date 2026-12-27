@@ -288,6 +288,10 @@ sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
 const SC_SCRIPT_VER='9.5';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
+// The worker drops a run with no news for 12 hours: it tells the office nothing and ignores Stop. ProdWise has to drop it
+// too, or "Stop the run" stays there for good and nothing new can be sent (2026-12-27, the user: 'the button says stop the run only').
+const SC_RUN_OLD=12*3600e3;
+const scRunSeen=r=>r&&SC_RUN_LIVE.includes(r.state)&&Date.now()-(sc.run.skew||0)-(r.upd||r.at)>=SC_RUN_OLD?Object.assign({},r,{state:'stopped',old:true,ilWait:false}):r;
 const scRunLive=r=>!!r&&SC_RUN_LIVE.includes(r.state);
 // What Send would send: applied cards of the last 7 days not in PMTS / iLeader yet
 function scToSend(){
@@ -299,7 +303,7 @@ function scToSend(){
 async function scRunLoad(){
   if(!skovFarm())return;
   const r=await skovCall('runstatus');
-  if(r.status===200&&r.j){sc.run.office=r.j.office||null;sc.run.run=r.j.run||null;sc.run.at=Date.now();sc.run.err='';sc.run.skew=r.j.now?Date.now()-r.j.now:0;
+  if(r.status===200&&r.j){sc.run.office=r.j.office||null;sc.run.at=Date.now();sc.run.err='';sc.run.skew=r.j.now?Date.now()-r.j.now:0;sc.run.run=scRunSeen(r.j.run||null);
     // the iLeader batch record: what it holds (the script reads it) and the records you asked to update; ProdWise's items go up when they change
     if(typeof mb!=='undefined'){const m=r.j.mb;mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===String(currentBatchKey()||''))?m.seen:null;mb.srv=m&&m.batch||'';mb.upd=m&&m.upd||{};mb.at=Date.now();mbPublish();}
     // a shed ticked during the run: read the cards again so the shed list shows it
@@ -315,7 +319,7 @@ async function scRunKeepStop(){
   const w=scRunWant();if(!w||sc.run.busy||(sc.run.run.stopReq&&!w.force))return;
   if(w.force)sc.run.run=Object.assign({},sc.run.run,{state:'stopped',stopReq:true});   // you ended it: it doesn't come back on screen
   const r=await skovCall('runstop',w.force?{force:true}:{});
-  if(r.status===200&&r.j&&r.j.run){sc.run.run=r.j.run;scRunRender();}
+  if(r.status===200&&r.j&&r.j.run){sc.run.run=scRunSeen(r.j.run);scRunRender();}
 }
 function scRunRender(){const el=document.getElementById('scOffice');if(el&&!scTyping())el.outerHTML=scOfficeHtml();}
 function scRunTick(){
@@ -342,7 +346,7 @@ async function scRunStop(force){
   sc.run.busy='stop';scRunRender();
   setTimeout(scRunRender,SC_STOP_WAIT+500);   // End now shows by itself
   const r=await skovCall('runstop',force?{force:true}:{});sc.run.busy='';
-  if(r.status===200&&r.j){sc.run.run=r.j.run;showToast(r.j.run&&r.j.run.state==='stopped'?'Stopped.':'The office computer stops after the shed it\'s on.');}else showToast(skovErrText(r),true);
+  if(r.status===200&&r.j){sc.run.run=scRunSeen(r.j.run);showToast(sc.run.run&&sc.run.run.state==='stopped'?'Stopped.':'The office computer stops after the shed it\'s on.');}else showToast(skovErrText(r),true);
   scRunRender();
 }
 const scAgo=ms=>{const m=Math.max(0,Math.round(ms/60e3));return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`;};
@@ -356,9 +360,9 @@ function scOfficeHtml(){
     :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
   const t=scToSend(),mbs=typeof mbToSend==='function'?mbToSend():[],nc=new Set([...t.pm,...t.il]).size,n=nc+mbs.length;
   const what=[nc?`${nc} card${nc===1?'':'s'}`:'',mbs.length?`${mbs.length} batch record${mbs.length===1?'':'s'}`:''].filter(Boolean).join(' + ');
-  const want=scRunWant(),stopping=live&&(run.stopReq||!!want)&&run.state==='running';
+  const want=scRunWant(),stopping=live&&(run.stopReq||!!want);
   // the Stop is asked: End now after 15 seconds, whatever the office does (it used to wait for a minute without news, and news kept coming)
-  const stuck=live&&stopping&&run.state==='running'&&(!want||Date.now()-want.at>=SC_STOP_WAIT);
+  const stuck=stopping&&(!want||Date.now()-want.at>=SC_STOP_WAIT);
   const sendBtn=stuck?`<button type="button" class="sc-btn" data-sc="runend" ${R.busy?'disabled':''} title="End this run here now, without waiting for the office. The shed it is on may still be saved">End now</button>`:live?`<button type="button" class="sc-btn" data-sc="runstop" ${R.busy||stopping?'disabled':''} title="${run.state==='running'?'Stop after the shed it\'s on':'End this run'}">${stopping?'Stopping…':R.busy==='stop'?'Stopping…':'Stop the run'}</button>`
     :`<button type="button" class="sc-btn primary${R.sure?' sure':''}" data-sc="runsend" ${R.busy||!n?'disabled':''} title="${n?`The office computer fills and saves these in PMTS (${t.pm.length}) and iLeader (${t.il.length} cards${mbs.length?`, ${mbs.length} batch record`:''})`:'Every applied card, load and pickup is in PMTS and iLeader'}">${R.busy==='send'?'Sending…':R.sure?`Tap again to send ${what}`:'Send to PMTS &amp; iLeader'}</button>`;
   // the PMTS and iLeader tiles
@@ -366,7 +370,7 @@ function scOfficeHtml(){
   if(p&&p.ver){pState[2]+=` · script v${p.ver}`;if(scVerOld(p.ver)){pState[0]='am';pState[2]+=` (update to v${SC_SCRIPT_VER})`;}}
   const iRaw=il&&il.state||p&&p.il||'',iState=iRaw==='unreach'||(run&&run.ilWait)?['am',"Can't reach it","Sophos is probably signed out. Sign it in over AnyDesk; iLeader carries on by itself."]:iRaw==='signedout'?['am','Signed out','iLeader has signed out. Sign in again over AnyDesk.']:iRaw==='ok'||il?['ok','Ready','Reachable from the office']:['gr','Not seen','No iLeader check yet'];
   const tile=(k,s,cnt)=>`<div class="sc-ot"><span class="sc-k">${k}</span><b class="${s[0]}">${escapeHtml(s[1])}</b><em>${escapeHtml(s[2])}</em>${cnt||''}</div>`;
-  const last=run&&!live?`<div class="sc-ot"><span class="sc-k">Last run</span><b>${escapeHtml(scDay(iso(new Date(run.at)))?new Date(run.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'')} ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(run.state==='stopped'?`Stopped${run.stoppedBy==='office'?' at the office':''}`:'Done')}: ${escapeHtml(scRunSum(run))}</em></div>`
+  const last=run&&!live?`<div class="sc-ot"><span class="sc-k">Last run</span><b>${escapeHtml(scDay(iso(new Date(run.at)))?new Date(run.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'')} ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(run.state==='stopped'?`Stopped${run.old?' (no news for 12 hours)':run.stoppedBy==='office'?' at the office':''}`:'Done')}: ${escapeHtml(scRunSum(run))}</em></div>`
     :live?`<div class="sc-ot"><span class="sc-k">This run</span><b>Sent ${escapeHtml(fmtClock(run.at))}</b><em>${escapeHtml(scRunSum(run))} so far</em></div>`
     :`<div class="sc-ot"><span class="sc-k">To send</span><b>${nc} card${nc===1?'':'s'}</b><em>PMTS ${t.pm.length} · iLeader ${t.il.length} · last 14 days${mbs.length?` · batch record ${mbs.length}`:''}</em></div>`;
   // this run: a row per system, a chip per shed
@@ -379,7 +383,7 @@ function scOfficeHtml(){
       const note=sys==='ileader'&&run.ilWait?'Waiting for Sophos':cur?`Saving Shed ${scIdLabel(cur).s}`:Object.keys(res).length>=ids.length?'Done':live&&run.phase!==sys&&sys==='ileader'?'After PMTS':'';
       return `<tr><th scope="row">${sys==='pmts'?'PMTS':'iLeader'}</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;};
     const days=[...new Set([...run.pm,...run.il].map(id=>id.slice(0,10)))].sort().map(d=>scIdLabel(d+'|0').day).join(', ')||'batch record';
-    const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up (it checks every 20 seconds)':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':'Stopped';
+    const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up (it checks every 20 seconds)':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':run.old?'Stopped: no news from the office for 12 hours':'Stopped';
     const notes=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>x.ok&&x.why).map(([id,x])=>{const l=scIdLabel(id),d=/differs/.test(x.why);return `<li class="${d?'d':''}"><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> ${escapeHtml(x.why)}</li>`;}));
     const bad=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>!x.ok).map(([id,x])=>{const l=scIdLabel(id);return `<li><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> stopped: ${escapeHtml(x.why||'')}</li>`;}))
       .concat(Object.entries((run.res||{}).mbr||{}).filter(([,x])=>!x.ok).map(([id,x])=>`<li><b>Batch record · ${escapeHtml(id[0]==='L'?'Docket '+id.slice(1):id[0]==='P'?'Pickup Shed '+id.split('_')[1]:'Stock Silo '+id.split('_')[1])}</b> stopped: ${escapeHtml(x.why||'')}</li>`));

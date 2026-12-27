@@ -1671,6 +1671,14 @@ console.log('64. Stop a run at the office');
       live={...live,id:'r2'};await scRunLoad();for(let i=0;i<20;i++)await null;return {lost,shown,again,next:calls.join(),st:sc.run.run.state};}
     finally{skovCall=c;skovFarm=f;scLoad=L;scRunRender=R0;Object.assign(sc.run,o);sc.run.want=null;}})()`,ctx);
   ok(k.lost==='runstatus,runstop,runstatus,runstop'&&k.shown==='stopped'&&k.again==='runstop!,runstatus,runstop!'&&k.next==='runstatus'&&k.st==='running','ProdWise asks again when a Stop was lost, and leaves the next run alone',k);
+  const old=Date.now()-13*3600e3;put({state:'waiting',at:old,upd:old});const o1=await mgr('runstop',{}),o2=await mgr('runstatus',{});
+  ctx.__o=JSON.stringify(o2);
+  const o=await vm.runInContext(`(async()=>{const c=skovCall,f=skovFarm,L=scLoad,R0=scRunRender,p={...sc.run};
+    try{skovFarm=()=>'demo-test-farm';scLoad=()=>{};scRunRender=()=>{};skovCall=async()=>({status:200,j:JSON.parse(__o)});sc.run.office={pmts:{seen:Date.now(),state:'ready'}};sc.run.want=null;
+      await scRunLoad();sc.run.office={pmts:{seen:Date.now(),state:'ready'}};const h=scOfficeHtml();sc.run.run={id:'w',at:Date.now(),upd:Date.now(),state:'waiting',phase:'pmts',pm:[],il:[],res:{}};const a=scOfficeHtml();sc.run.want={id:'w',at:Date.now()};const b=scOfficeHtml();return {st:sc.run.run.state,h,a,b};}
+    finally{skovCall=c;skovFarm=f;scLoad=L;scRunRender=R0;Object.assign(sc.run,p);sc.run.want=null;}})()`,ctx);
+  ok(o1.run.state==='waiting'&&/data-sc="runsend"/.test(o.h)&&!/runstop|runend/.test(o.h)&&/no news/.test(o.h),'a run with no news for 12 hours (the server ignores Stop for it): shown as stopped, Send is back',o1);
+  ok(/data-sc="runstop"/.test(o.a)&&/Stopping/.test(o.b),'a waiting run answers a Stop on screen too');
   put({state:'done',endAt:Date.now()});ok((await poll())===null,'a run that is done is not told again');
 }
 console.log(`\n${failed?'FAILED':'PASSED'}: ${passed} passed, ${failed} failed`);
