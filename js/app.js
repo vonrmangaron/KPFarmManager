@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       else{alertsPop.innerHTML=renderAlertsPopoverBody();placeAlertsPopover();alertsPop.classList.add('open');}
       return;
     }
-    const alertItem=e.target.closest('.alerts-popover [data-tab]');
+    const alertItem=e.target.closest('.alerts-popover [data-tab],.alerts-popover [data-close-all],.alerts-popover [data-mgr-mort],.alerts-popover [data-mgr-loads]');
     if(alertItem){alertsPop.classList.remove('open');}
     const shedAlert=e.target.closest('.alerts-popover [data-alert-shed]');
     if(shedAlert){alertsPop.classList.remove('open');openShedPerformance(Number(shedAlert.dataset.alertShed));return;}

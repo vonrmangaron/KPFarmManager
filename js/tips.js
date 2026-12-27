@@ -7,7 +7,6 @@ const TIP_RULES=[
   ['.sb-sync-dot',e=>e.classList.contains('ok')?'Green: connected and synced':e.classList.contains('error')?'Red: the last sync failed — tap Sync now':'Grey: not connected to the cloud'],
   // Manager home
   ['.mgr-dot',e=>e.classList.contains('bad')?'Red: these silos run out within 3 days':e.classList.contains('warn')?'Orange: these silos run out within 10 days':'Green: more than 10 days of feed in the silos'],
-  ['.mgr-need',e=>(e.classList.contains('bad')?'Red: urgent':'Orange: needs attention soon')+' — tap to open'],
   ['.mgr-batch','Batch details: age, first pickup and clean-out'],
   ['.mgr-link','Open Result detail'],
   // Result detail

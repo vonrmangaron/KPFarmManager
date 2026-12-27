@@ -146,16 +146,10 @@ function closeBannerHtml(s){
 
 // Bell, Home and a once-a-day reminder
 function closeAlerts(){
-  return shedsToAlertClose().map(s=>{const d=shedOutDate(s);const today=dateOnly(d).getTime()===dateOnly(new Date()).getTime();
-    return {kind:'error',msg:`<strong>Shed ${s.id}</strong> — Close the shed. Clean-out ${today?'is today':'was '+fmtShortNoYear(d)}.`,closeShed:s.id};}).concat(leftoverAlerts());
-}
-function closeNeeds(){
-  // pairs waiting for their leftover first, then sheds to close, then the carry-over offer
-  const lo=leftoverNeeds(),pairs=lo.filter(n=>n.tone==='bad'),rest=lo.filter(n=>n.tone!=='bad');
   const many=shedsToAlertClose();
-  if(many.length>=2)return pairs.concat([{tone:'bad',title:`Close ${many.length} sheds`,sub:`Clean-outs done (Shed ${many.map(s=>s.id).join(', ')}) — confirm the birds out and close them together`,act:'data-close-all'}]).concat(rest);
-  return pairs.concat(shedsToAlertClose().map(s=>{const d=shedOutDate(s);const today=dateOnly(d).getTime()===dateOnly(new Date()).getTime();
-    return {tone:'bad',title:`Close Shed ${s.id}`,sub:`Clean-out ${today?'today':'was '+fmtShortNoYear(d)} — enter the birds taken out`,act:`data-close-go="${s.id}"`};})).concat(rest);
+  const together=many.length>=2?[{kind:'error',msg:`<strong>Close ${many.length} sheds together</strong> — Clean-outs done. Confirm the birds out for Sheds ${many.map(s=>s.id).join(', ')}.`,act:'data-close-all'}]:[];
+  return together.concat(many.map(s=>{const d=shedOutDate(s);const today=dateOnly(d).getTime()===dateOnly(new Date()).getTime();
+    return {kind:'error',msg:`<strong>Shed ${s.id}</strong> — Close the shed. Clean-out ${today?'is today':'was '+fmtShortNoYear(d)}.`,closeShed:s.id};}),leftoverAlerts());
 }
 function announceClose(){
   const list=shedsToAlertClose();if(!list.length)return;
@@ -284,10 +278,6 @@ function goToPairForLeftover(g){
   requestAnimationFrame(()=>{const c=document.querySelector('.lo-banner');if(c){c.scrollIntoView({block:'center'});c.classList.add('pk-flash');setTimeout(()=>c.classList.remove('pk-flash'),1800);}});
 }
 function leftoverAlerts(){return [1,2,3,4].filter(pairNeedsLeftover).map(g=>({kind:'error',msg:`<strong>${pairLabel(g)}</strong> — Enter the leftover feed. Both sheds are closed.`,pairLeftover:g}));}
-function leftoverNeeds(){
-  const out=[1,2,3,4].filter(pairNeedsLeftover).map(g=>({tone:'bad',title:`Enter leftover feed for ${pairLabel(g)}`,sub:'Both sheds are closed — what is still in the silos?',act:`data-lo-go="${g}"`}));
-  return out;
-}
 document.addEventListener('click',e=>{
   const t=e.target;
   const al=t.closest('.alerts-popover [data-alert-leftover]');

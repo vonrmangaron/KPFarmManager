@@ -16,19 +16,19 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
-<script src="../js/core.js?v=478"></script>
-<script src="../js/farmsync.js?v=478"></script>
-<script src="../js/taskstore.js?v=478"></script>
-<script src="../js/farmkey.js?v=478"></script>
-<script src="../js/notify.js?v=478"></script>
-<script src="../js/readings.js?v=478"></script>
-<script src="../js/prepcarry.js?v=478"></script>
-<script src="../js/prepcard.js?v=478"></script>
-<script src="../js/reminders.js?v=478"></script>
-<script src="../js/reportform.js?v=478"></script>
-<script src="../js/plumo-face.js?v=478"></script>
-<script src="guide2.js?v=478"></script>
-<script src="guide-mgr.js?v=478"></script>
+<script src="../js/core.js?v=479"></script>
+<script src="../js/farmsync.js?v=479"></script>
+<script src="../js/taskstore.js?v=479"></script>
+<script src="../js/farmkey.js?v=479"></script>
+<script src="../js/notify.js?v=479"></script>
+<script src="../js/readings.js?v=479"></script>
+<script src="../js/prepcarry.js?v=479"></script>
+<script src="../js/prepcard.js?v=479"></script>
+<script src="../js/reminders.js?v=479"></script>
+<script src="../js/reportform.js?v=479"></script>
+<script src="../js/plumo-face.js?v=479"></script>
+<script src="guide2.js?v=479"></script>
+<script src="guide-mgr.js?v=479"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4903,7 +4903,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   .psg-sec h3{ margin:0; display:flex; justify-content:space-between; align-items:baseline; gap:10px; font:800 13px Inter,sans-serif; letter-spacing:.02em; color:var(--ink); }
   .psg-sec h3 span{ font:600 12px Inter,sans-serif; color:var(--muted); }
   .psg-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
-  .psg-row.soft{ background:transparent; border-style:dashed; }
+  .psg-row.soft{ background:transparent; border-style:dashed; } .psg-row.soft .psg-tx{ flex-basis:120px; }
   .psg-tx{ flex:1 1 220px; min-width:0; display:flex; flex-direction:column; gap:2px; }
   .psg-tx b{ font:700 14px Inter,sans-serif; color:var(--ink); } .psg-tx small{ font:500 12px Inter,sans-serif; color:var(--muted); }
   .psg-acts{ display:flex; gap:6px; flex-wrap:wrap; }
@@ -4911,6 +4911,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   body.theme-dark .psg-stay{ background:rgba(157,123,230,.22); color:#C9B6FF; }
   .psg-ok{ margin:0; padding:10px 12px; border-radius:12px; background:rgba(15,138,117,.10); color:#0B6B5B; font:600 13px Inter,sans-serif; }
   body.theme-dark .psg-ok{ color:#6FD8C3; }
+  .psg-all{ align-self:flex-end; }
+  .psg-ask{ padding:4px 0 16px; } .psg-ask h3{ margin:0 0 12px; font:800 17px/1.35 Inter,sans-serif; color:var(--ink); } .psg-ask ul{ margin:0 0 12px; padding:12px 12px 12px 30px; border:1px solid var(--line); border-radius:12px; font:600 14px/1.7 Inter,sans-serif; color:var(--ink); } .psg-ask p{ margin:0; font:500 13.5px/1.5 Inter,sans-serif; color:var(--muted); }
   .psg-foot{ position:sticky; bottom:-1px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:12px 0 2px; background:var(--surface); border-top:1px solid var(--line); }
   .psg-foot > span{ flex:1; font:700 13px Inter,sans-serif; } .psg-left{ color:#B42318; } .psg-clear{ color:#0B6B5B; }
   body.theme-dark .psg-left{ color:#FF9C8A; } body.theme-dark .psg-clear{ color:#6FD8C3; }
@@ -11363,7 +11365,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function isWeighCard(t){ return !!t && (t.source === 'auto-weight' || /^\s*weigh/i.test(t.name || '')); }
   function kPrepParts(task, c){
     const p = subProgress(task), n = prepDaysTo(c.nextPlacement), open = (task.subs || []).filter(x=> !x.done);
-    const isA = x=>{ const u = x.prepUid && prepUnit(c, x.prepUid), sec = u && prepNoteSecOf(c, u); return !!(u && sec && prepIsAfter(sec, u)); };
+    const isA = x=>{ const u = x.prepUid && prepUnit(c, x.prepUid), sec = u && prepNoteSecOf(c, u); return !!(u && sec && (prepIsAfter(sec, u) || prepIsLater(c, u))); };
     return { p, n, bef: open.filter(x=> !isA(x)), aft: open.filter(isA) };
   }
   // ── Shed prep card (2026-12-23, pieces shared with the Crew app in js/prepcard.js) ──
@@ -13494,6 +13496,10 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     st.delete(o); st.add(prepStageKey(newSec, newJob)); settings.prepAfter = [...st]; }
   function prepBeforeOpen(c){ return prepUnits(c).filter(x=> !x.u.done && !prepIsAfter(x.sec, x.u)); }
   function prepAfterOpen(c){ return prepUnits(c).filter(x=> !x.u.done && prepIsAfter(x.sec, x.u)); }
+  // Skipped for now at sign-off (2026-12-27, the user: 'user can skip a task for now … it should still stay as task even when
+  // user click the ready for placement'): u.later. The shed is ready; the job stays open on its prep card and in Shed prep.
+  function prepIsLater(c, u){ return !!(c && c.status === 'ready' && u && u.later && !u.done); }
+  function prepStayOpen(c){ return prepUnits(c).filter(x=> !x.u.done && (prepIsAfter(x.sec, x.u) || prepIsLater(c, x.u))); }
   // Not needed this batch: ticked as N/A; a step it had on the shed's card comes off
   function prepSkipUnit(c, u){
     const tk = u.taskId ? tasks.find(t=> t.id === u.taskId) : null;
@@ -13515,7 +13521,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function prepPlaced(c){
     const t = dateKey(new Date());
     if(!(c.nextPlacement && c.nextPlacement <= t)) return false;
-    const after = c.status === 'ready' ? prepAfterOpen(c).length : 0;   // after-placement jobs keep a ready checklist open (2026-11-11)
+    const after = c.status === 'ready' ? prepStayOpen(c).length : 0;   // after-placement jobs keep a ready checklist open (2026-11-11)
     if(c.status === 'ready' && !after) return true;
     if(!after && mlogDaysBetween(c.nextPlacement, t) > PREP_KEEP_DAYS) return true;
     return shedPrep.some(x=> x !== c && x.shed === c.shed && !x.isTpl && (x.createdAt || 0) > (c.createdAt || 0));
@@ -14224,7 +14230,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
           const bun = !!(tk && tk.prep && tk.prep.bundle);
           const k = u.done ? (u.skip ? 'skip' : 'done') : f.late ? 'late' : f.today ? 'today' : tk ? 'task' : f.noday ? 'noday' : '';
           const lab = u.skip ? 'Not needed' : u.done ? (u.doneBy || 'Done') : f.late ? 'Task ' + shortD(tk.date) + ' · late' : f.today ? 'Task today' : tk ? 'Task ' + shortD(tk.date) : f.noday ? 'No day yet' : '';
-          const ro = col.c.status === 'ready' && !prepIsAfterName(S.t, R.own ? null : R.t);   // a ready shed still ticks its After placement jobs
+          const ro = col.c.status === 'ready' && !prepIsAfterName(S.t, R.own ? null : R.t) && !prepIsLater(col.c, u);   // a ready shed still ticks its After placement jobs
           if(prepPick && prepPick.shed === col.sh){
             const can = !u.done && !u.taskId && !ro, on = prepPick.sel.has(u.id);
             return `<td class="pl-c pk">${can ? `<button type="button" class="pl-cbx${on ? ' on' : ''}" data-pl-pick="${enc(u.id)}" aria-pressed="${on}" aria-label="${enc((on ? 'Unpick ' : 'Pick ') + R.t)}">${on ? '✓' : ''}</button>` : `<span class="pl-cbx dis" title="${u.done ? 'Already done' : 'Already in a task'}"></span>`}</td>`;
@@ -14279,7 +14285,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   // On track · Watch (jobs left and placement is today/tomorrow) · Ready · Not started
   function prepTrackStatus(c){
     const p = prepProgress(c), left = p.total - p.done, n = prepDaysTo(c.nextPlacement);
-    if(c.status === 'ready'){ const a = prepAfterOpen(c); if(!a.length) return { cls:'ok', t:'Ready' };
+    if(c.status === 'ready'){ const a = prepStayOpen(c); if(!a.length) return { cls:'ok', t:'Ready' };
       const late = a.some(x=>{ const f = prepUnitFlags(c, x.u); return f.late || f.noday; });
       return { cls: late ? 'warn' : 'on', t: (n != null && n <= 0 ? 'Chicks in · ' : 'Ready · ') + a.map(x=> x.u.t).join(', ') + ' open' }; }
     if(!left) return { cls:'ok', t:'All jobs done' };
@@ -14391,11 +14397,11 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const head = `<div class="ptk-row ptk-head" style="${cols}" aria-hidden="true"><span>Shed</span>${secs.map((t, i)=> `<span title="${escapeHtmlAttr(t)}">${i + 1} · ${escapeHtml(t)}</span>`).join('')}<span>Maintenance</span><span class="r">Done</span><span class="r">Placement</span></div>`;
     // Marked ready (2026-10-29): the shed moves on to the next batch — one line, waiting for chicks; ✓ Ready reopens it
     const readyOf = c=>{ const n = prepDaysTo(c.nextPlacement), nb = prepNextBatchOf(c);
-      return `<div class="ptk-row birds nextb"><span class="ptk-sh"><b>Shed ${escapeHtml(c.shed)}</b><small>Ready for chicks</small></span><span class="ptk-bt">${nb ? '#' + escapeHtml(String(nb)) + ' · ' : 'Next batch · '}${c.nextPlacement ? 'chicks ' + escapeHtml(prepFmt(c.nextPlacement)) + (n != null && n >= 0 ? ' · ' + (n === 0 ? 'today' : 'in ' + n + (n === 1 ? ' day' : ' days')) : '') : 'no chicks date yet'}${c.readyBy ? ' · signed off by ' + escapeHtml(c.readyBy) : ''}</span><span class="ptk-pl"><button type="button" class="ptk-rdy ok" data-prep-unready="${escapeHtmlAttr(c.id)}" title="Signed off by mistake? Click to reopen the checklist">✓ Ready</button></span></div>${(()=>{ const a = prepAfterOpen(c); if(!a.length) return '';
+      return `<div class="ptk-row birds nextb"><span class="ptk-sh"><b>Shed ${escapeHtml(c.shed)}</b><small>Ready for chicks</small></span><span class="ptk-bt">${nb ? '#' + escapeHtml(String(nb)) + ' · ' : 'Next batch · '}${c.nextPlacement ? 'chicks ' + escapeHtml(prepFmt(c.nextPlacement)) + (n != null && n >= 0 ? ' · ' + (n === 0 ? 'today' : 'in ' + n + (n === 1 ? ' day' : ' days')) : '') : 'no chicks date yet'}${c.readyBy ? ' · signed off by ' + escapeHtml(c.readyBy) : ''}</span><span class="ptk-pl"><button type="button" class="ptk-rdy ok" data-prep-unready="${escapeHtmlAttr(c.id)}" title="Signed off by mistake? Click to reopen the checklist">✓ Ready</button></span></div>${(()=>{ const a = prepStayOpen(c), lt = a.filter(x=> prepIsLater(c, x.u)).length; if(!a.length) return '';
       return `<div class="ptk-after">${a.map(x=>{ const f = prepUnitFlags(c, x.u), tk = x.u.taskId ? tasks.find(t=> t.id === x.u.taskId) : null;
         const cls = f.late ? 'late' : f.today ? 'today' : f.noday ? 'noday' : tk ? 'task' : '';
-        const when = f.late ? 'was due ' + prepFmt(tk.date) : tk ? prepFmt(tk.date) : f.noday ? 'chicks are in — give it a day' : 'after the chicks arrive';
-        return `<button type="button" class="ptk-aj ${cls}" data-prep-tick="${escapeHtmlAttr(c.id + '|' + x.u.id)}" title="${escapeHtmlAttr('Tick ' + x.u.t + ' in Shed ' + c.shed)}"><span class="ptk-ab" aria-hidden="true"></span><b>${escapeHtml(x.u.t)}</b><small>${escapeHtml(when)}</small></button>`; }).join('')}<span class="ptk-an">After placement · Shed ${escapeHtml(c.shed)}'s checklist closes when these are done</span></div>`; })()}`; };
+        const when = f.late ? 'was due ' + prepFmt(tk.date) : tk ? prepFmt(tk.date) : prepIsLater(c, x.u) ? 'skipped for now' : f.noday ? 'chicks are in — give it a day' : 'after the chicks arrive';
+        return `<button type="button" class="ptk-aj ${cls}" data-prep-tick="${escapeHtmlAttr(c.id + '|' + x.u.id)}" title="${escapeHtmlAttr('Tick ' + x.u.t + ' in Shed ' + c.shed)}"><span class="ptk-ab" aria-hidden="true"></span><b>${escapeHtml(x.u.t)}</b><small>${escapeHtml(when)}</small></button>`; }).join('')}<span class="ptk-an">${lt === a.length ? 'Skipped for now' : lt ? 'Skipped for now and after placement' : 'After placement'} · Shed ${escapeHtml(c.shed)}'s checklist closes when these are done</span></div>`; })()}`; };
     const rowOf = c=>{
       const p = prepProgress(c), st = prepTrackStatus(c), n = prepDaysTo(c.nextPlacement);
       const info = secs.map(t=> prepSecInfo(prepSecOf(c, t)));
@@ -14599,26 +14605,33 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   // ── Sign-off (2026-11-11): Ready for placement needs every Before placement job done or marked not needed, and every
   // maintenance report on the shed decided — Ignore, or Acknowledge & make a task (a task linked to the report, on the
   // Maintenance board's Task route). After placement jobs are listed and stay open. Nothing is ticked for you any more.
-  let prepSignCid = null;
-  function openPrepSignOff(cid){ const c = prepFind(cid); if(!c) return; prepSignCid = cid; prepSignFill(); $('#prepSignModal').classList.add('open'); }
-  function prepSignState(c){ const before = prepBeforeOpen(c), m = prepMt(c), reps = m.open.concat(m.ack), after = prepAfterOpen(c); return { before, reps, after, n: before.length + reps.length }; }
+  // Skip for now (2026-12-27): the job stays a task. Nothing is saved until the last button; with skips it asks once more.
+  let prepSignCid = null, prepSignLater = new Set(), prepSignAsk = false;
+  function openPrepSignOff(cid){ const c = prepFind(cid); if(!c) return; prepSignCid = cid; prepSignLater = new Set(); prepSignAsk = false; prepSignFill(); $('#prepSignModal').classList.add('open'); }
+  function prepSignState(c){ const all = prepBeforeOpen(c), later = all.filter(x=> prepSignLater.has(x.u.id)), before = all.filter(x=> !prepSignLater.has(x.u.id)), m = prepMt(c), reps = m.open.concat(m.ack), after = prepAfterOpen(c); return { before, later, reps, after, n: before.length + reps.length }; }
   function prepSignFill(){
     const c = prepFind(prepSignCid), box = $('#prepSignBody'); if(!c || !box) return;
     const st = prepSignState(c), a = escapeHtmlAttr, e = escapeHtml;
     const ago = iso=>{ const d = Math.round((Date.now() - Date.parse(iso || '')) / 864e5); return !isFinite(d) ? '' : d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
     const n = prepDaysTo(c.nextPlacement);
     $('#prepSignTitle').textContent = `Shed ${c.shed} · Ready for placement`;
-    const jobRow = x=> `<div class="psg-row"><div class="psg-tx"><b>${e(x.u.t)}</b><small>${e(x.u === x.sec ? 'Section' : x.sec.t)}</small></div><div class="psg-acts"><button type="button" class="pmt-b q" data-psg-skip="${a(x.u.id)}" title="Not needed this batch, e.g. curtains in summer">Not needed</button><button type="button" class="pmt-b pri" data-psg-done="${a(x.u.id)}" title="It's done — tick it">✓ Done</button></div></div>`;
+    const jobRow = x=> `<div class="psg-row"><div class="psg-tx"><b>${e(x.u.t)}</b><small>${e(x.u === x.sec ? 'Section' : x.sec.t)}</small></div><div class="psg-acts"><button type="button" class="pmt-b q" data-psg-skip="${a(x.u.id)}" title="Not needed this batch, e.g. curtains in summer">Not needed</button><button type="button" class="pmt-b amb" data-psg-later="${a(x.u.id)}" title="Leave it for now: the shed can be ready, and the job stays as a task">Skip for now</button><button type="button" class="pmt-b pri" data-psg-done="${a(x.u.id)}" title="It's done — tick it">✓ Done</button></div></div>`;
+    const laterRow = x=> `<div class="psg-row soft"><div class="psg-tx"><b>${e(x.u.t)}</b><small>${e(x.u === x.sec ? 'Section' : x.sec.t)}</small></div><span class="psg-stay">Stays as a task</span><button type="button" class="pmt-b q" data-psg-unlater="${a(x.u.id)}" title="Put it back on the list to sort out">Undo</button></div>`;
+    if(prepSignAsk && !st.n && st.later.length){ const k = st.later.length;
+      box.innerHTML = `<div class="psg-ask"><h3>${k} job${k === 1 ? ' is' : 's are'} not done. Is Shed ${e(c.shed)} still ready?</h3><ul>${st.later.map(x=> `<li>${e(x.u.t)}</li>`).join('')}</ul><p>${k === 1 ? 'It stays' : 'They stay'} open on the Shed ${e(c.shed)} prep card until ${k === 1 ? 'it is' : 'they are'} done.</p></div>
+        <div class="psg-foot"><span></span><button type="button" class="btn-ghost" data-psg-back title="Back to the list">Go back</button><button type="button" class="btn-app" data-psg-yes title="Mark the shed ready and keep these jobs as tasks">Yes, ready for placement</button></div>`;
+      return; }
+    prepSignAsk = false;
     const repRow = ({ r })=> `<div class="psg-row"><div class="psg-tx"><b>${e(rpLabel(r))}${r.urgent ? ' <span class="pmt-pill new">Urgent</span>' : ''}</b><small>${e([r.createdBy ? 'Reported by ' + r.createdBy : 'Reported', ago(r.createdAt)].filter(Boolean).join(' · '))}${r.notes ? ' · ' + e(String(r.notes).slice(0, 80)) : ''}</small></div><div class="psg-acts"><button type="button" class="pmt-b q" data-psg-ign="${a(r.id)}" title="Not needed before chicks — the report stays open in Maintenance">Ignore</button><button type="button" class="pmt-b amb" data-psg-task="${a(r.id)}" title="Make a task for today from this report — it goes on the Maintenance board as a task">Acknowledge &amp; make a task</button></div></div>`;
     const doneRep = ({ r, st: k })=>{ const t = k === 'task' ? tasks.find(x=> x.id === r.linkedTaskId) : null;
       return `<div class="psg-row soft"><div class="psg-tx"><b>${e(rpLabel(r))}</b><small>${t ? 'Task "' + e(t.name) + '" · ' + e(prepFmt(t.date) || 'no day') : 'Not needed before chicks — stays open in Maintenance'}</small></div><span class="pmt-pill ${k === 'task' ? 'task' : 'ack'}">${k === 'task' ? 'Task made' : 'Ignored'}</span></div>`; };
     const decided = (()=>{ const m = prepMt(c); return m.task.concat(m.ign); })();
     const aftRow = x=>{ const tk = x.u.taskId ? tasks.find(t=> t.id === x.u.taskId) : null; return `<div class="psg-row soft"><div class="psg-tx"><b>${e(x.u.t)}</b><small>${tk ? 'Task ' + e(prepFmt(tk.date)) : 'No day yet — give it one when you plan placement'}</small></div><span class="psg-stay">Stays open</span></div>`; };
-    box.innerHTML = `<p class="psg-lead">${c.nextPlacement ? `Chicks ${e(prepFmt(c.nextPlacement))}${n != null && n >= 0 ? ' · ' + (n === 0 ? 'today' : 'in ' + n + (n === 1 ? ' day' : ' days')) : ''}. ` : ''}Everything before placement must be done or marked not needed, and every maintenance report decided.</p>
-      <section class="psg-sec"><h3>Jobs before placement <span>${st.before.length ? st.before.length + ' open' : '✓ all done'}</span></h3>${st.before.length ? st.before.map(jobRow).join('') : '<p class="psg-ok">Every job before placement is done.</p>'}</section>
+    box.innerHTML = `<p class="psg-lead">${c.nextPlacement ? `Chicks ${e(prepFmt(c.nextPlacement))}${n != null && n >= 0 ? ' · ' + (n === 0 ? 'today' : 'in ' + n + (n === 1 ? ' day' : ' days')) : ''}. ` : ''}Each job before placement is done, not needed or skipped for now, and every maintenance report decided. A skipped job stays as a task.</p>
+      <section class="psg-sec"><h3>Jobs before placement <span>${st.before.length ? st.before.length + ' open' : st.later.length ? st.later.length + ' skipped for now' : '✓ all done'}</span></h3>${st.before.length > 1 ? `<button type="button" class="pmt-b amb psg-all" data-psg-lateall title="Leave every open job for now: they all stay as tasks">Skip all ${st.before.length} for now</button>` : ''}${st.before.length ? st.before.map(jobRow).join('') : st.later.length ? '' : '<p class="psg-ok">Every job before placement is done.</p>'}${st.later.map(laterRow).join('')}</section>
       <section class="psg-sec"><h3>Maintenance reports · Shed ${e(c.shed)} <span>${st.reps.length ? st.reps.length + ' to decide' : '✓ none open'}</span></h3>${st.reps.length ? st.reps.map(repRow).join('') : decided.length ? '' : '<p class="psg-ok">No maintenance report waiting on this shed.</p>'}${decided.map(doneRep).join('')}</section>
       ${st.after.length ? `<section class="psg-sec"><h3>After placement <span>${st.after.length} stay${st.after.length === 1 ? 's' : ''} open</span></h3>${st.after.map(aftRow).join('')}</section>` : ''}
-      <div class="psg-foot"><span class="${st.n ? 'psg-left' : 'psg-clear'}">${st.n ? st.n + ' thing' + (st.n === 1 ? '' : 's') + ' to sort out first' : '✓ All clear'}</span><button type="button" class="btn-ghost" data-psg-close>Cancel</button><button type="button" class="btn-app" data-psg-go${st.n ? ' disabled' : ''}>Ready for placement</button></div>`;
+      <div class="psg-foot"><span class="${st.n ? 'psg-left' : 'psg-clear'}">${st.n ? st.n + ' thing' + (st.n === 1 ? '' : 's') + ' to sort out first' : st.later.length ? st.later.length + ' skipped, ' + (st.later.length === 1 ? 'stays as a task' : 'stay as tasks') : '✓ All clear'}</span><button type="button" class="btn-ghost" data-psg-close>Cancel</button><button type="button" class="btn-app" data-psg-go${st.n ? ' disabled' : ''}>Ready for placement</button></div>`;
   }
   function prepReportQuickTask(c, r){
     if(r.linkedTaskId && tasks.some(t=> t.id === r.linkedTaskId)){ (c.mt || (c.mt = {}))[r.id] = 'ack'; return; }
@@ -14628,12 +14641,25 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     prepHist(c, `Shed ${c.shed}: report "${rpLabel(r)}" acknowledged — task "${t.name}" made for today`);
     showToast(`Task made for today: "${t.name}" — it's on the Maintenance board.`);
   }
+  // a skipped job that was never on the planner goes on the shed's prep card (or starts one for today)
+  function prepKeepAsTask(c, L){
+    if(!L.length) return;
+    const lst = prepOpenTaskList(c); if(lst){ prepUpdateTaskList(lst, c, L); return; }
+    const d = dateKey(new Date());
+    const t = addTask(`Shed ${c.shed} – Preparation`, '🧹', d, { assignees: [], prep: { cid: c.id, uid: L[0].u.id, uids: L.map(x=> x.u.id), shed: c.shed, bundle: true, daily: false },
+      subs: L.map(x=> ({ id: uid(), t: x.u === x.sec ? x.sec.t : x.u.t, sec: x.sec.t, prepUid: x.u.id })) });
+    L.forEach(x=>{ x.u.taskId = t.id; x.u.taskDate = d; x.u.taskWho = ''; });
+  }
   function prepSignCommit(c){
-    c.status = 'ready'; c.readyAt = new Date().toISOString(); c.readyBy = managerName() || 'Manager'; c.seen = true;
+    const later = prepBeforeOpen(c).filter(x=> prepSignLater.has(x.u.id)), now = new Date().toISOString();
+    prepUnits(c).forEach(x=>{ if(!later.includes(x)) delete x.u.later; });
+    later.forEach(x=>{ x.u.later = { at: now, by: managerName() || 'Manager' }; });
+    prepKeepAsTask(c, later.filter(x=> !x.u.taskId || !tasks.some(t=> t.id === x.u.taskId)));
+    c.status = 'ready'; c.readyAt = now; c.readyBy = managerName() || 'Manager'; c.seen = true;
     const a = prepAfterOpen(c);
-    addHistory('Shed preparation', `Shed ${c.shed} signed off — ready for placement${a.length ? ` (${a.length} after placement still open)` : ''}`);
+    addHistory('Shed preparation', `Shed ${c.shed} signed off — ready for placement${later.length ? `, ${later.length} skipped for now: ${later.map(x=> x.u.t).join(', ')}` : ''}${a.length ? ` (${a.length} after placement still open)` : ''}`);
     persist(); renderAll();
-    showToast(`Shed ${c.shed} is ready for placement.${a.length ? ` ${a.map(x=> x.u.t).join(', ')} stay${a.length === 1 ? 's' : ''} open for after the chicks arrive.` : ''}`);
+    showToast(`Shed ${c.shed} is ready for placement.${later.length ? ` ${later.length} skipped job${later.length === 1 ? ' stays' : 's stay'} on its prep card.` : ''}${a.length ? ` ${a.map(x=> x.u.t).join(', ')} stay${a.length === 1 ? 's' : ''} open for after the chicks arrive.` : ''}`);
   }
   function prepSignClick(e){
     const g = sel=> e.target.closest(sel); let b; const c = prepFind(prepSignCid); if(!c) return;
@@ -14643,7 +14669,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if((b = g('[data-psg-ign]'))){ const r = (reports || []).find(x=> x.id === b.dataset.psgIgn); (c.mt || (c.mt = {}))[b.dataset.psgIgn] = 'ign';
       prepHist(c, `Shed ${c.shed}: report ${r ? '"' + rpLabel(r) + '" ' : ''}ignored for placement`); persist(); renderAll(); prepSignFill(); return; }
     if((b = g('[data-psg-task]'))){ const r = (reports || []).find(x=> x.id === b.dataset.psgTask); if(r){ prepReportQuickTask(c, r); persist(); renderAll(); } prepSignFill(); return; }
-    if(g('[data-psg-go]')){ if(prepSignState(c).n){ prepSignFill(); return; } $('#prepSignModal').classList.remove('open'); prepSignCommit(c); }
+    if((b = g('[data-psg-later]'))){ prepSignLater.add(b.dataset.psgLater); prepSignFill(); return; }
+    if((b = g('[data-psg-unlater]'))){ prepSignLater.delete(b.dataset.psgUnlater); prepSignFill(); return; }
+    if(g('[data-psg-lateall]')){ prepSignState(c).before.forEach(x=> prepSignLater.add(x.u.id)); prepSignFill(); return; }
+    if(g('[data-psg-back]')){ prepSignAsk = false; prepSignFill(); return; }
+    if(g('[data-psg-yes]') || g('[data-psg-go]')){ const st = prepSignState(c); if(st.n){ prepSignAsk = false; prepSignFill(); return; }
+      if(st.later.length && !g('[data-psg-yes]')){ prepSignAsk = true; prepSignFill(); return; } $('#prepSignModal').classList.remove('open'); prepSignCommit(c); }
   }
   function plAct(kind, cid){ const b = document.createElement('button'); b.dataset[kind === 'ready' ? 'prepReady' : 'prepUnready'] = cid; prepBoardClick({ target: b }); }
   function prepToggleUnit(cid, id){

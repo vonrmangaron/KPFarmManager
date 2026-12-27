@@ -597,6 +597,16 @@ function computeFarmAlerts() {
     Object.keys(byDay).sort().forEach(k => { const ls = byDay[k], kg = ls.reduce((t, l) => t + (Number(l.plannedKg) || 0), 0);
       alerts.push({ kind: 'warn', loadsCheck: true, msg: `<strong>Feed loads</strong> — Tick Received for the ${fmtShortNoYear(ls[0].date)} ${ls.length > 1 ? ls.length + ' trucks' : 'truck'} (${fmtFeed(kg, 0)}) and add the docket weight. The silo forecast already counts ${ls.length > 1 ? 'them' : 'it'} as in.`, tab: 'g1' }); });
   } catch (e) {}
+  // These three were only on Home's Needs you card, gone since 2026-12-27 (the user: 'remove the needs you, i think
+  // its redundant wqith the bell icon'): sheds not set up, mortality 2 days old, dockets not entered
+  const unset = allSheds.filter(s => !s.placementDate || !(Number(s.initialPopulation) > 0));
+  if (unset.length) alerts.push({ kind: 'warn', msg: `<strong>${unset.length === allSheds.length ? 'All sheds' : 'Shed' + (unset.length === 1 ? ' ' : 's ') + unset.map(s => s.id).join(', ')}</strong> — Set up. Placement date or birds placed still missing.`, tab: 'shedsetup' });
+  const noMort = allSheds.filter(s => { if (!s.placementDate || !(Number(s.initialPopulation) > 0) || s.closed || dateOnly(s.placementDate) > dateOnly(today)) return false;
+    if (s.cleanoutDate && dateOnly(s.cleanoutDate) < dateOnly(today)) return false;
+    return daysBetween(dateOnly(s.mortalityUpdatedAt || s.placementDate), dateOnly(today)) >= 2; });
+  if (noMort.length) alerts.push({ kind: 'warn', msg: `<strong>Shed${noMort.length === 1 ? ' ' : 's '}${noMort.map(s => s.id).join(', ')}</strong> — Enter mortality. Not updated for 2 days or more.`, act: 'data-mgr-mort' });
+  try { const nd = alerts.some(a => a.loadsCheck) ? 0 : farmLoadsSummary().needsActual;
+    if (nd > 0) alerts.push({ kind: 'warn', msg: `<strong>Feed loads</strong> — Enter the docket weight for ${nd} delivered load${nd === 1 ? '' : 's'}. ${nd === 1 ? 'It is' : 'They are'} still on the planned weight.`, act: 'data-mgr-loads' }); } catch (e) {}
   // A pickup whose date has passed still carries the estimated weight
   allSheds.forEach(shed => {
     (shed.pickups || []).forEach(p => {
@@ -639,7 +649,7 @@ function renderAlertsPopoverBody() {
   const alerts = computeFarmAlerts();
   if (!alerts.length) return `<p style="font-size:13px;color:var(--muted);margin:0;padding:14px 16px">All systems normal — no alerts.</p>`;
   return `<div class="dash-alerts" style="padding:10px">${alerts.map(a =>
-    `<button class="dash-alert dash-alert-${a.kind}" ${a.closeShed ? `data-alert-close="${a.closeShed}"` : a.loadsCheck ? `data-alert-loads="1"` : a.pairLeftover ? `data-alert-leftover="${a.pairLeftover}"` : a.shedId ? `data-alert-shed="${a.shedId}"` : a.feedGroup ? `data-alert-feed="${a.feedGroup}"` : `data-tab="${a.tab}"`} type="button" style="width:100%;text-align:left;border:none;cursor:pointer;font-family:inherit">
+    `<button class="dash-alert dash-alert-${a.kind}" ${a.act ? a.act : a.closeShed ? `data-alert-close="${a.closeShed}"` : a.loadsCheck ? `data-alert-loads="1"` : a.pairLeftover ? `data-alert-leftover="${a.pairLeftover}"` : a.shedId ? `data-alert-shed="${a.shedId}"` : a.feedGroup ? `data-alert-feed="${a.feedGroup}"` : `data-tab="${a.tab}"`} type="button" style="width:100%;text-align:left;border:none;cursor:pointer;font-family:inherit">
       <span class="dash-alert-dot dash-alert-dot-${a.kind}"></span><span>${a.msg}</span>
     </button>`
   ).join('')}</div>`;

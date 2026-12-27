@@ -487,11 +487,10 @@ pending.push(Promise.all(pending.slice()).then(()=>{
       predState.feedWarnDays=14;
       // booked the day after it runs low: covered, no alerts anywhere
       farmLoads=farmLoads.concat([{id:'B1',date:addDays(x.dep,1),plannedKg:60000,actualKg:null,feedType:'grower',splitKg:{[g]:60000}}]);
-      x=mgrSiloOutlook().find(o=>o.g===g);out.covered=x.covered;out.bellCovered=feedMsgs().length;out.homeCovered=mgrNeeds(mgrSiloOutlook()).filter(c=>/load/i.test(c.title||'')&&c.title.includes(mgrFeedingLabel(x))).length;
+      x=mgrSiloOutlook().find(o=>o.g===g);out.covered=x.covered;out.bellCovered=feedMsgs().length;
       // booked long after the silos run empty: bring it forward
       farmLoads=farmLoads.filter(l=>l.id!=='B1').concat([{id:'B2',date:addDays(x.dep,20),plannedKg:60000,actualKg:null,feedType:'grower',splitKg:{[g]:60000}}]);
       x=mgrSiloOutlook().find(o=>o.g===g);out.late=!x.covered&&!!x.booked&&!!x.empty;out.bellLate=feedMsgs().some(m=>/Bring the .* load forward/.test(m));
-      out.homeLate=mgrNeeds(mgrSiloOutlook()).some(c=>/Bring the .* load forward/.test(c.title||''));
       // starter silo window
       predState.starterAlertDays=7;
       out.st=[starterAlertDue({daysToCo:20,state:'pick'}),starterAlertDue({daysToCo:7,state:'pick'}),starterAlertDue({daysToCo:20,state:'action',openBy:addDays(T,-1)}),starterAlertDue({daysToCo:20,state:'action',openBy:addDays(T,5)})];
@@ -505,8 +504,8 @@ pending.push(Promise.all(pending.slice()).then(()=>{
   ok(r.dep&&r.days>=0,'test pair runs low: in '+r.days+' days');
   ok(r.dueAtDays&&r.bellAtDays===1,'alert when the warn days reach the run-low day');
   ok(r.notDueEarlier,'no alert while the run-low day is further off than the warn days');
-  ok(r.covered&&r.bellCovered===0&&r.homeCovered===0,'a load booked after the run-low day covers it: no bell, no Home card');
-  ok(r.late&&r.bellLate&&r.homeLate,'a load booked after the silos run empty: "bring it forward" instead');
+  ok(r.covered&&r.bellCovered===0,'a load booked after the run-low day covers it: no bell');
+  ok(r.late&&r.bellLate,'a load booked after the silos run empty: "bring it forward" instead');
   ok(JSON.stringify(r.st)==='[false,true,true,false]','starter: 7 days before clean-out, or when it must be opened sooner: '+JSON.stringify(r.st));
   ok(r.st21===true&&r.stBad===7,'starter days adjustable, bad value falls back to 7');
   ok(r.inCloud,'both settings go in the cloud file');
@@ -727,14 +726,13 @@ console.log('32. A past truck not ticked Received: bell alert + Home row; ticked
     farmLoads.forEach(l=>{l.received=false;});
     saveLoad({date:addDays(T,2),feedType:'finisher',plannedKg:60000,splitKg:{1:60000,2:0,3:0,4:0},note:'',actualKg:null});
     const al=()=>computeFarmAlerts().filter(a=>a.loadsCheck);
-    const a1=al(),home=mgrNeeds([]).some(n=>/Tick Received for 1 load/.test(n.title)),html=renderAlertsPopoverBody();
+    const a1=al(),html=renderAlertsPopoverBody();
     const bal=balanceOnEndOfDay(1,T,true);
     farmLoads.forEach(l=>{if(dateOnly(l.date)<T)l.received=true;});const a2=al();
     farmLoads=keep;
-    return {n1:a1.length,msg:a1[0]&&a1[0].msg,home,btn:/data-alert-loads/.test(html),n2:a2.length,balOk:Number.isFinite(bal)};})()`);
+    return {n1:a1.length,msg:a1[0]&&a1[0].msg,btn:/data-alert-loads/.test(html),n2:a2.length,balOk:Number.isFinite(bal)};})()`);
   ok(r&&r.n1===1&&/Tick Received/.test(r.msg),'one alert for the past unticked truck ('+(r&&r.msg)+')');
   ok(r&&r.btn,'the alert opens the Loads tool');
-  ok(r&&r.home,'Home shows "Tick Received for 1 load"');
   ok(r&&r.n2===0,'no alert once ticked; a future truck never alerts');
 }
 
@@ -1538,6 +1536,26 @@ console.log('56. A pickup is caught the evening before its kill-sheet date (2026
   ok(r&&/caught the evening before/.test(r.md)&&/\(picked up last night\)/.test(r.md)&&/\(caught tonight\)/.test(r.md)&&!/could not be worked out/.test(r.md),'the farm report says it too');
   ok(r&&r.next&&/First out tonight|Next out tonight/.test(r.hero)&&/caught tonight/.test(r.home)&&/picked up last night/.test(r.home),'Home: countdown and week list');
   ok(r&&r.ratio>.75&&r.ratio<.88&&!/(^|,)5(,|$)/.test(r.act),'density this morning leaves out last night\'s birds; an emptied shed is off the list '+(r&&r.ratio+' '+r.act));
+}
+
+console.log('59. The bell has what Needs you had; Home shows this week and next week (2026-12-27)');
+{
+  const r=run('bell instead of Needs you',`(()=>{const T=mgrToday(),keep=JSON.stringify(farmData),kl=farmLoads,wk=mgrWeekSel;
+    try{mgrWeekSel=null;const S=n=>farmData.sheds.find(s=>s.id===n);
+      farmData.sheds.forEach(s=>Object.assign(s,{placementDate:addDays(T,-20),initialPopulation:50000,mortality:500,mortalityUpdatedAt:addDays(T,-1),closed:false,predictedPickups:[],pickups:[],cleanoutDate:addDays(T,30)}));
+      farmLoads=[{id:'n1',date:addDays(T,2),plannedKg:30000,actualKg:null,feedType:'finisher',splitKg:{1:30000}},{id:'n2',date:addDays(T,9),plannedKg:40000,actualKg:null,feedType:'finisher',splitKg:{2:40000}},{id:'n3',date:addDays(T,14),plannedKg:50000,actualKg:null,feedType:'finisher',splitKg:{2:50000}}];
+      const m=()=>computeFarmAlerts().map(a=>a.msg).join(' | '),quiet=m();
+      S(3).mortalityUpdatedAt=addDays(T,-2);S(5).initialPopulation=0;farmLoads.push({id:'p1',date:addDays(T,-3),plannedKg:20000,actualKg:null,received:true,feedType:'finisher',splitKg:{1:20000}});
+      const loud=m(),body=renderAlertsPopoverBody();
+      const cols=h=>h.split('class="wk-col"').slice(1),all=cols(mgrWeekHtml());mgrWeekSel=iso(addDays(T,8));const one=cols(mgrWeekHtml());
+      return {quiet,loud,body,all,one,home:renderHomeView(),n:mgrWeekDays().length};
+    }finally{const k=JSON.parse(keep);Object.keys(farmData).forEach(x=>delete farmData[x]);Object.assign(farmData,k);farmData.sheds.forEach(s=>['placementDate','cleanoutDate','mortalityUpdatedAt'].forEach(f=>{if(s[f])s[f]=new Date(s[f]);}));farmLoads=kl;mgrWeekSel=wk;arPlanCache.clear();gompertzCache=new Map();autoPlanCache=new Map();}})()`);
+  ok(r&&!/Set up\.|Enter mortality|docket weight/.test(r.quiet),'nothing to set up or enter: the bell says nothing about it');
+  ok(r&&/Shed 5<\/strong> — Set up/.test(r.loud)&&/Shed 3<\/strong> — Enter mortality/.test(r.loud)&&/docket weight for 1 delivered load\./.test(r.loud),'shed setup, mortality and docket weights are in the bell '+(r&&r.loud));
+  ok(r&&/data-tab="shedsetup"/.test(r.body)&&/data-mgr-mort/.test(r.body)&&/data-mgr-loads/.test(r.body),'and each one opens its place');
+  ok(r&&!/Needs you/.test(r.home)&&/This week/.test(r.home)&&/Next week/.test(r.home),'Home: no Needs you, two weeks');
+  ok(r&&r.n===7&&r.all.length===2&&/30 t|30\.0 t/.test(r.all[0])&&/40 t|40\.0 t/.test(r.all[1])&&!/50(\.0)? t/.test(r.all.join())&&r.all.every(c=>c.split('data-wk-day').length===8),'each load in its own week, day 15 left out');
+  ok(r&&/30(\.0)? t/.test(r.one[0])&&/Nothing booked that day/.test(r.one[1]),'a day tapped in next week leaves this week as it is');
 }
 
 console.log('58. Every page loads files of its own release');

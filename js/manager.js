@@ -47,34 +47,11 @@ function mgrSiloOutlook(){
 // and no booked load already covers it
 function feedAlertDue(x){return !!x&&!!x.dep&&x.days<=feedWarnDays()&&x.feeding.length>0&&!x.covered;}
 function mgrFeedingLabel(x){const f=x.feeding||[];return f.length&&f.length<shedsForGroup(x.g).filter(s=>s.placementDate&&!s.closed).length?'Shed'+(f.length===1?' ':'s ')+f.join(' & '):pairLabel(x.g);}
-// Up to 4 things to do now; growth notes stay in the bell
-function mgrNeeds(silos){
-  const out=typeof closeNeeds==='function'?closeNeeds():[],today=mgrToday(),hour=new Date().getHours();
-  if(typeof pairAllClosed==='function')silos=silos.filter(x=>!pairAllClosed(x.g));   // finished pairs: no silo reminders
-  // Sheds with no placement date or no birds yet: one row to the Set up sheds page
-  const unset=farmData?farmData.sheds.filter(s=>!s.placementDate||!(Number(s.initialPopulation)>0)):[];
-  if(unset.length)out.push({tone:'warn',title:`Set up ${unset.length===farmData.sheds.length?'the sheds':unset.length+' shed'+(unset.length===1?'':'s')}`,sub:'Placement date and birds placed still missing',act:'data-tab="shedsetup"'});
-  silos.filter(x=>feedAlertDue(x)&&!x.booked).forEach(x=>out.push({tone:x.days<=3?'bad':'warn',title:`Book a load for ${mgrFeedingLabel(x)}`,sub:`Silos run low ${/^(today|tomorrow)$/i.test(mgrWhen(x.dep))?mgrWhen(x.dep).toLowerCase():mgrWhen(x.dep)}${x.days>1?`, in ${x.days} days`:''}`,act:`data-tab="g${x.g}"`}));
-  // booked, but the silos run empty before it comes: bring it forward
-  silos.filter(x=>feedAlertDue(x)&&x.booked).forEach(x=>out.push({tone:'bad',title:`Bring the ${fmtShortNoYear(x.booked)} load forward for ${mgrFeedingLabel(x)}`,sub:`Silos run empty ${/^(today|tomorrow)$/i.test(mgrWhen(x.empty))?mgrWhen(x.empty).toLowerCase():mgrWhen(x.empty)}, before it arrives`,act:'data-mgr-loads'}));
-  // Mortality not entered since before yesterday (sheds that still have birds)
-  const late=mgrPlaced().filter(s=>{if(s.closed)return false;const c=s.cleanoutDate?dateOnly(s.cleanoutDate):null;if(c&&c<today)return false;const u=s.mortalityUpdatedAt?dateOnly(s.mortalityUpdatedAt):null;return !u||mgrDays(u,today)>=2;});
-  if(late.length)out.push({tone:'warn',title:`Enter mortality for ${late.length===mgrPlaced().length?'all sheds':late.length+' shed'+(late.length===1?'':'s')}`,sub:'Not updated for 2 days or more',act:'data-mgr-mort'});
-  silos.filter(x=>!x.reading||x.readAge>=2).forEach(   // 2026-12-13, the user: '2 days' (was: every day after 9 AM)
-x=>out.push({tone:'warn',title:`Read the silos for ${pairLabel(x.g)}`,sub:x.reading?`Last reading ${mgrWhen(dateOnly(x.reading.date)).toLowerCase()==='today'?'today':fmtShortNoYear(x.reading.date)}`:'No reading yet this batch',act:'data-mgr-silo'}));
-  const unrcv=farmLoads.filter(l=>l.date&&!loadReceived(l)&&dateOnly(l.date)<today).length;
-  if(unrcv>0)out.push({tone:'warn',title:`Tick Received for ${unrcv} load${unrcv===1?'':'s'}`,sub:'Past trucks not ticked yet — add the docket weight too',act:'data-mgr-loads'});
-  const sum=farmLoadsSummary();if(sum.needsActual>0&&!unrcv)out.push({tone:'warn',title:`Enter docket weights for ${sum.needsActual} load${sum.needsActual===1?'':'s'}`,sub:'Delivered loads still on their planned weight',act:'data-mgr-loads'});
-  const est=mgrPlaced().reduce((n,s)=>n+(s.pickups||[]).filter(p=>p.date&&dateOnly(p.date)<=today&&p.weightEstimated).length,0);
-  if(est>0)out.push({tone:'warn',title:`Enter kill-sheet weights for ${est} pickup${est===1?'':'s'}`,sub:'Past pickups still on an estimated weight',act:'data-mgr-pickups'});
-  if(typeof autoScaleNeeds==='function'){try{out.push(...autoScaleNeeds());}catch(e){}}
-  return out.slice(0,4);
-}
 // Loads and pickups for today and the next 6 days
 // This week (2026-10-23): every day of the next 7 with its loads and pickups, for the strip + event list
-function mgrWeekDays(){
+function mgrWeekDays(n=7){
   const today=mgrToday(),out=[];
-  for(let i=0;i<7;i++)out.push({date:addDays(today,i),loads:[],pick:[]});
+  for(let i=0;i<n;i++)out.push({date:addDays(today,i),loads:[],pick:[]});
   const at=d=>out.find(x=>iso(x.date)===iso(d));
   farmLoads.forEach(l=>{if(!l.date)return;const x=at(dateOnly(l.date));if(x)x.loads.push(l);});
   mgrPlaced().forEach(s=>(s.pickups||[]).concat((s.predictedPickups||[]).map(p=>({...p,planned:true}))).forEach(p=>{if(!p.date)return;const d=dateOnly(p.date),x=at(d);if(!x||x.pick.some(q=>q.shed===s.id))return;x.pick.push({shed:s.id,birds:Number(p.birds)||0,final:!!p.isFinal,planned:!!p.planned,age:ageInDays(s,d)});}));
@@ -84,32 +61,41 @@ function mgrWeekDays(){
 // Birds are always caught the evening before the kill-sheet date (the user, 2026-12-24): a pickup dated today is
 // already gone this morning, one dated tomorrow is caught tonight.
 function pkWhen(date){const n=mgrDays(mgrToday(),dateOnly(date));return n<=0?'gone':n===1?'tonight':'';}
-let mgrWeekSel=null;   // a day picked in the strip (iso), or null for the whole week
+let mgrWeekSel=null;   // a day picked in the strip (iso), or null for both weeks
 document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('[data-wk-day]');if(!d)return;mgrWeekSel=mgrWeekSel===d.dataset.wkDay?null:d.dataset.wkDay;render();});
+// This week (today and the next 6 days) beside the week after (2026-12-27, the user: 'make the this week into two
+// columns that covers the week after'). A day tapped shows only that day in its own column.
 function mgrWeekHtml(){
-  const days=mgrWeekDays(),WD=['SUN','MON','TUE','WED','THU','FRI','SAT'],todayK=iso(mgrToday());
-  if(mgrWeekSel&&!days.some(x=>iso(x.date)===mgrWeekSel))mgrWeekSel=null;
+  const all=mgrWeekDays(14);
+  if(mgrWeekSel&&!all.some(x=>iso(x.date)===mgrWeekSel))mgrWeekSel=null;
+  return `<section class="mgr-card mgr-week2">
+      <div class="wk-two">${mgrWeekCol('This week',all.slice(0,7))}${mgrWeekCol('Next week',all.slice(7))}</div>
+      <div class="wk-foot"><span>${mgrWeekSel?'Showing one day · tap it again for the whole week':'Tap a day to see just that day'}</span><button type="button" class="mgr-link" data-mgr-loads title="Open Feed loads">Feed loads ›</button></div>
+    </section>`;
+}
+function mgrWeekCol(title,days){
+  const sel=days.some(x=>iso(x.date)===mgrWeekSel)?mgrWeekSel:null,WD=['SUN','MON','TUE','WED','THU','FRI','SAT'],todayK=iso(mgrToday());
   const kgOf=l=>l.actualKg!=null?Number(l.actualKg)||0:Number(l.plannedKg)||0;
   const nLoads=days.reduce((n,x)=>n+x.loads.length,0),tLoads=days.reduce((n,x)=>n+x.loads.reduce((m,l)=>m+kgOf(l),0),0);
   const picks=days.flatMap(x=>x.pick),nFin=picks.filter(p=>p.final).length,nBirds=picks.reduce((n,p)=>n+p.birds,0);
   const I={feed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h13V7H3zM16 10h3l2 3v4h-5"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
     pick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>'};
   const strip=days.map(x=>{const k=iso(x.date),has=x.loads.length||x.pick.length;
-    return `<button type="button" class="wk-day${k===todayK?' today':''}${k===mgrWeekSel?' sel':''}${has?'':' empty'}" data-wk-day="${k}" title="${escapeAttr(fmtShortNoYear(x.date))}${has?'':' · nothing booked'}" aria-pressed="${k===mgrWeekSel}"><small>${WD[x.date.getDay()]}</small><b>${x.date.getDate()}</b><span class="wk-dots">${x.loads.length?`<i class="wk-dot feed">${I.feed}</i>`:''}${x.pick.length?`<i class="wk-dot pick">${I.pick}</i>`:''}</span></button>`;}).join('');
+    return `<button type="button" class="wk-day${k===todayK?' today':''}${k===sel?' sel':''}${has?'':' empty'}" data-wk-day="${k}" title="${escapeAttr(fmtShortNoYear(x.date))}${has?'':' · nothing booked'}" aria-pressed="${k===sel}"><small>${WD[x.date.getDay()]}</small><b>${x.date.getDate()}</b><span class="wk-dots">${x.loads.length?`<i class="wk-dot feed">${I.feed}</i>`:''}${x.pick.length?`<i class="wk-dot pick">${I.pick}</i>`:''}</span></button>`;}).join('');
   const evs=[];
-  days.filter(x=>!mgrWeekSel||iso(x.date)===mgrWeekSel).forEach(x=>{
+  days.filter(x=>!sel||iso(x.date)===sel).forEach(x=>{
     const when=`<span class="wk-when"><small>${WD[x.date.getDay()]}</small><b>${x.date.getDate()}</b></span>`;
     x.loads.forEach(l=>{const gs=[1,2,3,4].filter(g=>Number(l.splitKg&&l.splitKg[g])>0);
       evs.push(`<div class="wk-ev">${when}<span class="wk-ic feed">${I.feed}</span><span class="wk-tx"><b>Feed load${l.feedType?' · '+escapeHtml(feedTypeLabel(l.feedType).toLowerCase()):''}</b><span>${gs.map(g=>`${escapeHtml(pairLabel(g))} ${mgrT(Number(l.splitKg[g]))}`).join(' · ')||'not split yet'}</span></span><span class="wk-amt">${mgrT(kgOf(l))}</span></div>`);});
     x.pick.forEach(p=>evs.push(`<div class="wk-ev">${when}<span class="wk-ic pick">${I.pick}</span><span class="wk-tx"><b>${p.final?'Final pickup':'Pickup'} · Shed ${p.shed}</b><span>${pkWhen(x.date)==='gone'?'picked up last night · ':pkWhen(x.date)==='tonight'?'caught tonight · ':''}${p.final?'clean-out · ':''}day ${p.age}${p.planned?' · planned':''}</span></span><span class="wk-amt">${p.birds.toLocaleString('en-US')}<small>birds</small></span></div>`));
   });
   const chips=[nLoads?`<span class="wk-chip feed">${nLoads} load${nLoads===1?'':'s'} · ${mgrT(tLoads)}</span>`:'',picks.length?`<span class="wk-chip pick">${nFin&&nFin===picks.length?`${nFin} final pickup${nFin===1?'':'s'}`:`${picks.length} pickup${picks.length===1?'':'s'}`} · ${nBirds.toLocaleString('en-US')} birds</span>`:''].join('');
-  return `<section class="mgr-card mgr-week2">
-      <div class="wk-head"><span class="mgr-title">This week</span><span class="wk-chips">${chips}</span></div>
+  return `<div class="wk-col">
+      <div class="wk-head"><span class="mgr-title">${title}</span><span class="wk-range">${escapeHtml(fmtShortNoYear(days[0].date))} – ${escapeHtml(fmtShortNoYear(days[6].date))}</span></div>
+      ${chips?`<div class="wk-chips">${chips}</div>`:''}
       <div class="wk-strip">${strip}</div>
-      ${evs.length?`<div class="wk-list">${evs.join('')}</div>`:`<p class="mgr-none">${mgrWeekSel?'Nothing booked that day.':'No loads or pickups in the next 7 days.'}</p>`}
-      <div class="wk-foot"><span>${mgrWeekSel?'Showing one day · tap it again for the whole week':'Tap a day to see just that day'}</span><button type="button" class="mgr-link" data-mgr-loads>Feed loads ›</button></div>
-    </section>`;
+      ${evs.length?`<div class="wk-list">${evs.join('')}</div>`:`<p class="mgr-none">${sel?'Nothing booked that day.':'No loads or pickups.'}</p>`}
+    </div>`;
 }
 function mgrWeek(){
   const today=mgrToday(),end=addDays(today,6),days=new Map();
@@ -144,7 +130,6 @@ function renderHomeView(){
   const silos=mgrSiloOutlook();
   const inSilos=silos.reduce((n,x)=>n+(x.stock||0),0),allRead=silos.length&&silos.every(x=>x.reading&&x.readAge===0);
   let perDay=0;sheds.forEach(s=>{perDay+=shedFeedOn(s,today)||0;});
-  const needs=mgrNeeds(silos);
   const week=mgrWeek();
   const off=farmSettingsNotNormal();
   const firstLow=silos.find(x=>x.dep)||silos[0];
@@ -183,12 +168,6 @@ function renderHomeView(){
       <div class="mk-tile k-amber"><div class="mk-top"><span class="mgr-k">Birds on hand</span><span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2.5-1.8-4.3-4-4.8"/></svg></span></div><b class="mk-v">${live.toLocaleString('en-US')}</b><span class="mk-s">of ${placed.toLocaleString('en-US')} placed</span><div class="mk-foot"><span>Picked up</span><b>${picked.toLocaleString('en-US')}</b></div></div>
       <div class="mk-tile k-red"><div class="mk-top"><span class="mgr-k">Mortality</span><span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg></span></div><b class="mk-v">${mortPct.toFixed(1)}%</b><span class="mk-s">${mort.toLocaleString('en-US')} birds <span class="mgr-verdict ${mortPct>4?'bad':'good'}" title="Livability target ≥ 96%">${mortPct>4?'above 4% target':'within 4% target'}</span></span><div class="mk-foot"><span>Livability</span><b>${(100-mortPct).toFixed(1)}%</b></div></div>
     </div>`;
-  const ACT_LABEL=[['data-mgr-loads','Feed loads'],['data-mgr-mort','Enter mortality'],['data-mgr-silo','Record reading'],['data-mgr-pickups','Pickups'],['data-close-go','Close shed'],['data-lo-go','Enter leftover'],['data-carry-use','Use it'],['data-tab="shedsetup"','Set up'],['data-tab="g','Open']];
-  const actLabel=a=>{const f=ACT_LABEL.find(([k])=>String(a).includes(k));return f?f[1]:'Open';};
-  const needsHtml=`<section class="mgr-card mk-needs">
-      <span class="mgr-k">Needs you</span>
-      ${needs.length?`<div class="mk-need-list">${needs.map(n=>`<button type="button" class="mk-need ${n.tone}" ${n.act}><span class="mk-need-tx"><b>${escapeHtml(n.title)}</b><span>${escapeHtml(n.sub)}</span></span><span class="mk-need-go${n.tone==='bad'?' primary':''}">${actLabel(n.act)}</span></button>`).join('')}</div>`:`<p class="mgr-none">Nothing needs you right now.</p>`}
-    </section>`;
   const deadPct=placed?mort/placed*100:0,pickPct=placed?picked/placed*100:0,livePct=Math.max(0,100-deadPct-pickPct);
   const flock=`<section class="mgr-card mk-flock">
       <span class="mgr-k">Flock</span>
@@ -226,14 +205,14 @@ function renderHomeView(){
     ${typeof changeoverHtml==='function'?changeoverHtml():''}
     ${typeof finBannerHtml==='function'?finBannerHtml():''}
     ${kpis}
+    ${mgrWeekHtml()}
     <div class="mgr-after">
     ${typeof homeGrowthHtml==='function'?homeGrowthHtml():''}
     <div class="hm-pair">${feed}${shedsHtml}</div>
-    <div class="hm-pair">${mgrFeedUseHtml()}${flock}</div>
-    ${typeof leftoverCardHtml==='function'?leftoverCardHtml():''}
+    ${(h=>h?`<div class="hm-left">${h}</div>`:'')(typeof leftoverCardHtml==='function'?leftoverCardHtml():'')}
     ${offHtml}
     </div></div>
-    <aside class="mgr-side" aria-label="Needs you, next 7 days and placement"><div class="mk-row">${needsHtml}${mgrWeekHtml()}</div>${mgrPlacementHtml()}</aside>
+    <aside class="mgr-side" aria-label="Feed used, flock and placement"><div class="hm-pair">${mgrFeedUseHtml()}${flock}</div>${mgrPlacementHtml()}</aside>
   </div>`;
 }
 

@@ -91,14 +91,10 @@ function autoScaleCheckHtml(shed){
   const off=x.n>=2&&Math.abs(x.v-st.v)>AS_ALERT,pts=Math.abs(x.v-st.v)*100;
   return `<span class="as-chk ${off?'warn':'ok'}" title="This shed’s own kill sheets say ${asPct(x.v)}; the farm uses ${asPct(st.v)}">${off?'Check the scale':'OK'} · ${asPct(x.v)}</span> <span class="set-muted">${off?`${pts.toFixed(1)} points ${x.v<st.v?'under':'over'} the farm`:`${x.n} kill sheet${x.n===1?'':'s'}`}</span>`;
 }
-// Alerts (bell) and Home "Needs you"
+// Alerts (bell)
 function autoScaleAlerts(){
   return autoScaleOutliers().map(o=>{const g=Math.floor((farmData.sheds.findIndex(s=>s.id===o.id))/2)+1;
     return {kind:'warn',msg:`<strong>Shed ${o.id}</strong> — Its scale reads ${o.diff<0?'heavy':'light'}. Kill sheets say ${asPct(o.v)}, the farm is at ${asPct(farmData.autoScale.v)}. Check the scale is level and zeroed.`,tab:'g'+g};});
-}
-function autoScaleNeeds(){
-  return autoScaleOutliers().map(o=>{const g=Math.floor((farmData.sheds.findIndex(s=>s.id===o.id))/2)+1;
-    return {tone:'warn',title:`Check Shed ${o.id}'s scale`,sub:`Its kill sheets say ${asPct(o.v)}, the farm is at ${asPct(farmData.autoScale.v)} — in-yard weights may be ${Math.abs(o.diff*100).toFixed(0)}% ${o.diff<0?'too high':'too low'}`,act:`data-tab="g${g}"`};});
 }
 // One-time note after the switch (once per device)
 function autoScaleNoteMaybe(){
