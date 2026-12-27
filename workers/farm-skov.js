@@ -446,10 +446,34 @@ function cleanCard(c) {
   for (const [k, v] of Object.entries(c.values || {}).slice(0, 80)) if (CARD_FIELDS.test(k) && v != null && v !== '') values[k] = clip(v, 120);
   return { date: c.date, shed: String(Number(c.shed)), batch: clip(c.batch, 20), entity: clip(c.entity, 40), age: num(c.age), values, at: num(c.at) || Date.now(), by: clip(c.by, 60) };
 }
+const cardCut = () => new Date(Date.now() - CARD_KEEP_DAYS * 864e5).toISOString().slice(0, 10);
 function trimCards(rec) {
-  const cut = new Date(Date.now() - CARD_KEEP_DAYS * 864e5).toISOString().slice(0, 10);
+  const cut = cardCut();
   for (const id of Object.keys(rec.cards)) if (id.slice(0, 10) < cut) { delete rec.cards[id]; delete rec.marks[id]; }
   for (const id of Object.keys(rec.marks)) if (!rec.cards[id]) delete rec.marks[id];
+  for (const id of Object.keys(rec.clr || {})) if (id.slice(0, 10) < cut) delete rec.clr[id];
+}
+// THE OFFICE'S TICKS ARE KEPT ON THEIR OWN (2026-12-27): omarks:<farm>, written only by the script; cards:<farm> only by
+// ProdWise. In one record, a tick from the office saved an older copy over the cards applied during a run, and they were gone.
+// rec.clr[id] = { pmts, ileader, chg }: when ProdWise cleared a tick, or the card's figures changed; older ticks don't count.
+// A shed filled from the figures before a change (the run read the cards earlier) has to be filled again.
+const omKey = farm => `omarks:${farm}`;
+async function loadCards(env, farm) {
+  const [a, om] = await Promise.all([getJson(env.SKOV, cardsKey(farm)), getJson(env.SKOV, omKey(farm))]);
+  const rec = a || { cards: {}, marks: {} };
+  rec.marks = rec.marks || {}; rec.clr = rec.clr || {};
+  for (const [id, o] of Object.entries(om || {})) {
+    if (!rec.cards[id]) continue;
+    const c = rec.clr[id] || {};
+    for (const sy of ['pmts', 'ileader']) {
+      const m = rec.marks[id] || {};
+      if (!o[sy] || o[sy] <= (c[sy] || 0) || o[sy] < (m[sy] || 0)) continue;
+      if (c.chg && o[sy + 'From'] && o[sy + 'From'] < c.chg) { rec.marks[id] = { ...m, [sy + 'Redo']: 1 }; continue; }
+      rec.marks[id] = { ...m, [sy]: o[sy], [sy + 'How']: o[sy + 'How'], [sy + 'Diff']: o[sy + 'Diff'] || '' };
+      delete rec.marks[id][sy + 'Redo'];
+    }
+  }
+  return rec;
 }
 // ---------- iLeader Master Batch Record items (2026-12-17) ----------
 // feed: a received load (Delivery) or a silo's Sunday reading (Week End Stock); pick: a pickup with the kill sheet's weight
@@ -484,13 +508,25 @@ const runActive = r => !!r && RUN_LIVE.includes(r.state) && Date.now() - (r.upd 
 // key, stop:<farm> = { run, at, force }, that only ProdWise writes, and every read of the run goes through loadRun.
 // "End now" (force), a run that isn't filling a shed, or a Stop not answered in 3 minutes: the run is over.
 const stopKey = farm => `stop:${farm}`, STOP_WAIT_MS = 3 * 60e3;
-async function loadRun(env, farm) {
-  const [r, s] = await Promise.all([getJson(env.SKOV, runKey(farm)), getJson(env.SKOV, stopKey(farm))]);
-  if (!r || !s || s.run !== r.id || r.state === 'done' || r.state === 'stopped') return r;
+// EACH RUN HAS ITS OWN RECORD (2026-12-27): run:<farm>:<id>, and cur:<farm> = { id, at } says which one is going. Only Send
+// writes cur. With one record for all, an office still finishing a shed saved its old run over the one just sent.
+// (run:<farm> is the old single record: still read until the next Send.)
+const curKey = farm => `cur:${farm}`, RUN_KEEP_S = 30 * 86400;
+async function loadRun(env, farm, id) {
+  const [cur, s] = await Promise.all([getJson(env.SKOV, curKey(farm)), getJson(env.SKOV, stopKey(farm))]);
+  const want = id || (cur && cur.id);
+  let key = want ? `${runKey(farm)}:${want}` : runKey(farm), r = await getJson(env.SKOV, key);
+  if (!r && (id || !cur)) { key = runKey(farm); r = await getJson(env.SKOV, key); }
+  if (!r || (id && r.id !== id)) return null;
+  Object.defineProperty(r, '_key', { value: key });   // not saved, not sent
+  if (r.state === 'done' || r.state === 'stopped') return r;
+  if (cur && cur.id !== r.id && cur.at > r.at) { r.stopReq = true; r.state = 'stopped'; r.stoppedBy = 'prodwise'; r.endAt = cur.at; return r; }   // a newer one was sent
+  if (!s || s.run !== r.id) return r;
   r.stopReq = true;
   if (s.force || r.state !== 'running' || Date.now() - s.at > STOP_WAIT_MS) { r.state = 'stopped'; r.stoppedBy = 'prodwise'; r.endAt = s.at; }
   return r;
 }
+const saveRun = (env, farm, r, key) => env.SKOV.put(key || r._key, JSON.stringify(r), { expirationTtl: RUN_KEEP_S });
 async function runAlert(env, farm, title, body) {
   const q = (await getJson(env.KEYS, `runq:${farm}`)) || [];
   q.push({ at: Date.now(), title: clip(title, 80), body: clip(body, 240) });
@@ -531,8 +567,8 @@ async function runScript(action, env, farm, b) {
     return { s: 200, b: { ok: true } };
   }
   // runupdate
-  const r = await loadRun(env, farm);
-  if (!r || r.id !== String(b.run || '')) return { s: 400, b: { error: 'No such run', stop: true } };
+  const r = await loadRun(env, farm, String(b.run || '-'));
+  if (!r) return { s: 400, b: { error: 'No such run', stop: true } };
   const over = r.state === 'stopped';   // ended: a shed saved after that still counts, but the run never starts again
   if (over) { if (!b.res) return { s: 200, b: { ok: true, stop: true } }; b = { run: b.run, res: b.res }; }
   const was = r.state, wasWait = !!r.ilWait;
@@ -545,10 +581,10 @@ async function runScript(action, env, farm, b) {
   if (b.note != null) r.note = clip(b.note, 200);
   // Stop was tapped in ProdWise and the office then paused or waited: the run is over (2026-12-16: it showed "Stopping…" forever)
   if (r.stopReq && (b.state === 'paused' || b.state === 'waiting' || b.state === 'queued')) { b.state = 'stopped'; if (!b.by) b.by = 'prodwise'; }
-  if (b.state && ['waiting', 'running', 'paused', 'done', 'stopped', 'queued'].includes(b.state)) { r.state = b.state; if (b.state === 'running' && !r.startedAt) r.startedAt = now; if (b.state === 'done' || b.state === 'stopped') r.endAt = now; }
+  if (b.state && ['waiting', 'running', 'paused', 'done', 'stopped', 'queued'].includes(b.state)) { if (b.state === 'running' && was !== 'running') r.readAt = now; r.state = b.state; if (b.state === 'running' && !r.startedAt) r.startedAt = now; if (b.state === 'done' || b.state === 'stopped') r.endAt = now; }
   if (b.by) r.stoppedBy = clip(b.by, 40);
   r.upd = now;
-  await putJson(env.SKOV, runKey(farm), r);
+  await saveRun(env, farm, r);
   if (r.ilWait && !wasWait) await runAlert(env, farm, 'iLeader is waiting for Sophos', `${runSummary(r) || 'PMTS done'}. iLeader can't be reached, so ${r.il.length ? `${r.il.length} shed${r.il.length === 1 ? ' is' : 's are'}` : 'the batch record is'} waiting. Sign Sophos in (AnyDesk) and it carries on by itself.`);
   if (r.state !== was && r.state === 'done') await runAlert(env, farm, 'Shed cards sent', runSummary(r) + '.');
   if (r.state !== was && r.state === 'waiting' && was === 'running') await runAlert(env, farm, 'Shed cards: waiting at the office', `${r.note || 'It is waiting.'} ${runSummary(r)}`.trim());
@@ -560,7 +596,7 @@ async function runScript(action, env, farm, b) {
 async function runWatch(env) {
   let cursor;
   do {
-    const page = await env.SKOV.list({ prefix: 'run:', cursor });
+    const page = await env.SKOV.list({ prefix: 'cur:', cursor });
     for (const k of page.keys) {
       try {
         const farm = k.name.slice(4), r = await loadRun(env, farm);
@@ -568,7 +604,7 @@ async function runWatch(env) {
         // the office records "I'm here" once an hour; a waiting run's own updates also show it's alive
         const o = (await getJson(env.SKOV, officeKey(farm))) || {}, seen = Math.max((o.pmts || {}).seen || 0, (o.ileader || {}).seen || 0, r.state === 'waiting' ? (r.upd || 0) : 0);
         if (Date.now() - seen < 75 * 60e3) continue;
-        r.alertedOff = Date.now(); await putJson(env.SKOV, k.name, r);
+        r.alertedOff = Date.now(); await saveRun(env, farm, r);
         await runAlert(env, farm, "Office computer hasn't checked in", 'Your shed cards are waiting. The office computer may be asleep, or the PMTS tab is closed. Open it (AnyDesk) and they go.');
       } catch (e) {}
     }
@@ -652,15 +688,18 @@ async function handle(request, env, ctx) {
   }
   if (action === 'cards' || action === 'cardmark') {
     if (!(await cardRole(request, env, farm))) return { s: 401, b: { error: 'The ProdWise key is wrong or was turned off. Make a new one in ProdWise › Settings › Shed card filler.', badKey: true } };
-    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const rec = await loadCards(env, farm);
     if (action === 'cards') { trimCards(rec); return { s: 200, b: { at: rec.at || null, farmCode: rec.farmCode || '', cards: rec.cards, marks: rec.marks } }; }
     const id = String(b.id || ''), sys = b.sys === 'ileader' ? 'ileader' : b.sys === 'pmts' ? 'pmts' : '';
-    if (!sys || !rec.cards[id]) return { s: 400, b: { error: 'No such card' } };
+    if (!sys || !/^\d{4}-\d{2}-\d{2}\|\d{1,3}$/.test(id)) return { s: 400, b: { error: 'No such card' } };
     const how = ['saved', 'posted', 'hand', 'same'].includes(b.how) ? b.how : 'saved';
-    rec.marks[id] = { ...(rec.marks[id] || {}), [sys]: Date.now(), [sys + 'How']: how, [sys + 'Diff']: clip(b.diff, 160) };
-    delete rec.marks[id][sys + 'Redo'];
-    await putJson(env.SKOV, cardsKey(farm), rec);
-    return { s: 200, b: { ok: true, marks: rec.marks[id] } };
+    const run = await loadRun(env, farm), from = run && run.readAt && run.phase === sys && Date.now() - run.readAt < 12 * 3600e3 ? run.readAt : 0;
+    const om = (await getJson(env.SKOV, omKey(farm))) || {}, cut = cardCut();
+    for (const k of Object.keys(om)) if (k.slice(0, 10) < cut) delete om[k];
+    om[id] = { ...(om[id] || {}), [sys]: Date.now(), [sys + 'How']: how, [sys + 'Diff']: clip(b.diff, 160), [sys + 'From']: from };
+    await putJson(env.SKOV, omKey(farm), om);
+    const m = { ...(rec.marks[id] || {}), [sys]: om[id][sys], [sys + 'How']: how, [sys + 'Diff']: om[id][sys + 'Diff'] }; delete m[sys + 'Redo'];
+    return { s: 200, b: { ok: true, marks: m } };
   }
   const role = await phoneRole(request, env, farm);
   if (role === 'nopw') return { s: 403, b: { error: 'Turn on the farm passwords first (Settings › Security).', needPw: true } };
@@ -713,7 +752,7 @@ async function handle(request, env, ctx) {
     catch (e) { return e.notConnected ? { s: 200, b: { connected: false } } : { s: 502, b: { error: clip(e.message, 200) } }; }
   }
   if (action === 'cardsave') {
-    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const rec = await loadCards(env, farm);
     let n = 0;
     for (const c of (Array.isArray(b.cards) ? b.cards : []).slice(0, 200)) {
       const x = cleanCard(c); if (!x) continue;
@@ -725,10 +764,11 @@ async function handle(request, env, ctx) {
         const m = rec.marks[id] || {}, redo = {};
         ['pmts', 'ileader'].forEach(sy => { if (m[sy] || m[sy + 'Redo']) redo[sy + 'Redo'] = 1; });
         if (Object.keys(redo).length) rec.marks[id] = redo; else delete rec.marks[id];
+        const t = Date.now(); rec.clr[id] = { pmts: t, ileader: t, chg: t };
       }
       rec.cards[id] = x; n++;
     }
-    for (const id of (Array.isArray(b.remove) ? b.remove : []).slice(0, 200)) { delete rec.cards[String(id)]; delete rec.marks[String(id)]; }
+    for (const id of (Array.isArray(b.remove) ? b.remove : []).slice(0, 200)) { delete rec.cards[String(id)]; delete rec.marks[String(id)]; const t = Date.now(); rec.clr[String(id)] = { pmts: t, ileader: t }; }
     if (b.farmCode != null) rec.farmCode = cleanCode(b.farmCode);
     if (b.defaults && typeof b.defaults === 'object') { const d = {}; for (const [k, v] of Object.entries(b.defaults).slice(0, 40)) if (CARD_FIELDS.test(k) && v != null) d[k] = clip(v, 60); rec.defaults = d; }
     if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.start || '')) && (!rec.start || b.start < rec.start)) rec.start = b.start;
@@ -737,13 +777,13 @@ async function handle(request, env, ctx) {
     return { s: 200, b: { ok: true, saved: n, farmCode: rec.farmCode || '', marks: rec.marks } };
   }
   if (action === 'cardlist') {
-    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const rec = await loadCards(env, farm);
     const k = await getJson(env.SKOV, cardKeyKey(farm));
     trimCards(rec);
     return { s: 200, b: { at: rec.at || null, farmCode: rec.farmCode || '', defaults: rec.defaults || null, start: rec.start || null, cards: rec.cards, marks: rec.marks, keyOn: !!(k && k.hash), keyAt: k ? k.at : null } };
   }
   if (action === 'cardhand') {
-    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const rec = await loadCards(env, farm);
     const syss = b.sys === 'both' ? ['pmts', 'ileader'] : b.sys === 'ileader' ? ['ileader'] : ['pmts'];
     let n = 0;
     for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 200).map(String)) {
@@ -751,7 +791,7 @@ async function handle(request, env, ctx) {
       const m = rec.marks[id] = rec.marks[id] || {};
       for (const sy of syss) {
         if (b.on) { m[sy] = Date.now(); m[sy + 'How'] = 'manual'; m[sy + 'Diff'] = ''; delete m[sy + 'Redo']; }
-        else if (m[sy + 'How'] === 'manual' || b.reset) { delete m[sy]; delete m[sy + 'How']; delete m[sy + 'Diff']; if (b.reset) m[sy + 'Redo'] = 1; }   // reset: the record was deleted (or is wrong) there, send it again
+        else if (m[sy + 'How'] === 'manual' || b.reset) { delete m[sy]; delete m[sy + 'How']; delete m[sy + 'Diff']; rec.clr[id] = { ...(rec.clr[id] || {}), [sy]: Date.now() }; if (b.reset) m[sy + 'Redo'] = 1; }   // reset: the record was deleted (or is wrong) there, send it again
       }
       n++;
     }
@@ -782,7 +822,7 @@ async function handle(request, env, ctx) {
   if (action === 'runsend') {
     const cur = await loadRun(env, farm);
     if (runActive(cur)) return { s: 409, b: { error: 'A run is already going. Stop it first, or wait for it to finish.', run: cur } };
-    const rec = (await getJson(env.SKOV, cardsKey(farm))) || { cards: {}, marks: {} };
+    const rec = await loadCards(env, farm);
     const ok = id => !!rec.cards[id], pick = a => [...new Set((Array.isArray(a) ? a : []).map(String))].filter(ok).slice(0, 120)
       .sort((x, y) => (x.slice(0, 10) < y.slice(0, 10) ? -1 : x.slice(0, 10) > y.slice(0, 10) ? 1 : 0) || Number(x.split('|')[1]) - Number(y.split('|')[1]));
     const pm = pick(b.pm), il = pick(b.il);
@@ -790,7 +830,8 @@ async function handle(request, env, ctx) {
     const mb = [...new Set((Array.isArray(b.mb) ? b.mb : []).map(String))].filter(id => !!(mbr.items || {})[id]).slice(0, 200);
     if (!pm.length && !il.length && !mb.length) return { s: 400, b: { error: 'Nothing to send: apply the cards first.' } };
     const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), upd: Date.now(), by: clip(b.name, 40), pm, il, mb, state: 'queued', phase: pm.length ? 'pmts' : il.length ? 'ileader' : 'mbr', res: { pmts: {}, ileader: {}, mbr: {} }, ilWait: false, stopReq: false, note: '' };
-    await putJson(env.SKOV, runKey(farm), r);
+    await saveRun(env, farm, r, `${runKey(farm)}:${r.id}`);
+    await putJson(env.SKOV, curKey(farm), { id: r.id, at: r.at });
     return { s: 200, b: { ok: true, run: r } };
   }
   if (action === 'runstop') {
