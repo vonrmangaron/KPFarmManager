@@ -1124,7 +1124,7 @@ console.log('42b. Shed card: PMTS new standard + Send to the office computer (20
   ok(c&&/done by hand/.test(c.pageM)&&/class="sc-hb on" data-sc-hand="pmts" aria-pressed="true"/.test(c.pageM),'Done by hand shows ticked');
   ok(c&&/data-sc-handday=/.test(c.cuH),'catch up: Done by hand for a missed day');
   ok(c&&/sc-onote/.test(c.off3)&&/Posted in PMTS: not changed/.test(c.off3),'run panel: notes for records left as they were');
-  ok(c&&/script v7\.8 \(update to v9\.5\)/.test(c.off1),'office panel: shows the script version, older one flagged');
+  ok(c&&/script v7\.8 \(update to v9\.6\)/.test(c.off1),'office panel: shows the script version, older one flagged');
   ok(c&&/data-sc="runend"/.test(c.offS)&&!/data-sc="runend"/.test(c.offS2)&&/Stopping/.test(c.offS2),'Stopping… for over a minute with no answer: End now');
   ok(c&&/data-sc="runend"/.test(c.offS3)&&/data-sc="runend"/.test(c.offS4)&&!/data-sc="runstop"/.test(c.offS4),'End now shows 15 seconds after Stop, even while the office keeps reporting or lost the Stop');
   ok(c&&/data-sc="runsend"/.test(c.off2)&&/Send to PMTS &amp; iLeader/.test(c.off2),'no run: Send to PMTS & iLeader');
@@ -1556,6 +1556,28 @@ console.log('59. The bell has what Needs you had; Home shows this week and next 
   ok(r&&!/Needs you/.test(r.home)&&/This week/.test(r.home)&&/Next week/.test(r.home),'Home: no Needs you, two weeks');
   ok(r&&r.n===7&&r.all.length===2&&/30 t|30\.0 t/.test(r.all[0])&&/40 t|40\.0 t/.test(r.all[1])&&!/50(\.0)? t/.test(r.all.join())&&r.all.every(c=>c.split('data-wk-day').length===8),'each load in its own week, day 15 left out');
   ok(r&&/30(\.0)? t/.test(r.one[0])&&/Nothing booked that day/.test(r.one[1]),'a day tapped in next week leaves this week as it is');
+}
+
+console.log('60. iLeader shed population and donors from the placement dockets (2026-12-28)');
+{
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,'js','placement.js'),'utf8'),ctx,{filename:'placement.js'});passed++;}catch(e){failed++;console.log('  ✗ placement.js:',e.message);}
+  const r=run('mbr placement',`(()=>{const keep=farmData.sheds.map(s=>({p:s.placementDate,d:s.docket,k:s.pickups,i:s.initialPopulation})),kl=farmLoads,off=sc.run.office,T=dateOnly(new Date()),o={};
+    try{farmLoads=[];farmData.sheds.forEach(s=>{s.pickups=[];s.docket=null;s.placementDate=addDays(T,-9);});const sh=farmData.sheds,dn=(id,flock,birds,docG,ageWk)=>({id,flock,birds,docG,ageWk});
+      sh[0].docket={no:'70001',donors:[dn('a','aa2',30000,32.84,24),dn('b','aa1',20000,45.8,50)]};sh[1].docket={no:'',donors:[dn('c','aa2',50000,33,25)]};sh[2].docket={no:'70003',donors:[dn('d','aa2',50300,34.5,25)]};sh[2].placementDate=addDays(T,2);sh[3].docket={no:'70004',donors:[dn('e','aa2',50400,34.5,25)]};
+      const it=mbItems(),dt=mbIsoOf(sh[0].placementDate);o.ids=it.map(x=>x.id).sort().join();o.a=it.find(x=>x.id==='D1_a');o.h=it.find(x=>x.id==='H1');
+      mb.upd={};mb.open=null;mb.all={};mb.seen=null;mb.wv=0;sc.run.office={ileader:{ver:'9.6'}};o.w=mbToSend().length+mbState(o.h,null).t;mb.wv=2;sc.run.office={ileader:{ver:'9.5'}};o.s=mbToSend().length+mbState(o.h,null).t;sc.run.office={ileader:{ver:'9.6'}};o.all=mbToSend().length;
+      mb.seen={at:Date.now(),feed:[],pick:[],pop:null,don:null};o.old=mbToSend().length+mbState(o.h,null).t;
+      const D=(k,x,q)=>Object.assign({k,shed:x.shed,flock:x.flock,birds:x.birds,g:x.g,wk:x.wk},q),b=it.find(x=>x.id==='D1_b'),e=it.find(x=>x.id==='D4_e');
+      mb.seen.pop=[{k:1,shed:1,docket:'70001',date:dt,birds:50000}];mb.seen.don=[D(1,o.a,{g:32}),D(2,b,{flock:'aaa1'}),D(3,e,{g:25,wk:34}),D(4,o.a,{flock:'zz9',birds:77})];
+      o.send=mbToSend().sort().join();o.d=[o.a,b,e].map(x=>mbDiff(x,mbFind(x)).map(q=>q[0]).join('+')).join();o.html=mbHtml(null);
+      mb.seen.pop.push({k:2,shed:4,docket:'70004',date:dt,birds:50400});mb.seen.don=[D(1,o.a),D(2,b),D(3,e)];o.fold=mbHtml(null);o.row=mbRunRow({mb:['H1','D1_a'],res:{mbr:{H1:{ok:true}}},state:'running',phase:'mbr'});
+    }finally{farmData.sheds.forEach((s,i)=>{s.placementDate=keep[i].p;s.docket=keep[i].d;s.pickups=keep[i].k;s.initialPopulation=keep[i].i;});farmLoads=kl;mb.seen=null;mb.wv=0;mb.upd={};mb.all={};sc.run.office=off;}return o;})()`);
+  ok(r&&r.ids==='D1_a,D1_b,D4_e,H1,H4'&&r.h.birds===50000&&r.h.docket==='70001'&&r.a.g===32.8,'placed sheds with a finished docket only (Shed 2 has no number, Shed 3 is not placed yet) '+(r&&r.ids));
+  ok(r&&r.w==='0Update the worker'&&r.s==='0Update the script'&&r.all===5,'they wait for the new worker and script '+(r&&[r.w,r.s,r.all]));
+  ok(r&&r.old==='5Not checked','a batch record read before this release: not checked yet, not "missing" '+(r&&r.old));
+  ok(r&&r.send==='D1_a,D1_b,D4_e,H4'&&r.d==='Weight,Donor,Weight+Age','a mistyped donor, a weight without decimals and a swapped age are corrected, not added twice '+(r&&r.send+' '+r.d));
+  ok(r&&/Docket not finished: docket number/.test(r.html)&&/Donors only in iLeader/.test(r.html)&&/zz9/.test(r.html)&&!/undefined|NaN/.test(r.html+r.fold+r.row),'an unfinished docket and an extra iLeader donor are named');
+  ok(r&&/mb-min/.test(r.fold)&&/2 sheds placed/.test(r.fold)&&/Shed 1 population/.test(r.row)&&/Shed 1 donor/.test(r.row),'all in iLeader: folded; the run names them');
 }
 
 console.log('58. Every page loads files of its own release');

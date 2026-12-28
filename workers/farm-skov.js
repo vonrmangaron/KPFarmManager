@@ -480,7 +480,13 @@ async function loadCards(env, farm) {
 const MB_TYPES = ['Delivery', 'Week End Stock'], MB_FT = ['STARTER CC', 'GROWER', 'FINISHER', 'WITHDRAWAL'];
 const ints = (a, max) => [...new Set((Array.isArray(a) ? a : []).map(Number).filter(n => Number.isInteger(n) && n > 0 && n <= max))].sort((x, y) => x - y).slice(0, 16);
 function cleanMb(x) {
-  if (!x || !/^[LPS][A-Za-z0-9_-]{1,40}$/.test(String(x.id || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))) return null;
+  if (!x || !/^[LPSHD][A-Za-z0-9_-]{1,40}$/.test(String(x.id || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))) return null;
+  if (x.k === 'pop' || x.k === 'don') {   // 2026-12-28: a placed shed (Shed Population) / one donor of it (Shed Donor)
+    const shed = Number(x.shed), birds = Number(x.birds), g = Number(x.g), wk = Number(x.wk), docket = clip(String(x.docket || '').trim(), 20), flock = clip(String(x.flock || '').trim(), 20);
+    if (!(Number.isInteger(shed) && shed > 0 && shed < 100 && birds > 0)) return null;
+    if (x.k === 'pop') return docket ? { id: x.id, k: 'pop', date: x.date, shed, docket, birds: Math.round(birds) } : null;
+    return flock && g > 0 && g < 100 && wk > 0 && wk < 100 ? { id: x.id, k: 'don', date: x.date, shed, flock, birds: Math.round(birds), g: Math.round(g * 10) / 10, wk: Math.round(wk) } : null;
+  }
   if (x.k === 'pick') {
     const shed = Number(x.shed), birds = Number(x.birds), kg = Number(x.kg);
     if (!(shed > 0 && shed < 100 && birds > 0 && kg > 0)) return null;
@@ -490,10 +496,14 @@ function cleanMb(x) {
   if (!MB_TYPES.includes(x.type) || !MB_FT.includes(x.ft) || !(kg > 0) || !sheds.length || !silos.length) return null;
   return { id: x.id, k: 'feed', type: x.type, date: x.date, docket: clip(String(x.docket || '').replace(/\s/g, ''), 20), ft: x.ft, kg: Math.round(kg), sheds, silos };
 }
-function cleanSeen(b) {
+// pop / don: only read when a run has some, so what was read before is kept (null = never read)
+function cleanSeen(b, old) {
+  const keep = k => old && old.batch === clip(b.batch, 20) && old[k] || null;
+  const pop = Array.isArray(b.pop) ? b.pop.slice(0, 100).map(x => ({ k: num(x.k), shed: num(x.shed), docket: clip(x.docket, 20), date: clip(x.date, 10), birds: num(x.birds) })) : keep('pop');
+  const don = Array.isArray(b.don) ? b.don.slice(0, 200).map(x => ({ k: num(x.k), shed: num(x.shed), flock: clip(x.flock, 40), birds: num(x.birds), g: num(x.g), wk: num(x.wk) })) : keep('don');
   const f = (Array.isArray(b.feed) ? b.feed : []).slice(0, 400).map(x => ({ k: num(x.k), type: clip(x.type, 30), sheds: ints(x.sheds, 99), silos: ints(x.silos, 999), docket: clip(x.docket, 20), date: clip(x.date, 10), ft: clip(x.ft, 20), kg: num(x.kg) }));
   const p = (Array.isArray(b.pick) ? b.pick : []).slice(0, 400).map(x => ({ k: num(x.k), shed: num(x.shed), date: clip(x.date, 10), birds: num(x.birds), kg: num(x.kg), age: num(x.age) }));
-  return { batch: clip(b.batch, 20), feed: f, pick: p, signed: !!b.signed };
+  return { batch: clip(b.batch, 20), feed: f, pick: p, pop, don, signed: !!b.signed };
 }
 async function cardRole(request, env, farm) {
   const key = request.headers.get('X-Card-Key') || '';
@@ -558,7 +568,7 @@ async function runScript(action, env, farm, b) {
     const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
     if (action === 'mblist') return { s: 200, b: { batch: rec.batch || '', items: Object.values(rec.items || {}), upd: rec.upd || {}, seen: rec.seen || null } };
     if (action === 'mbseen') {
-      const seen = cleanSeen(b), old = rec.seen ? JSON.stringify({ ...rec.seen, at: 0 }) : '';
+      const seen = cleanSeen(b, rec.seen), old = rec.seen ? JSON.stringify({ ...rec.seen, at: 0 }) : '';
       if (old === JSON.stringify({ ...seen, at: 0 })) return { s: 200, b: { ok: true, same: true } };   // free-plan writes
       rec.seen = { ...seen, at: now }; await putJson(env.SKOV, mbKey(farm), rec); return { s: 200, b: { ok: true } };
     }
@@ -800,7 +810,7 @@ async function handle(request, env, ctx) {
   }
   if (action === 'runstatus') {
     const r = await loadRun(env, farm), mb = await getJson(env.SKOV, mbKey(farm));
-    return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now(), mb: mb ? { batch: mb.batch || '', seen: mb.seen || null, upd: mb.upd || {}, at: mb.at || null } : null } };
+    return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now(), mbv: 2, mb: mb ? { batch: mb.batch || '', seen: mb.seen || null, upd: mb.upd || {}, at: mb.at || null } : null } };
   }
   if (action === 'mbsave') {
     const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };

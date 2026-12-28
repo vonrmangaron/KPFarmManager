@@ -286,7 +286,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='9.5';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='9.6';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 // The worker drops a run with no news for 12 hours: it tells the office nothing and ignores Stop. ProdWise has to drop it
 // too, or "Stop the run" stays there for good and nothing new can be sent (2026-12-27, the user: 'the button says stop the run only').
@@ -305,7 +305,7 @@ async function scRunLoad(){
   const r=await skovCall('runstatus');
   if(r.status===200&&r.j){sc.run.office=r.j.office||null;sc.run.at=Date.now();sc.run.err='';sc.run.skew=r.j.now?Date.now()-r.j.now:0;sc.run.run=scRunSeen(r.j.run||null);
     // the iLeader batch record: what it holds (the script reads it) and the records you asked to update; ProdWise's items go up when they change
-    if(typeof mb!=='undefined'){const m=r.j.mb;mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===String(currentBatchKey()||''))?m.seen:null;mb.srv=m&&m.batch||'';mb.upd=m&&m.upd||{};mb.at=Date.now();mbPublish();}
+    if(typeof mb!=='undefined'){const m=r.j.mb;mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===String(currentBatchKey()||''))?m.seen:null;mb.srv=m&&m.batch||'';mb.wv=Number(r.j.mbv)||0;mb.upd=m&&m.upd||{};mb.at=Date.now();mbPublish();}
     // a shed ticked during the run: read the cards again so the shed list shows it
     if(scRunLive(sc.run.run)||(sc.run.run&&sc.run.run.endAt&&Date.now()-sc.run.run.endAt<120e3))scLoad(true);}
   else sc.run.err=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r);

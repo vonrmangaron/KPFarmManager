@@ -1,3 +1,6 @@
+// Shed Population and Shed Donor (2026-12-28, the user: 'can we do the shed population and shed donor in ileader as well'):
+// one population record per placed shed and one donor record per donor on its docket, from the shed's Setup tab. They need
+// Shed card filler v9.6 and the matching farm-skov, so they wait until both are in place.
 // iLeader Master Batch Record from ProdWise (2026-12-17, board BatchRecord). The office computer's Send also puts these into
 // iLeader's Master Batch Record: received feed loads (Delivery) and pickups
 // with the kill sheet's weight. The user's rules: only a load ticked Received; only the official (kill sheet) weight, never
@@ -31,6 +34,10 @@ function mbItems(){
     if(!gs.length||!silos.length||!MB_FT[l.feedType]||d>today)return;
     out.push({id:mbLoadId(l),k:'feed',type:'Delivery',date:d,docket:String(l.docket).trim(),ft:MB_FT[l.feedType],kg:Math.round(Number(l.actualKg)),sheds:gs.flatMap(mbGroupSheds),silos,load:String(l.id)});
   });
+  // placement: only a finished docket, never the default bird count
+  mbPlaced().forEach(({s,d,ok})=>{if(!ok)return;const date=mbIsoOf(s.placementDate),shed=Number(s.id);
+    out.push({id:'H'+shed,k:'pop',date,shed,docket:d.no,birds:Math.round(dkStats(d).birds)});
+    d.donors.filter(x=>(x.birds||0)>0).forEach(x=>out.push({id:'D'+shed+'_'+String(x.id).replace(/[^A-Za-z0-9]/g,'').slice(0,30),k:'don',date,shed,flock:x.flock,birds:Math.round(x.birds),g:Math.round(x.docG*10)/10,wk:Math.round(x.ageWk)}));});
   // (week end stock is not put in iLeader: the user, 2026-12-17)
   // pickups with the kill sheet's weight (never an estimate)
   ((farmData&&farmData.sheds)||[]).forEach(s=>{
@@ -41,6 +48,26 @@ function mbItems(){
     });
   });
   return out.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+}
+// Sheds placed by today: ok = the docket has its number and every donor its name, birds, weight and age
+function mbPlaced(){
+  if(typeof dkNorm!=='function')return [];const today=iso(dateOnly(new Date()));
+  return ((farmData&&farmData.sheds)||[]).filter(s=>s.placementDate&&mbIsoOf(s.placementDate)<=today).map(s=>{
+    const d=dkNorm(s.docket),r=d.donors.filter(x=>(x.birds||0)>0),miss=[];
+    if(!d.no)miss.push('docket number');if(!r.length)miss.push('donors');else{if(r.some(x=>!x.flock))miss.push('donor name');if(r.some(x=>!(x.docG>0)))miss.push('DOC weight');if(r.some(x=>!(x.ageWk>0)))miss.push('donor age');}
+    return {s,d,miss,ok:!miss.length};});
+}
+// Which iLeader donor record is which donor of ProdWise, for one shed: the same name, else a name typed differently with the
+// same birds (only when just one fits). The script v9.6 has the same rule.
+function mbDonMap(want,have){
+  const n = x => String(x == null ? '' : x).trim().toLowerCase(), out = {}, used = new Set();
+  const take = (it, c) => { if (c && !out[it.id]) { out[it.id] = c; used.add(c.k); } };
+  const left = f => have.filter(x => !used.has(x.k) && f(x)), todo = () => want.filter(it => !out[it.id]);
+  todo().forEach(it => take(it, left(x => n(x.flock) === n(it.flock) && x.birds === it.birds)[0]));
+  todo().forEach(it => take(it, left(x => n(x.flock) === n(it.flock))[0]));
+  const names = new Set(want.map(it => n(it.flock)));
+  todo().forEach(it => { const c = left(x => x.birds === it.birds && !names.has(n(x.flock))); if (c.length === 1 && todo().filter(q => q.birds === it.birds).length === 1) take(it, c[0]); });
+  return out;
 }
 // ProdWise keeps the worker's copy up to date (written only when something changed: free-plan writes)
 async function mbPublish(force){
@@ -78,19 +105,31 @@ function mbTwice(){
 }
 // An office script older than 9.5 would add a corrected docket again: those wait until it's updated
 function mbOldScript(){const o=typeof sc!=='undefined'&&sc.run&&sc.run.office||{},v=String((o.ileader&&o.ileader.ver)||(o.pmts&&o.pmts.ver)||'');if(!v)return false;const [a,b]=v.split('.').map(Number);return a<9||(a===9&&(b||0)<5);}
-const mbHeld=it=>{const x=mbFind(it);return !!x&&(it.k==='pick'?x.date!==it.date:it.type==='Delivery'&&x.docket!==it.docket)&&mbOldScript();};
+const mbVer=()=>{const o=typeof sc!=='undefined'&&sc.run&&sc.run.office||{},[a,b]=String((o.ileader&&o.ileader.ver)||(o.pmts&&o.pmts.ver)||'0').split('.').map(Number);return a*100+(b||0);};
+const mbIsPl=it=>it.k==='pop'||it.k==='don';
+// placement records wait for the new worker and script; an older script would not know what they are
+const mbPlHeld=()=>(mb.wv||0)<2?'worker':mbVer()<906?'script':'';
+const mbHeld=it=>{if(mbIsPl(it))return !!mbPlHeld();const x=mbFind(it);return !!x&&(it.k==='pick'?x.date!==it.date:it.type==='Delivery'&&x.docket!==it.docket)&&mbOldScript();};
 // what the batch record holds for an item (null = not in it; undefined = not checked yet)
 function mbFind(it){
   const s=mb.seen;if(!s)return undefined;
+  if(it.k==='pop')return s.pop?s.pop.find(x=>x.shed===it.shed)||null:undefined;
+  if(it.k==='don')return s.don?mbDonMap(mbItems().filter(x=>x.k==='don'&&x.shed===it.shed),s.don.filter(x=>x.shed===it.shed))[it.id]||null:undefined;
   if(it.k==='pick')return (s.pick||[]).find(x=>x.shed===it.shed&&x.date===it.date)||mbMoved(it);
   if(it.type==='Delivery')return (s.feed||[]).find(x=>x.docket===it.docket)||mbMoved(it);
   return (s.feed||[]).find(x=>x.type===it.type&&x.date===it.date&&(x.silos||[]).join()===it.silos.join())||null;
+}
+function mbExtraDon(items){
+  if(!mb.seen||!mb.seen.don)return [];
+  return mbPlaced().filter(p=>p.ok).flatMap(p=>{const id=Number(p.s.id),h=mb.seen.don.filter(x=>x.shed===id),m=new Set(Object.values(mbDonMap(items.filter(x=>x.k==='don'&&x.shed===id),h)).map(x=>x.k));return h.filter(x=>!m.has(x.k));});
 }
 const mbList=a=>(a||[]).join(', ');
 const mbDay=d=>{const x=scDay(d);return x?x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):d;};
 const mbDmy=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}`:'';
 function mbDiff(it,x){
   const o=[];
+  if(it.k==='pop'){if(x.docket!==it.docket)o.push(['Docket',x.docket||'none',it.docket]);if(x.date!==it.date)o.push(['Placed',mbDmy(x.date),mbDmy(it.date)]);if(x.birds!==it.birds)o.push(['Stock number',x.birds,it.birds]);return o;}
+  if(it.k==='don'){if(String(x.flock||'').trim().toLowerCase()!==it.flock.trim().toLowerCase())o.push(['Donor',x.flock||'none',it.flock]);if(x.birds!==it.birds)o.push(['Numbers',x.birds,it.birds]);if(Math.abs((x.g||0)-it.g)>0.04)o.push(['Weight',(x.g||0)+' g',it.g+' g']);if(x.wk!==it.wk)o.push(['Age',(x.wk??'none')+' wk',it.wk+' wk']);return o;}
   if(it.k==='pick'){if(x.date!==it.date)o.push(['Date',mbDmy(x.date),mbDmy(it.date)]);if(x.birds!==it.birds)o.push(['Live birds',x.birds,it.birds]);if(Math.abs((x.kg||0)-it.kg)>0.5)o.push(['Live weight',x.kg,it.kg]);if(it.age!=null&&x.age!==it.age)o.push(['Age',x.age,it.age]);return o;}
   if(it.type==='Delivery'&&x.docket!==it.docket)o.push(['Docket',x.docket,it.docket]);
   if(mbList(x.sheds)!==mbList(it.sheds))o.push(['Sheds',mbList(x.sheds),mbList(it.sheds)]);
@@ -105,7 +144,7 @@ function mbDiff(it,x){
 const mbDiffers=it=>{const x=mbFind(it);return !!x&&mbDiff(it,x).length>0;};
 function mbToSend(){
   const items=mbItems(),checked=!!mb.seen;
-  return items.filter(it=>!mbHeld(it)&&(mb.upd[it.id]||(checked?mbFind(it)===null||mbDiffers(it):true))).map(it=>it.id);
+  return items.filter(it=>!mbHeld(it)&&(mb.upd[it.id]||(checked&&mbFind(it)!==undefined?mbFind(it)===null||mbDiffers(it):true))).map(it=>it.id);
 }
 
 // Fix a load's silos before Send (the user: fix them here, it changes the load in ProdWise too). Only silos within the
@@ -145,6 +184,7 @@ function mbState(it,run){
   const x=mbFind(it),res=run&&(run.res||{}).mbr||{},rr=res[it.id],inRun=!!(run&&(run.mb||[]).includes(it.id)),live=scRunLive(run);
   if(inRun&&rr)return rr.ok?{r:5,c:'ok',t:'Saved in the last run',h:rr.why||'Saved in iLeader on the last Send'}:{r:0,c:'bad',t:'Stopped',h:rr.why||'The last Send stopped on this record'};
   if(inRun&&live)return {r:3,c:'run',t:'Saving now',h:'In this run'};
+  if(mbIsPl(it)&&mbPlHeld())return mbPlHeld()==='worker'?{r:1,c:'am',t:'Update the worker',h:'Paste the updated farm-skov worker into Cloudflare first'}:{r:1,c:'am',t:'Update the script',h:'The office computer needs Shed card filler v9.6 for shed population and donors'};
   if(mbHeld(it))return {r:1,c:'am',t:'Update the script',h:'Corrected in ProdWise. The office computer needs Shed card filler v9.5 to edit this record; an older one would add it again, so it waits'};
   if(mb.upd[it.id]||mbDiffers(it))return {r:1,c:'am',t:'To update',h:'iLeader differs: the next Send changes it to match ProdWise'};
   if(x===undefined)return {r:4,c:'gr',t:'Not checked',h:"Send checks iLeader first: what's there already is never entered twice"};
@@ -163,11 +203,11 @@ function mbDocketLen(feed){
 function mbHtml(run){
   const items=mbItems(),checked=!!mb.seen,live=scRunLive(run);
   // all in iLeader and matching, nothing running: one line, so the shed cards come first (the user, 2026-12-17)
-  const todo=mbToSend().length,busyRun=live&&(run.mb||[]).length>0,allIn=checked&&!todo&&!busyRun&&!mbTwice().length&&!items.some(mbHeld);
+  const todo=mbToSend().length,busyRun=live&&(run.mb||[]).length>0,allIn=checked&&!todo&&!busyRun&&!mbTwice().length&&!mbExtraDon(items).length&&!items.some(mbHeld);
   const shown=mb.open!=null?mb.open:!allIn;
-  const nF=items.filter(x=>x.k==='feed').length,nP=items.filter(x=>x.k==='pick').length;
+  const nH=items.filter(x=>x.k==='pop').length,nF=items.filter(x=>x.k==='feed').length,nP=items.filter(x=>x.k==='pick').length;
   const tog=`<button type="button" class="sc-btn sm" data-mb-toggle="1" aria-expanded="${shown}" title="${shown?'Fold the iLeader batch record lists':'Show the iLeader batch record lists'}">${shown?'Hide':'Show'}</button>`;
-  if(!shown)return `<div class="mb mb-min" id="mbLists">${allIn?`<span class="sc-chip ok">✓ iLeader batch record up to date</span>`:`<span class="sc-chip am">iLeader batch record: ${todo} to send</span>`}<span class="mb-sum">${nF} load${nF===1?'':'s'} · ${nP} pickup${nP===1?'':'s'}</span><span class="sc-grow"></span>${tog}</div>`;
+  if(!shown)return `<div class="mb mb-min" id="mbLists">${allIn?`<span class="sc-chip ok">✓ iLeader batch record up to date</span>`:`<span class="sc-chip am">iLeader batch record: ${todo} to send</span>`}<span class="mb-sum">${nH?`${nH} shed${nH===1?'':'s'} placed · `:''}${nF} load${nF===1?'':'s'} · ${nP} pickup${nP===1?'':'s'}</span><span class="sc-grow"></span>${tog}</div>`;
   const S={};items.forEach(it=>S[it.id]=mbState(it,run));
   const isTodo=it=>S[it.id].r<5,byNew=(x,y)=>x.date<y.date?1:x.date>y.date?-1:0;
   const resOk=Object.values(run&&(run.res||{}).mbr||{}).filter(x=>x&&x.ok).length,inIl=items.filter(it=>S[it.id].r===6).length;
@@ -208,16 +248,29 @@ function mbHtml(run){
     const subs=op?`<div class="mb-subs">${g.map(x=>`<div class="mb-sub"><b>Shed ${x.shed}</b><span>${x.age!=null?`day ${x.age}`:''}${x.fin?' · final':''}</span><span><i>${x.birds.toLocaleString()}</i> birds</span><span><i>${x.kg.toLocaleString()} kg</i></span><span>avg <i>${(x.kg/x.birds).toFixed(3)} kg</i></span>${mbPill(S[x.id])}</div>`).join('')}</div>`:'';
     return `<div class="mb-row${t?' todo':''}">${mbDayBox(it.date)}<div class="mb-what"><div class="mb-l1"><b>${mbSheds(g.map(x=>x.shed))}</b><span class="mb-mut">${[kind(g),ages(g)].filter(Boolean).join(' · ')}</span></div>
       <div class="mb-l2"><span><i>${b.toLocaleString()}</i> birds</span><span><i>${kg.toLocaleString()} kg</i></span><span>avg <i>${lo.toFixed(3)}${hi-lo>=0.0005?'–'+hi.toFixed(3):''} kg</i></span><button type="button" class="mb-link" data-mb-grp="${escapeAttr(key)}" aria-expanded="${op}" title="${op?'Fold the sheds back into one line':'See each shed of this day'}">${g.length} records ${op?'▴':'▾'}</button></div>${subs}</div>${mbPill(worst)}</div>`;};
+  // placement: a line per shed, with its donors
+  const pl=mbPlaced(),plRow=({s,d,ok,miss})=>{const id=Number(s.id),its=items.filter(x=>mbIsPl(x)&&x.shed===id);
+    if(!ok)return `<div class="mb-row">${mbDayBox(mbIsoOf(s.placementDate))}<div class="mb-what"><div class="mb-l1"><b>Shed ${id}</b></div><div class="mb-l2"><span>Docket not finished: ${escapeHtml(miss.join(', '))}. Fill it on the shed's Setup tab.</span></div></div><span class="mb-pill gr" title="Only a finished docket goes to iLeader">Not ready</span></div>`;
+    const worst=its.map(x=>S[x.id]).sort((a,b)=>a.r-b.r)[0],h=its[0];
+    return `<div class="mb-row${its.some(isTodo)?' todo':''}">${mbDayBox(h.date)}<div class="mb-what"><div class="mb-l1"><b>Shed ${id}</b><b class="mb-kg">${h.birds.toLocaleString()} birds</b><span class="mb-mut">Docket ${escapeHtml(h.docket)}</span></div>
+      <div class="mb-l2">${its.filter(x=>x.k==='don').map(x=>`<span title="Donor ${escapeAttr(x.flock)}: birds, average weight, age"><i>${escapeHtml(x.flock)}</i> ${x.birds.toLocaleString()} · ${x.g} g · ${x.wk} wk</span>`).join('')}</div></div>${mbPill(worst)}</div>`;};
+  const plDone=pl.filter(p=>p.ok&&!items.some(x=>mbIsPl(x)&&x.shed===Number(p.s.id)&&isTodo(x))),plOpen=pl.filter(p=>!plDone.includes(p)),plAll=!!mb.all.pl;
+  const place=pl.length?`<div class="mb-sec"><div class="mb-sh"><h3>Shed population and donors</h3><small>From the placement dockets</small><span class="sc-grow"></span></div>
+      <div class="mb-list">${[...plOpen,...(plAll?plDone:[])].map(plRow).join('')}${plDone.length?`<div class="mb-done">${plDone.length} shed${plDone.length===1?'':'s'} in iLeader · <button type="button" class="mb-link" data-mb-all="pl" aria-expanded="${plAll}" title="${plAll?'Hide':'Show'} the sheds already in iLeader">${plAll?'Hide':'Show'}</button></div>`:''}</div></div>`:'';
+  // donors iLeader has and ProdWise doesn't: never deleted by the script
+  const exDon=mbExtraDon(items);
   // records that differ from ProdWise (ProdWise is right; the next Send changes iLeader)
   const dif=items.map(it=>({it,x:mbFind(it)})).filter(o=>o.x&&S[o.it.id].r!==3).map(o=>({...o,d:mbDiff(o.it,o.x)})).filter(o=>o.d.length);
-  const label=it=>it.k==='pick'?`Pickup · Shed ${it.shed} · ${mbDmy(it.date)}`:`Docket ${escapeHtml(it.docket)}`;
+  const label=it=>it.k==='pop'?`Shed ${it.shed} · population`:it.k==='don'?`Shed ${it.shed} · donor ${escapeHtml(it.flock)}`:it.k==='pick'?`Pickup · Shed ${it.shed} · ${mbDmy(it.date)}`:`Docket ${escapeHtml(it.docket)}`;
   const dRows=dif.map(o=>`<div class="mb-drow"><b>${label(o.it)}</b><span>${o.d.map(([k,a,b])=>`${k}: iLeader has <span class="mb-dif">${escapeHtml(String(a))}</span>, ProdWise has <b>${escapeHtml(String(b))}</b>`).join(' · ')}</span></div>`).join('');
-  const twice=mbTwice(),tw=twice.length?`<div class="mb-sec"><div class="mb-sh"><h3>Twice in iLeader</h3><span class="sc-chip bad mb-twc">${twice.length}</span><small>Delete the wrong one in iLeader yourself</small></div><div class="mb-list">${twice.map(({it,x})=>`<div class="mb-drow"><b>${it.k==='pick'?`Pickup · Shed ${it.shed}`:`${it.kg.toLocaleString()} kg · ${escapeHtml(mbDay(it.date))}`}</b><span>Delete record ${x.k}: <span class="mb-dif">${it.k==='pick'?mbDmy(x.date):'docket '+escapeHtml(x.docket||'none')}</span>. Keep <b>${it.k==='pick'?mbDmy(it.date):'docket '+escapeHtml(it.docket)}</b>, the one in ProdWise.</span></div>`).join('')}</div></div>`:'';
+  const twice=mbTwice(),exD=exDon.length?`<div class="mb-sec"><div class="mb-sh"><h3>Donors only in iLeader</h3><span class="sc-chip bad mb-twc">${exDon.length}</span><small>Check the docket. Delete the record in iLeader yourself if it's wrong</small></div><div class="mb-list">${exDon.map(x=>`<div class="mb-drow"><b>Shed ${x.shed} · donor ${escapeHtml(x.flock||'none')}</b><span>Record ${x.k}: ${(x.birds||0).toLocaleString()} birds, ${x.g||0} g</span></div>`).join('')}</div></div>`:'',tw=twice.length?`<div class="mb-sec"><div class="mb-sh"><h3>Twice in iLeader</h3><span class="sc-chip bad mb-twc">${twice.length}</span><small>Delete the wrong one in iLeader yourself</small></div><div class="mb-list">${twice.map(({it,x})=>`<div class="mb-drow"><b>${it.k==='pick'?`Pickup · Shed ${it.shed}`:`${it.kg.toLocaleString()} kg · ${escapeHtml(mbDay(it.date))}`}</b><span>Delete record ${x.k}: <span class="mb-dif">${it.k==='pick'?mbDmy(x.date):'docket '+escapeHtml(x.docket||'none')}</span>. Keep <b>${it.k==='pick'?mbDmy(it.date):'docket '+escapeHtml(it.docket)}</b>, the one in ProdWise.</span></div>`).join('')}</div></div>`:'';
   return `<div class="mb" id="mbLists">
-    <div class="mb-top"><div class="mb-tt"><b>iLeader batch record${batch?' · '+escapeHtml(batch):''}</b><span>${checked?`Checked ${escapeHtml(scAgo(Date.now()-(mb.seen.at||0)))}`:'Not checked yet'} · a load is matched by its docket, a pickup by shed and date</span></div>${tog}</div>
+    <div class="mb-top"><div class="mb-tt"><b>iLeader batch record${batch?' · '+escapeHtml(batch):''}</b><span>${checked?`Checked ${escapeHtml(scAgo(Date.now()-(mb.seen.at||0)))}`:'Not checked yet'} · a load is matched by its docket, a pickup by shed and date, a donor by shed and name</span></div>${tog}</div>
     ${stats}
     ${tw}
+    ${exD}
     ${dRows?`<div class="mb-sec"><div class="mb-sh"><h3>Differs from iLeader</h3><span class="sc-chip am">${dif.length}</span><small>Send changes iLeader to match ProdWise</small></div><div class="mb-list">${dRows}</div></div>`:''}
+    ${place}
     ${list('feed',fRow,a=>a.map(x=>[x]),'load','No received loads this batch yet.')}
     ${list('pick',pRow,pGroups,'pickup','No pickups with a kill sheet weight yet.')}
     <p class="mb-foot">${mbInfoI}<span>What you see here is what Send puts into iLeader, and nothing is entered twice. ${checked?'':'The next Send reads iLeader first. '}Fix a silo number in its amber box before Send: it changes the load in ProdWise too.</span></p>
@@ -228,8 +281,8 @@ function mbHtml(run){
 function mbRunRow(run){
   const ids=run.mb||[];if(!ids.length)return '';
   const res=(run.res||{}).mbr||{},live=scRunLive(run),cur=live&&run.phase==='mbr'&&run.state==='running'?ids.find(id=>!res[id]):null;
-  const chips=ids.map(id=>{const x=res[id],c=x?(x.ok?'ok':'x'):id===cur?'now':'w',t=id[0]==='L'?'Docket '+id.slice(1):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`;
-    return `<span class="sc-rc ${c}" title="${escapeAttr(t)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):id===cur?' · saving now':''}">${id[0]==='L'?'Feed '+escapeHtml(id.slice(1)):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`}${x?(x.ok?' ✓':' !'):id===cur?' …':''}</span>`;}).join('');
+  const chips=ids.map(id=>{const x=res[id],c=x?(x.ok?'ok':'x'):id===cur?'now':'w',t=id[0]==='H'?`Shed ${id.slice(1)} population`:id[0]==='D'?`Shed ${id.slice(1).split('_')[0]} donor`:id[0]==='L'?'Docket '+id.slice(1):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`;
+    return `<span class="sc-rc ${c}" title="${escapeAttr(t)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):id===cur?' · saving now':''}">${id[0]==='H'||id[0]==='D'?t:id[0]==='L'?'Feed '+escapeHtml(id.slice(1)):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`}${x?(x.ok?' ✓':' !'):id===cur?' …':''}</span>`;}).join('');
   const note=cur?'Saving':Object.keys(res).length>=ids.length?'Done':live&&run.phase!=='mbr'?'After iLeader':'';
   return `<tr><th scope="row">Batch record</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;
 }
