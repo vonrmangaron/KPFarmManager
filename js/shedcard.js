@@ -286,7 +286,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='9.6';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='9.7';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 // The worker drops a run with no news for 12 hours: it tells the office nothing and ignores Stop. ProdWise has to drop it
 // too, or "Stop the run" stays there for good and nothing new can be sent (2026-12-27, the user: 'the button says stop the run only').
@@ -391,7 +391,7 @@ function scOfficeHtml(){
       <div class="sc-tw"><table class="sc-rt"><tbody>${row('pmts',run.pm)}${row('ileader',run.il)}${typeof mbRunRow==='function'?mbRunRow(run):''}</tbody></table></div>
       ${run.state==='paused'&&run.note?`<p class="sc-err">${escapeHtml(run.note)}</p>`:''}
       ${notes.length?`<ul class="sc-onote">${notes.join('')}</ul>`:''}
-      ${bad.length?`<ul class="sc-obad">${bad.join('')}</ul><p class="sc-help">Fix it on the card, Apply, then tap Send again: it only sends what's still missing.</p>`:''}
+      ${bad.length?`<ul class="sc-obad">${bad.join('')}</ul><p class="sc-help">${bad.every(x=>/ has no .* yet/.test(x))?'Nothing to fix on the card: it stays here and goes in when you Send again, once the batch or shed is there.':"Fix it on the card, Apply, then tap Send again: it only sends what's still missing."}</p>`:''}
 `;
   }
   const help=!seen?`<p class="sc-help">On the office computer: install Shed card filler v7.7, open PMTS, then in the Tampermonkey menu tick <b>This is the office computer</b>. Keep Chrome open on PMTS (and iLeader); it checks in every minute.</p>`:'';
