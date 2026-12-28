@@ -145,14 +145,15 @@ async function mbPublish(force){
 
 // Each batch has its own office copy: the open one when it changed, all of them for a Send. false = one didn't go
 async function mbPublishAll(force){
-  let ok=true;const cur=String(currentBatchKey());
+  let ok=true;mb.pubErr='';const cur=String(currentBatchKey());
   for(const k of [cur,...(force?mbOthers():[])]){
     const strip=()=>mbItems().map(({load,fin,...x})=>x),items=k===cur?strip():mbIn(k,strip),body=JSON.stringify({batch:k,items});
     let h=0;for(let i=0;i<body.length;i++)h=(h*31+body.charCodeAt(i))|0;
     const key=`pw_mb_hash3_${skovFarm()}_${k}`,was=(()=>{try{return localStorage.getItem(key);}catch(e){return null;}})();
     if(!force&&was===String(h))continue;
     const r=await skovCall('mbsave',{batch:k,items,v:3});
-    if(r.status===200){try{localStorage.setItem(key,String(h));}catch(e){}}else ok=false;
+    if(r.status===200){try{localStorage.setItem(key,String(h));}catch(e){}}
+    else{ok=false;mb.pubErr=r.status===413?`Batch ${k}'s record is too big for the worker in Cloudflare. Paste the updated farm-skov worker, then tap Send again.`:`Batch ${k}'s record didn't reach the office: ${skovErrText(r)}`;}
   }
   return ok;
 }

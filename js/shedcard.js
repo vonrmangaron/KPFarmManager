@@ -337,7 +337,7 @@ async function scRunSend(){
   if(typeof mbBoth==='function'&&mbBoth()){
     if((pwRunFarm!==syncFarmName||Date.now()-pwRunAt>10*60e3)&&typeof refreshRunningBatches==='function')await refreshRunningBatches(true);
     const read=await mbLoadOthers(true);mbs=mbSendAll();const sent=mbs.length?await mbPublish(true):true;
-    if(!read||sent===false){sc.run.busy='';showToast("Couldn't read or send the other batch's records. Nothing was sent: check the signal and tap Send again.",true);scRunRender();return;}
+    if(!read||sent===false){sc.run.busy='';const why=!read?"Couldn't read the other batch from the cloud. Check the signal and tap Send again.":mb.pubErr;sc.run.err=why;showToast('Nothing was sent. '+why,true);scRunRender();return;}
   }else if(mbs.length)await mbPublish(true);
   const r=await skovCall('runsend',{pm:t.pm,il:t.il,mb:mbs});
   sc.run.busy='';

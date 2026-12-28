@@ -108,6 +108,8 @@ const HIST_BACK = 300;                   // water and heater hours can be asked 
 const invKey = farm => `inv:${farm}`, whKey = farm => `wh:${farm}`, heatKey = (farm, shed) => `heat:${farm}:${shed}`;
 const climateKey = farm => `climate:${farm}`, cardsKey = farm => `cards:${farm}`, cardKeyKey = farm => `cardkey:${farm}`;
 const CARD_KEEP_DAYS = 21, CARD_MAX_BODY = 96 * 1024;
+// A whole batch record (30 loads, 40 pickups, population, donors) is over 8 KB (2026-12-28: batch 2702 was refused, 9.5 KB)
+const BIG_BODY = ['cardsave', 'mbsave', 'mbseen'];
 const runKey = farm => `run:${farm}`, officeKey = farm => `office:${farm}`, mbKey = farm => `mb:${farm}`;
 const RUN_LIVE = ['queued', 'waiting', 'running', 'paused'];
 // 2026-12-17 (Cloudflare: 50% of the free 1,000 writes a day used): "I'm here" at most once an hour; "someone is
@@ -701,7 +703,7 @@ async function handle(request, env, ctx) {
   const action = url.searchParams.get('action') || '';
   if (!env.SKOV || !env.SKOV_SECRET || !env.KEYS) return { s: 501, b: { error: 'The SKOV worker is not set up yet (SKOV storage, KEYS or SKOV_SECRET missing)', setup: true } };
   const text = await request.text();
-  if (text.length > (action === 'cardsave' ? CARD_MAX_BODY : MAX_BODY)) return { s: 413, b: { error: 'Too big' } };
+  if (text.length > (BIG_BODY.includes(action) ? CARD_MAX_BODY : MAX_BODY)) return { s: 413, b: { error: 'Too big' } };
   let b = {}; try { b = text ? JSON.parse(text) : {}; } catch (e) { return { s: 400, b: { error: 'Bad JSON' } }; }
   const farm = slug(b.farm);
   if (!farm) return { s: 400, b: { error: 'No farm' } };
