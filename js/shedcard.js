@@ -286,7 +286,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='9.7';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='9.8';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 // The worker drops a run with no news for 12 hours: it tells the office nothing and ignores Stop. ProdWise has to drop it
 // too, or "Stop the run" stays there for good and nothing new can be sent (2026-12-27, the user: 'the button says stop the run only').
@@ -351,6 +351,14 @@ async function scRunStop(force){
 }
 const scAgo=ms=>{const m=Math.max(0,Math.round(ms/60e3));return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`;};
 const scIdLabel=id=>{const [d,s]=id.split('|');return {d,s,day:scDay(d)?scDay(d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}):d};};
+// The batch record (population, donors, loads) only goes for the batch open in ProdWise: say so when a card of the newer
+// batch is waiting (2026-12-28: Shed 1 of 2703 stopped, as iLeader didn't have its Shed Population yet)
+function scOtherBatchNote(il){
+  const cur=String(currentBatchKey()||''),C=sc.list&&sc.list.cards||{};if(!cur)return '';
+  const ids=il.filter(id=>C[id]&&C[id].batch&&compareBatchKeys(String(C[id].batch),cur)<0);if(!ids.length)return '';
+  const b=String(C[ids[0]].batch),sh=[...new Set(ids.filter(id=>String(C[id].batch)===b).map(id=>Number(id.split('|')[1])))].sort((x,y)=>x-y);
+  return `<p class="sc-help">Shed ${sh.join(', ')} ${sh.length===1?'is':'are'} in batch ${escapeHtml(b)}. iLeader needs ${sh.length===1?'its':'their'} Shed Population first, and that only goes when ${escapeHtml(b)} is open here. <button type="button" class="sc-link" data-switch-batch="${escapeAttr(b)}" data-then-tab="shedcard" title="Open batch ${escapeAttr(b)}, then tap Send (batch ${escapeAttr(cur)} is saved first)">Open ${escapeHtml(b)}</button></p>`;
+}
 function scOfficeHtml(){
   const R=sc.run,o=R.office||{},p=o.pmts||null,il=o.ileader||null,run=R.run,now=Date.now()-(R.skew||0),live=scRunLive(run);
   // the office records "I'm here" once an hour (free-plan writes), so it counts as online for 75 minutes
@@ -397,7 +405,7 @@ function scOfficeHtml(){
   const help=!seen?`<p class="sc-help">On the office computer: install Shed card filler v7.7, open PMTS, then in the Tampermonkey menu tick <b>This is the office computer</b>. Keep Chrome open on PMTS (and iLeader); it checks in every minute.</p>`:'';
   return `<section class="sc-office" id="scOffice" aria-label="Office computer">
     <div class="sc-oh">${scIcon('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',18)}<b>Office computer</b>${pill}<span class="sc-grow"></span>${sendBtn}</div>
-    ${R.err?`<p class="sc-help skv-err">${escapeHtml(R.err)}</p>`:''}${help}
+    ${R.err?`<p class="sc-help skv-err">${escapeHtml(R.err)}</p>`:''}${help}${live?'':scOtherBatchNote(t.il)}
     ${seen?`<div class="sc-ots">${tile('PMTS',pState,t.pm.length&&!live?`<span class="sc-chip ok">${t.pm.length} to send</span>`:'')}${tile('iLeader',iState,t.il.length&&!live?`<span class="sc-chip ${iState[0]==='ok'?'ok':'am'}">${t.il.length} ${iState[0]==='ok'?'to send':'waiting'}</span>`:'')}${last}</div>`:''}
     ${prog}
     ${seen&&typeof mbHtml==='function'?mbHtml(run):''}
