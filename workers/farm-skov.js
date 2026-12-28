@@ -49,7 +49,10 @@
 //   mbsave     { farm, batch, items:[…] }          manager · the batch record items ProdWise would put in iLeader
 //   mbupd      { farm, ids:[id], on }              manager · "Update iLeader": change that record to match ProdWise
 //   mblist / mbseen / mbdone                       script  · read the items; what the batch record holds; update done
-//   runstatus  { farm }                           manager · → { office, run }
+//              2026-12-28 (mbv 3): with v:3 each batch has its own record, mb:<farm>:<batch>, and a run's mb ids are
+//              "<batch>:<id>", so one Send does every running batch (the user: 'whatever batch is open should send both
+//              batches'). Without v:3 (an older ProdWise or script) the one record mb:<farm> is used as before.
+//   runstatus  { farm, batches? }                 manager · → { office, run, mbs: { batch: { seen, upd } } }
 //   runstop    { farm }                           manager · stop after the shed it's on (a run not started yet just ends)
 //              kept in its own key stop:<farm>; not answered in 3 minutes, or force (End now) = the run is over
 //   officepoll { farm, site, st }  X-Card-Key     the script · "I'm here" (written at most every 10 minutes, or when
@@ -550,6 +553,17 @@ function runSummary(r) {
   const mbPart = mb.length ? `iLeader batch record ${mb.filter(id => mres[id] && mres[id].ok).length} of ${mb.length} saved${mb.some(id => mres[id] && !mres[id].ok) ? ` (${mb.filter(id => mres[id] && !mres[id].ok).map(id => mres[id].why).join('; ')})` : ''}` : '';
   return [part('pmts'), part('ileader'), mbPart].filter(Boolean).join(' · ');
 }
+// One batch's record. The first time, what the old one-batch record held for it is taken over.
+const mbBatch = b => { const x = clip(b, 20); return /^[A-Za-z0-9_-]{1,20}$/.test(x) ? x : ''; };
+const mbKeyOf = (farm, batch) => batch ? `${mbKey(farm)}:${batch}` : mbKey(farm);
+async function loadMb(env, farm, batch) {
+  const none = { items: {}, upd: {}, seen: null }, rec = await getJson(env.SKOV, mbKeyOf(farm, batch));
+  if (rec || !batch) return rec || none;
+  const old = await getJson(env.SKOV, mbKey(farm));
+  return old && String(old.batch) === batch ? old : none;
+}
+// "2703:H1" → ['2703', 'H1'];  "H1" → ['', 'H1']
+const mbSplit = id => { const s = String(id), i = s.indexOf(':'); return i < 0 ? ['', s] : [mbBatch(s.slice(0, i)), s.slice(i + 1)]; };
 // the script's side
 async function runScript(action, env, farm, b) {
   const now = Date.now();
@@ -565,15 +579,15 @@ async function runScript(action, env, farm, b) {
     return { s: 200, b: { run: told ? { ...r, stopReq: live ? r.stopReq : true } : null } };
   }
   if (action === 'mblist' || action === 'mbseen' || action === 'mbdone') {
-    const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
+    const bt = b.v >= 3 ? mbBatch(b.batch) : '', rec = await loadMb(env, farm, bt);
     if (action === 'mblist') return { s: 200, b: { batch: rec.batch || '', items: Object.values(rec.items || {}), upd: rec.upd || {}, seen: rec.seen || null } };
     if (action === 'mbseen') {
       const seen = cleanSeen(b, rec.seen), old = rec.seen ? JSON.stringify({ ...rec.seen, at: 0 }) : '';
       if (old === JSON.stringify({ ...seen, at: 0 })) return { s: 200, b: { ok: true, same: true } };   // free-plan writes
-      rec.seen = { ...seen, at: now }; await putJson(env.SKOV, mbKey(farm), rec); return { s: 200, b: { ok: true } };
+      rec.seen = { ...seen, at: now }; await putJson(env.SKOV, mbKeyOf(farm, bt), rec); return { s: 200, b: { ok: true } };
     }
     const id = String(b.id || '');
-    if (rec.upd && rec.upd[id]) { delete rec.upd[id]; await putJson(env.SKOV, mbKey(farm), rec); }
+    if (rec.upd && rec.upd[id]) { delete rec.upd[id]; await putJson(env.SKOV, mbKeyOf(farm, bt), rec); }
     return { s: 200, b: { ok: true } };
   }
   // runupdate
@@ -809,24 +823,25 @@ async function handle(request, env, ctx) {
     return { s: 200, b: { ok: true, n, marks: rec.marks } };
   }
   if (action === 'runstatus') {
-    const r = await loadRun(env, farm), mb = await getJson(env.SKOV, mbKey(farm));
-    return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now(), mbv: 2, mb: mb ? { batch: mb.batch || '', seen: mb.seen || null, upd: mb.upd || {}, at: mb.at || null } : null } };
+    const r = await loadRun(env, farm), mb = await getJson(env.SKOV, mbKey(farm)), mbs = {};
+    for (const k of [...new Set((Array.isArray(b.batches) ? b.batches : []).map(mbBatch).filter(Boolean))].slice(0, 4)) { const m = await loadMb(env, farm, k); mbs[k] = { seen: m.seen || null, upd: m.upd || {} }; }
+    return { s: 200, b: { office: (await getJson(env.SKOV, officeKey(farm))) || null, run: r || null, now: Date.now(), mbv: 3, mbs, mb: mb ? { batch: mb.batch || '', seen: mb.seen || null, upd: mb.upd || {}, at: mb.at || null } : null } };
   }
   if (action === 'mbsave') {
-    const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
+    const bt = b.v >= 3 ? mbBatch(b.batch) : '', rec = await loadMb(env, farm, bt);
     const items = {};
     for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, 300)) { const c = cleanMb(x); if (c) items[c.id] = c; }
     rec.items = items; rec.batch = clip(b.batch, 20); rec.at = Date.now();
     for (const id of Object.keys(rec.upd || {})) if (!items[id]) delete rec.upd[id];
     if (rec.seen && rec.seen.batch && rec.seen.batch !== rec.batch) rec.seen = null;   // a new batch: a new batch record
-    await putJson(env.SKOV, mbKey(farm), rec);
+    await putJson(env.SKOV, mbKeyOf(farm, bt), rec);
     return { s: 200, b: { ok: true, n: Object.keys(items).length } };
   }
   if (action === 'mbupd') {
-    const rec = (await getJson(env.SKOV, mbKey(farm))) || { items: {}, upd: {}, seen: null };
+    const bt = b.v >= 3 ? mbBatch(b.batch) : '', rec = await loadMb(env, farm, bt);
     rec.upd = rec.upd || {};
     for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 300).map(String)) { if (!rec.items[id]) continue; if (b.on) rec.upd[id] = Date.now(); else delete rec.upd[id]; }
-    await putJson(env.SKOV, mbKey(farm), rec);
+    await putJson(env.SKOV, mbKeyOf(farm, bt), rec);
     return { s: 200, b: { ok: true, upd: rec.upd } };
   }
   if (action === 'runsend') {
@@ -836,8 +851,9 @@ async function handle(request, env, ctx) {
     const ok = id => !!rec.cards[id], pick = a => [...new Set((Array.isArray(a) ? a : []).map(String))].filter(ok).slice(0, 120)
       .sort((x, y) => (x.slice(0, 10) < y.slice(0, 10) ? -1 : x.slice(0, 10) > y.slice(0, 10) ? 1 : 0) || Number(x.split('|')[1]) - Number(y.split('|')[1]));
     const pm = pick(b.pm), il = pick(b.il);
-    const mbr = (await getJson(env.SKOV, mbKey(farm))) || { items: {} };
-    const mb = [...new Set((Array.isArray(b.mb) ? b.mb : []).map(String))].filter(id => !!(mbr.items || {})[id]).slice(0, 200);
+    const want = [...new Set((Array.isArray(b.mb) ? b.mb : []).map(String))].slice(0, 400), recs = {};
+    for (const k of [...new Set(want.map(id => mbSplit(id)[0]))].slice(0, 4)) recs[k] = (await loadMb(env, farm, k)).items || {};
+    const mb = want.filter(id => { const [k, x] = mbSplit(id); return !!(recs[k] && recs[k][x]); }).slice(0, 200);
     if (!pm.length && !il.length && !mb.length) return { s: 400, b: { error: 'Nothing to send: apply the cards first.' } };
     const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), upd: Date.now(), by: clip(b.name, 40), pm, il, mb, state: 'queued', phase: pm.length ? 'pmts' : il.length ? 'ileader' : 'mbr', res: { pmts: {}, ileader: {}, mbr: {} }, ilWait: false, stopReq: false, note: '' };
     await saveRun(env, farm, r, `${runKey(farm)}:${r.id}`);

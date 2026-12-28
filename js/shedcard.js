@@ -286,7 +286,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='9.8';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='9.9';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 // The worker drops a run with no news for 12 hours: it tells the office nothing and ignores Stop. ProdWise has to drop it
 // too, or "Stop the run" stays there for good and nothing new can be sent (2026-12-27, the user: 'the button says stop the run only').
@@ -302,10 +302,10 @@ function scToSend(){
 }
 async function scRunLoad(){
   if(!skovFarm())return;
-  const r=await skovCall('runstatus');
+  const r=await skovCall('runstatus',typeof mbOtherKeys==='function'?{batches:[String(currentBatchKey()||''),...mbOtherKeys()]}:{});
   if(r.status===200&&r.j){sc.run.office=r.j.office||null;sc.run.at=Date.now();sc.run.err='';sc.run.skew=r.j.now?Date.now()-r.j.now:0;sc.run.run=scRunSeen(r.j.run||null);
     // the iLeader batch record: what it holds (the script reads it) and the records you asked to update; ProdWise's items go up when they change
-    if(typeof mb!=='undefined'){const m=r.j.mb;mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===String(currentBatchKey()||''))?m.seen:null;mb.srv=m&&m.batch||'';mb.wv=Number(r.j.mbv)||0;mb.upd=m&&m.upd||{};mb.at=Date.now();mbPublish();}
+    if(typeof mb!=='undefined'){mbTake(r.j);mbPublish();}
     // a shed ticked during the run: read the cards again so the shed list shows it
     if(scRunLive(sc.run.run)||(sc.run.run&&sc.run.run.endAt&&Date.now()-sc.run.run.endAt<120e3))scLoad(true);}
   else sc.run.err=r.j&&/Unknown action/.test(r.j.error||'')?'Paste the updated farm-skov worker into Cloudflare first.':skovErrText(r);
@@ -330,10 +330,15 @@ function scRunTick(){
   sc.run.timer=setTimeout(scRunTick,live?20e3:60e3);
 }
 async function scRunSend(){
-  const t=scToSend(),mbs=typeof mbToSend==='function'?mbToSend():[];if(!t.pm.length&&!t.il.length&&!mbs.length){showToast('Nothing to send: every applied card, load and pickup is in PMTS and iLeader.');return;}
+  const t=scToSend();let mbs=typeof mbSendAll==='function'?mbSendAll():[];if(!t.pm.length&&!t.il.length&&!mbs.length){showToast('Nothing to send: every applied card, load and pickup is in PMTS and iLeader.');return;}
   if(!sc.run.sure){sc.run.sure=true;scRunRender();return;}
   sc.run.sure=false;sc.run.busy='send';scRunRender();
-  if(mbs.length)await mbPublish(true);
+  // the other running batch as it is in the cloud now, then each batch's records to the office (js/mbr.js)
+  if(typeof mbBoth==='function'&&mbBoth()){
+    if((pwRunFarm!==syncFarmName||Date.now()-pwRunAt>10*60e3)&&typeof refreshRunningBatches==='function')await refreshRunningBatches(true);
+    const read=await mbLoadOthers(true);mbs=mbSendAll();const sent=mbs.length?await mbPublish(true):true;
+    if(!read||sent===false){sc.run.busy='';showToast("Couldn't read or send the other batch's records. Nothing was sent: check the signal and tap Send again.",true);scRunRender();return;}
+  }else if(mbs.length)await mbPublish(true);
   const r=await skovCall('runsend',{pm:t.pm,il:t.il,mb:mbs});
   sc.run.busy='';
   if(r.status===200&&r.j&&r.j.run){sc.run.run=r.j.run;showToast('Sent to the office computer.');if(typeof pwActivity==='function')pwActivity('shedcard',`Shed cards sent to the office computer: PMTS ${t.pm.length}, iLeader ${t.il.length}${mbs.length?`, batch record ${mbs.length}`:''}`);}
@@ -356,8 +361,9 @@ const scIdLabel=id=>{const [d,s]=id.split('|');return {d,s,day:scDay(d)?scDay(d)
 function scOtherBatchNote(il){
   const cur=String(currentBatchKey()||''),C=sc.list&&sc.list.cards||{};if(!cur)return '';
   const ids=il.filter(id=>C[id]&&C[id].batch&&compareBatchKeys(String(C[id].batch),cur)<0);if(!ids.length)return '';
+  if(mbBoth())return '';   // one Send does both batches
   const b=String(C[ids[0]].batch),sh=[...new Set(ids.filter(id=>String(C[id].batch)===b).map(id=>Number(id.split('|')[1])))].sort((x,y)=>x-y);
-  return `<p class="sc-help">Shed ${sh.join(', ')} ${sh.length===1?'is':'are'} in batch ${escapeHtml(b)}. iLeader needs ${sh.length===1?'its':'their'} Shed Population first, and that only goes when ${escapeHtml(b)} is open here. <button type="button" class="sc-link" data-switch-batch="${escapeAttr(b)}" data-then-tab="shedcard" title="Open batch ${escapeAttr(b)}, then tap Send (batch ${escapeAttr(cur)} is saved first)">Open ${escapeHtml(b)}</button></p>`;
+  return `<p class="sc-help">Shed ${sh.join(', ')} ${sh.length===1?'is':'are'} in batch ${escapeHtml(b)}. iLeader needs ${sh.length===1?'its':'their'} Shed Population first, and that only goes when ${escapeHtml(b)} is open here. <button type="button" class="sc-link" data-switch-batch="${escapeAttr(b)}" data-then-tab="shedcard" title="Open batch ${escapeAttr(b)}, then tap Send (batch ${escapeAttr(cur)} is saved first)">Open ${escapeHtml(b)}</button>${(mb.wv||0)<3||mbVer()<909?` To send both batches at once: ${[(mb.wv||0)<3?'paste the updated farm-skov worker into Cloudflare':'',mbVer()<909?'install Shed card filler v9.9 at the office':''].filter(Boolean).join(' and ')}.`:''}</p>`;
 }
 function scOfficeHtml(){
   const R=sc.run,o=R.office||{},p=o.pmts||null,il=o.ileader||null,run=R.run,now=Date.now()-(R.skew||0),live=scRunLive(run);
@@ -366,7 +372,7 @@ function scOfficeHtml(){
   const pill=!seen?`<span class="sc-chip gr" title="No office computer has checked in yet">Not set up</span>`
     :online?`<span class="sc-chip ok" title="The office computer's script last checked in ${escapeAttr(scAgo(now-seen))}"><i class="sc-dot ok"></i>Online · checked in ${escapeHtml(scAgo(now-seen))}</span>`
     :`<span class="sc-chip am" title="Asleep, Chrome closed, or the PMTS tab isn't open"><i class="sc-dot am"></i>Not seen · ${escapeHtml(scAgo(now-seen))}</span>`;
-  const t=scToSend(),mbs=typeof mbToSend==='function'?mbToSend():[],nc=new Set([...t.pm,...t.il]).size,n=nc+mbs.length;
+  const t=scToSend(),mbs=typeof mbSendAll==='function'?mbSendAll():[],nc=new Set([...t.pm,...t.il]).size,n=nc+mbs.length;
   const what=[nc?`${nc} card${nc===1?'':'s'}`:'',mbs.length?`${mbs.length} batch record${mbs.length===1?'':'s'}`:''].filter(Boolean).join(' + ');
   const want=scRunWant(),stopping=live&&(run.stopReq||!!want);
   // the Stop is asked: End now after 15 seconds, whatever the office does (it used to wait for a minute without news, and news kept coming)
@@ -394,7 +400,7 @@ function scOfficeHtml(){
     const stateTxt=run.state==='queued'?'Waiting for the office computer to pick it up (it checks every 20 seconds)':run.state==='waiting'?(run.note||'Waiting at the office'):run.state==='running'?'Running':run.state==='paused'?'Paused: needs you':run.state==='done'?'Done':run.old?'Stopped: no news from the office for 12 hours':'Stopped';
     const notes=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>x.ok&&x.why).map(([id,x])=>{const l=scIdLabel(id),d=/differs/.test(x.why);return `<li class="${d?'d':''}"><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> ${escapeHtml(x.why)}</li>`;}));
     const bad=['pmts','ileader'].flatMap(sys=>Object.entries((run.res||{})[sys]||{}).filter(([,x])=>!x.ok).map(([id,x])=>{const l=scIdLabel(id);return `<li><b>${sys==='pmts'?'PMTS':'iLeader'} · Shed ${l.s} (${escapeHtml(l.day)})</b> stopped: ${escapeHtml(x.why||'')}</li>`;}))
-      .concat(Object.entries((run.res||{}).mbr||{}).filter(([,x])=>!x.ok).map(([id,x])=>`<li><b>Batch record · ${escapeHtml(id[0]==='L'?'Docket '+id.slice(1):id[0]==='P'?'Pickup Shed '+id.split('_')[1]:'Stock Silo '+id.split('_')[1])}</b> stopped: ${escapeHtml(x.why||'')}</li>`));
+      .concat(Object.entries((run.res||{}).mbr||{}).filter(([,x])=>!x.ok).map(([id,x])=>`<li><b>Batch record${mbIdName(id).b?' '+escapeHtml(mbIdName(id).b):''} · ${escapeHtml(mbIdName(id).t)}</b> stopped: ${escapeHtml(x.why||'')}</li>`));
     prog=`<div class="sc-oh2"><span class="sc-k">${live?'This run':'Last run'} · ${escapeHtml(days)} · sent ${escapeHtml(fmtClock(run.at))}</span><span class="sc-chip ${run.state==='done'?'ok':run.state==='paused'||run.ilWait?'am':'gr'}">${escapeHtml(stateTxt)}</span></div>
       <div class="sc-tw"><table class="sc-rt"><tbody>${row('pmts',run.pm)}${row('ileader',run.il)}${typeof mbRunRow==='function'?mbRunRow(run):''}</tbody></table></div>
       ${run.state==='paused'&&run.note?`<p class="sc-err">${escapeHtml(run.note)}</p>`:''}
@@ -408,7 +414,7 @@ function scOfficeHtml(){
     ${R.err?`<p class="sc-help skv-err">${escapeHtml(R.err)}</p>`:''}${help}${live?'':scOtherBatchNote(t.il)}
     ${seen?`<div class="sc-ots">${tile('PMTS',pState,t.pm.length&&!live?`<span class="sc-chip ok">${t.pm.length} to send</span>`:'')}${tile('iLeader',iState,t.il.length&&!live?`<span class="sc-chip ${iState[0]==='ok'?'ok':'am'}">${t.il.length} ${iState[0]==='ok'?'to send':'waiting'}</span>`:'')}${last}</div>`:''}
     ${prog}
-    ${seen&&typeof mbHtml==='function'?mbHtml(run):''}
+    ${seen&&typeof mbHtml==='function'?mbHtml(run)+(typeof mbOtherHtml==='function'?mbOtherHtml(run):''):''}
   </section>`;
 }
 function scRunSum(run){

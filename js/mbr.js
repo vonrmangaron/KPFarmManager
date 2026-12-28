@@ -24,6 +24,64 @@ function mbLoadSilos(l){
 const mbIsoOf=d=>{try{return iso(dateOnly(d));}catch(e){return '';}};
 const mbLoadId=l=>'L'+String(l.docket||'').replace(/[^A-Za-z0-9]/g,'').slice(0,30);
 
+// ── Every running batch (2026-12-28, the user: 'whatever batch is open should send both batches. most of the time I am on
+// the old batch file') ── The open batch is farmData as always. The others are read from their cloud files (mb.oth: key →
+// { p: the file, at, seen, upd }) and looked at with bcWith, the same swap Batch Compare uses, so every rule below is the same.
+// Needs farm-skov mbv 3 and script v9.9; before that only the open batch goes, as it used to.
+mb.oth=mb.oth||{};mb.ctx='';
+const mbCur=()=>mb.ctx||String(currentBatchKey()||'');
+const mbBoth=()=>(mb.wv||0)>=3&&mbVer()>=909&&/^[A-Za-z0-9_-]{1,20}$/.test(String(currentBatchKey()||''));
+const MB_OLD_DAYS=21;   // kill sheets can come in after the last shed is empty
+function mbOtherKeys(){
+  if(typeof pwRunOthers==='undefined'||pwRunFarm!==syncFarmName)return [];
+  const cur=String(currentBatchKey()||'').toLowerCase(),t=dateOnly(new Date());
+  return pwRunOthers.filter(o=>String(o.key).toLowerCase()!==cur&&/^[A-Za-z0-9_-]{1,20}$/.test(String(o.key))).filter(o=>{const s=pwBatchSummary(o.key,o.sheds);return s.firstPlace&&s.firstPlace<=t&&(s.running||(s.lastOut&&s.lastOut>=addDays(t,-MB_OLD_DAYS)));}).map(o=>String(o.key)).sort((a,b)=>compareBatchKeys(b,a));
+}
+const mbOthers=()=>mbBoth()?mbOtherKeys().filter(k=>mb.oth[k]&&mb.oth[k].p):[];
+// Their files: read again after 5 minutes, and always for a Send. false = one couldn't be read
+async function mbLoadOthers(force){
+  if(!mbBoth())return true;let ok=true;
+  for(const k of mbOtherKeys()){
+    const o=mb.oth[k]||(mb.oth[k]={p:null,at:0,seen:null,upd:{}});if(!force&&o.p&&Date.now()-o.at<5*60e3)continue;
+    try{const r=await fetch(buildBatchUrl(syncFarmName,k),{cache:'no-store'}),j=r.ok?await r.json():null,p=j&&j.data;
+      if(p&&p.farmData&&Array.isArray(p.farmData.sheds)){o.p=p;o.at=Date.now();}else ok=false;}catch(e){ok=false;}
+  }
+  return ok;
+}
+// Run fn as if batch k were open (nothing async in fn)
+function mbIn(k,fn){
+  const o=mb.oth[k],was=[mb.seen,mb.upd,mb.ctx];
+  try{mb.seen=o.seen;mb.upd=o.upd||{};mb.ctx=k;return bcWith(o.p,fn);}finally{[mb.seen,mb.upd,mb.ctx]=was;}
+}
+// What a run calls an item of the batch being looked at: "2703:H1", or just "H1" in an older run
+const mbRid=(run,id)=>{const f=mbCur()+':'+id;return run&&(run.mb||[]).includes(f)?f:mb.ctx?'':id;};
+const mbPart=id=>{const i=String(id).indexOf(':');return i<0?['',String(id)]:[id.slice(0,i),id.slice(i+1)];};
+const mbIdName=id=>{const [b,x]=mbPart(id),t=x[0]==='H'?`Shed ${x.slice(1)} population`:x[0]==='D'?`Shed ${x.slice(1).split('_')[0]} donor`:x[0]==='L'?'Docket '+x.slice(1):x[0]==='P'?`Pickup Shed ${x.split('_')[1]}`:`Stock Silo ${x.split('_')[1]}`;return {b,x,t};};
+// Everything Send sends, every running batch
+function mbSendAll(){
+  if(!mbBoth())return mbToSend();const k=String(currentBatchKey());
+  return [...mbToSend().map(id=>k+':'+id),...mbOthers().flatMap(b=>mbIn(b,mbToSend).map(id=>b+':'+id))];
+}
+// The office's answer: what iLeader holds for each batch
+function mbTake(j){
+  mb.wv=Number(j.mbv)||0;mb.at=Date.now();const cur=String(currentBatchKey()||''),m=j.mb;mb.srv=m&&m.batch||'';
+  const s=(j.mbs||{})[cur];
+  if(mbBoth()&&s){mb.seen=s.seen||null;mb.upd=s.upd||{};}
+  else{mb.seen=m&&m.seen&&(!m.seen.batch||m.seen.batch===cur)?m.seen:null;mb.upd=m&&m.upd||{};}
+  Object.entries(j.mbs||{}).forEach(([k,x])=>{if(k===cur)return;const o=mb.oth[k]||(mb.oth[k]={p:null,at:0});o.seen=x.seen||null;o.upd=x.upd||{};});
+  if(mbBoth())mbLoadOthers().then(()=>scRunRender()).catch(()=>{});
+}
+// The other batches in the panel: one line each, with what the next Send puts in
+function mbOtherHtml(run){
+  const cur=String(currentBatchKey()||'');
+  return mbOthers().map(k=>mbIn(k,()=>{
+    const its=mbItems(),todo=mbToSend(),bad=its.filter(it=>{const r=(run&&(run.res||{}).mbr||{})[mbRid(run,it.id)];return r&&!r.ok;}).length,open=mbPlaced().filter(p=>!p.ok);
+    const T=its.filter(it=>todo.includes(it.id)),name=it=>it.k==='pop'?`Shed ${it.shed} population`:it.k==='don'?`Shed ${it.shed} donor ${it.flock}`:it.k==='pick'?`Pickup Shed ${it.shed} (${mbDmy(it.date)})`:`Docket ${it.docket}`;
+    const list=!mb.seen?'Not checked yet: Send reads iLeader first and only puts in what is missing':T.slice(0,6).map(name).join(', ')+(T.length>6?` and ${T.length-6} more`:'');
+    return `<div class="mb mb-min mb-oth"><span class="sc-chip ${todo.length||open.length?'am':'ok'}">${todo.length?`Batch ${escapeHtml(k)} record: ${todo.length} to send`:open.length?`Batch ${escapeHtml(k)} record`:`✓ Batch ${escapeHtml(k)} record up to date`}</span><span class="mb-sum">${escapeHtml(list)}${open.length?`${list?' · ':''}${open.map(p=>`Shed ${p.s.id} docket not finished: ${p.miss.join(', ')}`).map(escapeHtml).join(' · ')}`:''}${bad?` · ${bad} stopped in the last run`:''}</span><span class="sc-grow"></span><button type="button" class="sc-link" data-switch-batch="${escapeAttr(k)}" data-then-tab="shedcard" title="Open batch ${escapeAttr(k)} to see every record. You don't need to for Send: it does both batches (batch ${escapeAttr(cur)} is saved first)">Open ${escapeHtml(k)}</button></div>`;
+  })).join('');
+}
+
 // What ProdWise would put in the batch record (this batch)
 function mbItems(){
   const out=[],today=iso(dateOnly(new Date()));
@@ -72,6 +130,7 @@ function mbDonMap(want,have){
 // ProdWise keeps the worker's copy up to date (written only when something changed: free-plan writes)
 async function mbPublish(force){
   if(typeof skovFarm!=='function'||!skovFarm())return;
+  if(mbBoth())return mbPublishAll(force);
   const items=mbItems().map(({load,fin,...x})=>x),batch=String(currentBatchKey()||''),body=JSON.stringify({batch,items});
   let h=0;for(let i=0;i<body.length;i++)h=(h*31+body.charCodeAt(i))|0;
   const key='pw_mb_hash_'+skovFarm(),was=(()=>{try{return localStorage.getItem(key);}catch(e){return null;}})();
@@ -82,6 +141,20 @@ async function mbPublish(force){
   if(!force&&mb.srv&&mb.srv!==batch)return;
   const r=await skovCall('mbsave',{batch,items});
   if(r.status===200){mb.srv=batch;try{localStorage.setItem(key,String(h));}catch(e){}}
+}
+
+// Each batch has its own office copy: the open one when it changed, all of them for a Send. false = one didn't go
+async function mbPublishAll(force){
+  let ok=true;const cur=String(currentBatchKey());
+  for(const k of [cur,...(force?mbOthers():[])]){
+    const strip=()=>mbItems().map(({load,fin,...x})=>x),items=k===cur?strip():mbIn(k,strip),body=JSON.stringify({batch:k,items});
+    let h=0;for(let i=0;i<body.length;i++)h=(h*31+body.charCodeAt(i))|0;
+    const key=`pw_mb_hash3_${skovFarm()}_${k}`,was=(()=>{try{return localStorage.getItem(key);}catch(e){return null;}})();
+    if(!force&&was===String(h))continue;
+    const r=await skovCall('mbsave',{batch:k,items,v:3});
+    if(r.status===200){try{localStorage.setItem(key,String(h));}catch(e){}}else ok=false;
+  }
+  return ok;
 }
 
 // A docket (or a pickup's date) corrected in ProdWise is still the same iLeader record, so Send edits it (2026-12-22, the
@@ -165,7 +238,7 @@ function mbSetSilos(loadId,text){
 }
 async function mbSetUpd(ids,on){
   mb.busy='upd';scRunRender();
-  const r=await skovCall('mbupd',{ids,on});mb.busy='';
+  const r=await skovCall('mbupd',mbBoth()?{ids,on,v:3,batch:String(currentBatchKey())}:{ids,on});mb.busy='';
   if(r.status===200&&r.j){mb.upd=r.j.upd||{};showToast(on?`On the next Send, iLeader ${ids.length===1?'gets this record':'gets these '+ids.length+' records'} updated to match ProdWise.`:'Left as it is in iLeader.');}
   else showToast(skovErrText(r),true);
   scRunRender();
@@ -181,7 +254,7 @@ mb.all=mb.all||{};mb.grp=mb.grp||{};   // all: show every record of a list; grp:
 const mbSheds=a=>{a=[...new Set(a)].sort((x,y)=>x-y);return a.length===1?`Shed ${a[0]}`:`Sheds ${a.slice(0,-1).join(', ')} &amp; ${a[a.length-1]}`;};
 // One record's state: rank (lower = needs you more), pill class, words, tooltip
 function mbState(it,run){
-  const x=mbFind(it),res=run&&(run.res||{}).mbr||{},rr=res[it.id],inRun=!!(run&&(run.mb||[]).includes(it.id)),live=scRunLive(run);
+  const x=mbFind(it),res=run&&(run.res||{}).mbr||{},rid=mbRid(run,it.id),rr=res[rid],inRun=!!(run&&rid&&(run.mb||[]).includes(rid)),live=scRunLive(run);
   if(inRun&&rr)return rr.ok?{r:5,c:'ok',t:'Saved in the last run',h:rr.why||'Saved in iLeader on the last Send'}:{r:0,c:'bad',t:'Stopped',h:rr.why||'The last Send stopped on this record'};
   if(inRun&&live)return {r:3,c:'run',t:'Saving now',h:'In this run'};
   if(mbIsPl(it)&&mbPlHeld())return mbPlHeld()==='worker'?{r:1,c:'am',t:'Update the worker',h:'Paste the updated farm-skov worker into Cloudflare first'}:{r:1,c:'am',t:'Update the script',h:'The office computer needs Shed card filler v9.6 for shed population and donors'};
@@ -210,12 +283,12 @@ function mbHtml(run){
   if(!shown)return `<div class="mb mb-min" id="mbLists">${allIn?`<span class="sc-chip ok">✓ iLeader batch record up to date</span>`:`<span class="sc-chip am">iLeader batch record: ${todo} to send</span>`}<span class="mb-sum">${nH?`${nH} shed${nH===1?'':'s'} placed · `:''}${nF} load${nF===1?'':'s'} · ${nP} pickup${nP===1?'':'s'}</span><span class="sc-grow"></span>${tog}</div>`;
   const S={};items.forEach(it=>S[it.id]=mbState(it,run));
   const isTodo=it=>S[it.id].r<5,byNew=(x,y)=>x.date<y.date?1:x.date>y.date?-1:0;
-  const resOk=Object.values(run&&(run.res||{}).mbr||{}).filter(x=>x&&x.ok).length,inIl=items.filter(it=>S[it.id].r===6).length;
+  const mine=id=>{const b=mbPart(id)[0];return !b||b===mbCur();},resOk=Object.entries(run&&(run.res||{}).mbr||{}).filter(([id,x])=>mine(id)&&x&&x.ok).length,inIl=items.filter(it=>S[it.id].r===6).length;
   const batch=String((typeof currentBatchKey==='function'&&currentBatchKey())||'');
   // the summary
   const tile=(c,n,t,h)=>`<div class="mb-st ${c}" title="${escapeAttr(h)}"><b>${n}</b><span>${t}</span></div>`;
   const stats=`<div class="mb-stats">${tile(todo?'am':'',todo,'to send on the next Send',checked?'Records the next Send puts in or changes in iLeader':'Not checked yet: the next Send reads iLeader first and only puts in what is missing')}
-    ${tile(resOk?'ok':'',run&&(run.mb||[]).length?resOk:'–',run&&(run.mb||[]).length?'saved in the last run':'no batch record in the last run','Batch records the last Send saved in iLeader')}
+    ${tile(resOk?'ok':'',run&&(run.mb||[]).some(mine)?resOk:'–',run&&(run.mb||[]).some(mine)?'saved in the last run':'no batch record in the last run','Batch records the last Send saved in iLeader')}
     ${tile('',checked?inIl:'–',checked?'already in iLeader':'not checked yet',checked?"In iLeader's batch record and matching ProdWise":'The next Send reads what iLeader holds')}</div>`;
   // one list: everything still to do, then the newest done ones (the last 3, or all)
   const list=(k,rows,groups,noun,empty)=>{
@@ -281,8 +354,9 @@ function mbHtml(run){
 function mbRunRow(run){
   const ids=run.mb||[];if(!ids.length)return '';
   const res=(run.res||{}).mbr||{},live=scRunLive(run),cur=live&&run.phase==='mbr'&&run.state==='running'?ids.find(id=>!res[id]):null;
-  const chips=ids.map(id=>{const x=res[id],c=x?(x.ok?'ok':'x'):id===cur?'now':'w',t=id[0]==='H'?`Shed ${id.slice(1)} population`:id[0]==='D'?`Shed ${id.slice(1).split('_')[0]} donor`:id[0]==='L'?'Docket '+id.slice(1):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`;
-    return `<span class="sc-rc ${c}" title="${escapeAttr(t)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):id===cur?' · saving now':''}">${id[0]==='H'||id[0]==='D'?t:id[0]==='L'?'Feed '+escapeHtml(id.slice(1)):id[0]==='P'?`Pickup Shed ${id.split('_')[1]}`:`Stock Silo ${id.split('_')[1]}`}${x?(x.ok?' ✓':' !'):id===cur?' …':''}</span>`;}).join('');
+  const two=new Set(ids.map(id=>mbPart(id)[0])).size>1;
+  const chips=ids.map(id=>{const x=res[id],c=x?(x.ok?'ok':'x'):id===cur?'now':'w',n=mbIdName(id),t=(two?n.b+' · ':'')+n.t;
+    return `<span class="sc-rc ${c}" title="${escapeAttr(t)}${x?(x.ok?' · '+escapeAttr(x.why||'saved'):' · stopped: '+escapeAttr(x.why||'')):id===cur?' · saving now':''}">${escapeHtml((two?n.b+' · ':'')+(n.x[0]==='L'?'Feed '+n.x.slice(1):n.t))}${x?(x.ok?' ✓':' !'):id===cur?' …':''}</span>`;}).join('');
   const note=cur?'Saving':Object.keys(res).length>=ids.length?'Done':live&&run.phase!=='mbr'?'After iLeader':'';
   return `<tr><th scope="row">Batch record</th><td><div class="sc-rcs">${chips}</div></td><td class="sc-rn">${escapeHtml(note)}</td></tr>`;
 }
