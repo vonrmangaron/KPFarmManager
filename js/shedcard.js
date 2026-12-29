@@ -286,7 +286,7 @@ async function scApplyMissed(onlyShed){
 // connects to the office. Status is read every 20 seconds while a run is going (every minute otherwise).
 sc.run={office:null,run:null,at:0,busy:'',err:'',timer:null,sure:false};
 const SC_RUN_LIVE=['queued','waiting','running','paused'];
-const SC_SCRIPT_VER='9.9';   // the newest Shed card filler (the office shows an older one in amber)
+const SC_SCRIPT_VER='10.0';   // the newest Shed card filler (the office shows an older one in amber)
 const scVerOld=v=>{const a=String(v||'').split('.').map(Number),b=SC_SCRIPT_VER.split('.').map(Number);return !!v&&((a[0]||0)<b[0]||((a[0]||0)===b[0]&&(a[1]||0)<b[1]));};
 // The worker drops a run with no news for 12 hours: it tells the office nothing and ignores Stop. ProdWise has to drop it
 // too, or "Stop the run" stays there for good and nothing new can be sent (2026-12-27, the user: 'the button says stop the run only').
