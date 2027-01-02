@@ -25,7 +25,7 @@
   // own id, made from the old one, so every device makes the same.
   function oneEach(list){
     const n = new Set(list.map(t=> t && t.id)); if(n.size === list.length) return list;
-    const by = new Map(), rank = t=> (t.status === 'done' ? 1000 : 0) + (t.subs || []).filter(x=> x.done || x.doneAt).length * 10 + (t.rd || []).filter(x=> x.v != null && x.v !== '').length * 10 + (t.notes ? 1 : 0);
+    const by = new Map(), rank = t=> (t.status === 'done' ? (t.skip ? 500 : 1000) : 0) + (t.subs || []).filter(x=> x.done || x.doneAt).length * 10 + (t.rd || []).filter(x=> x.v != null && x.v !== '').length * 10 + (t.notes ? 1 : 0);
     list.forEach(t=>{ if(!t || !t.id) return; let g = by.get(t.id); if(!g) by.set(t.id, g = new Map()); const k = t.date || '', h = g.get(k); if(!h || rank(t) > rank(h)) g.set(k, t); });
     const used = new Set(by.keys()), out = [];
     list.forEach(t=>{

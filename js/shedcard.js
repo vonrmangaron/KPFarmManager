@@ -44,7 +44,7 @@ function scShedNums(src,name){
 function scHoeDays(shed){
   const ts=typeof window!=='undefined'&&window.TaskStore&&syncFarmName?TaskStore.get(syncFarmName):null;if(!ts||!ts.loaded||!ts.data)return {};
   const d=ts.data,norm=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase(),jobs=(d.maintenance||[]).filter(m=>/hoe/i.test(m.name||'')),out={};
-  (d.tasks||[]).forEach(t=>{if(!t||t.status!=='done'||!t.date||!/hoe/i.test(t.name||''))return;
+  (d.tasks||[]).forEach(t=>{if(!t||t.status!=='done'||t.skip||!t.date||!/hoe/i.test(t.name||''))return;
     const job=jobs.find(m=>norm(m.name)===norm(t.name)),nums=scShedNums(job&&job.shed||t.shedNum||'',t.name);
     if(nums.length&&!nums.includes(Number(shed)))return;
     const at=t.doneAt?new Date(t.doneAt).getTime():null;if(!(t.date in out)||(at&&(!out[t.date]||at<out[t.date])))out[t.date]=at||out[t.date]||null;});

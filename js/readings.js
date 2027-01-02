@@ -110,7 +110,7 @@
       const fk = x.seriesId || 'n:' + key(x.name); if(seen.has(fk)) return;
       const c = count(x); if(!c.filled && x.date !== today) return;   // today's open one counts even when nothing is typed yet
       seen.add(fk);
-      outL.push({ task: x.name, date: x.date, done: x.status === 'done', who: (x.assignees || []).slice(), filled: c.filled, total: c.total,
+      outL.push({ task: x.name, date: x.date, done: x.status === 'done' && !x.skip, who: (x.assignees || []).slice(), filled: c.filled, total: c.total,
         list: list(x).map(r=>{ const I = info(tasks, x, r); return { n: r.n, u: r.u || '', v: I.v, prev: I.prev ? I.prev.v : null, prevDate: I.prev ? I.prev.date : null, delta: I.delta, out: I.out, range: range(r), by: r.by || '' }; }) });
     });
     return outL;

@@ -16,19 +16,19 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
-<script src="../js/core.js?v=486"></script>
-<script src="../js/farmsync.js?v=486"></script>
-<script src="../js/taskstore.js?v=486"></script>
-<script src="../js/farmkey.js?v=486"></script>
-<script src="../js/notify.js?v=486"></script>
-<script src="../js/readings.js?v=486"></script>
-<script src="../js/prepcarry.js?v=486"></script>
-<script src="../js/prepcard.js?v=486"></script>
-<script src="../js/reminders.js?v=486"></script>
-<script src="../js/reportform.js?v=486"></script>
-<script src="../js/plumo-face.js?v=486"></script>
-<script src="guide2.js?v=486"></script>
-<script src="guide-mgr.js?v=486"></script>
+<script src="../js/core.js?v=487"></script>
+<script src="../js/farmsync.js?v=487"></script>
+<script src="../js/taskstore.js?v=487"></script>
+<script src="../js/farmkey.js?v=487"></script>
+<script src="../js/notify.js?v=487"></script>
+<script src="../js/readings.js?v=487"></script>
+<script src="../js/prepcarry.js?v=487"></script>
+<script src="../js/prepcard.js?v=487"></script>
+<script src="../js/reminders.js?v=487"></script>
+<script src="../js/reportform.js?v=487"></script>
+<script src="../js/plumo-face.js?v=487"></script>
+<script src="guide2.js?v=487"></script>
+<script src="guide-mgr.js?v=487"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3012,6 +3012,18 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
   /* Who completed a task */
   .kcard .kdoneby{ padding:0 10px 8px; font-size:11.5px; font-weight:700; color:var(--success); }
+  .skip-badge{ display:inline-flex; align-items:center; gap:5px; width:max-content; margin-top:3px; padding:2px 8px; border-radius:99px; background:var(--surface-soft); border:1px solid var(--line); color:var(--muted); font-size:11.5px; font-weight:700; line-height:1.4; }
+  .skip-badge svg, .dchip .tmi-skip, .dchip.st svg{ width:11px; height:11px; flex-shrink:0; }
+  .task-card.skipped .task-complete-btn, body #calendarWrap .kcard.skipped .task-complete-btn.kbig, .dm-card.skipped .dm-tick{ background:transparent !important; border-color:var(--line) !important; color:var(--muted) !important; }
+  .task-card.skipped .task-complete-btn svg, body #calendarWrap .kcard.skipped .task-complete-btn.kbig svg{ opacity:0; }
+  .dm-card.skipped .dm-tick{ color:transparent !important; }
+  .dm-card.skipped{ --dmc:#8A93A6 !important; --dmc2:#8A93A6 !important; }
+  .mlog-box.skip{ background:transparent; color:var(--muted); }
+  .od-acts{ display:flex; justify-content:flex-end; gap:8px; align-items:center; margin-top:6px; }
+  .od-acts button{ display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:600 13.5px Inter,sans-serif; cursor:pointer; }
+  .od-acts button:hover{ background:var(--surface-soft); } .od-acts svg{ width:13px; height:13px; }
+  .od-has{ font:500 13px Inter,sans-serif; color:var(--muted); margin-right:auto; }
+  #taskDetailModal .dbtn.skip{ flex:0 1 38%; background:var(--surface-soft); color:var(--ink); border-radius:14px; padding:14px; font-size:15px; } #taskDetailModal .dbtn.skip[hidden]{ display:none; }
   .task-doneby{ display:block; font-size:10.5px; font-weight:700; color:var(--success); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #detailDoneBy{ color:var(--success); font-weight:700; }
 
@@ -4647,6 +4659,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   @media (min-width:761px){ #taskDetailModal{ border-radius:20px; width:550px; } }
   @media (max-width:760px){ #taskDetailModal{ width:100%; max-width:100%; } }
   #taskDetailModal.st-late{ --dc:#D9473A; --dc2:#B8321F; --dc-soft:#FBE3E0; }
+  #taskDetailModal.st-skip{ --dc:#8A93A6; --dc2:#6B7488; --dc-soft:var(--surface-soft); } #taskDetailModal.st-skip .dbtn.done{ background:var(--surface-soft); color:var(--ink); box-shadow:none; }
   #taskDetailModal.st-done{ --dc:#0F8A75; --dc2:#0B6F5E; --dc-soft:#DFF4EF; }
   body.theme-dark #taskDetailModal{ --dc-soft:rgba(240,162,26,.16); box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.10) !important; }
   body.theme-dark #taskDetailModal.st-late{ --dc-soft:rgba(217,71,58,.22); }
@@ -5932,6 +5945,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     <div class="series-note" id="detailSeriesNote" style="display:none;"></div>
   </div>
   <div class="detail-actions">
+    <button class="dbtn skip" id="detailSkipBtn" type="button" title="Not doing it this time. It stays on its day with a Skipped badge, and the next one comes as planned" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7zM19 5v14"/></svg>Skip</button>
     <button class="dbtn done" id="detailDoneBtn"></button>
   </div>
 </div>
@@ -6373,7 +6387,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(PrepCarry.isLog(t)){ showToast('This is a record of jobs done that day, so it has no copy.'); return; }
     const undoSnap = captureUndo();
     const copy = JSON.parse(JSON.stringify(t));
-    ['seriesId','linkedReportId','completedAt','doneAt','doneBy','source','dayAge','batchNumber','shedNum'].forEach(k=> delete copy[k]);
+    ['seriesId','linkedReportId','completedAt','doneAt','doneBy','skip','source','dayAge','batchNumber','shedNum'].forEach(k=> delete copy[k]);
     copy.id = uid(); copy.status = 'open'; copy.createdAt = Date.now();
     copy.source = 'copy';   // the user's own task: the weigh-in planner never adopts or removes it
     copy.assignees = Array.isArray(t.assignees) ? t.assignees.slice() : [];
@@ -7371,6 +7385,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(st.prepUid && typeof reconcileShedPrep === 'function') reconcileShedPrep();
     if(PrepCarry.isLog(t)){ reconcileShedPrep(); persist(); renderAll(); if(detailTaskId === t.id && $('#taskDetailModal').classList.contains('open')) closeOverlays(); if(!st.done) showToast(`"${st.t}" is back on today's card.`); return; }   // a finished day's record: the job went back to the open card
     const p = subProgress(t);
+    if(st.done && p.done === p.total && t.skip){ delete t.skip; t.status = 'open'; }   // skipped, then every step done after all: done
     if((st.done && p.done === p.total && t.status !== 'done') || (!st.done && t.status === 'done')) toggleDone(t.id);   // last step ticks the task; a reopened step reopens it (toggleDone saves)
     else { persist(); renderAll(); }
     if($('#taskDetailModal').classList.contains('open') && detailTaskId === t.id){ renderDetailSubs(t); if(typeof openTaskDetailModal === 'function') openTaskDetailModal(t.id); }
@@ -7544,8 +7559,35 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
   // Who completed a task: workers' ticks carry their name from the Viewer; ticks here are the manager's
   function stampDone(t){
+    delete t.skip;
     if(t.status === 'done'){ t.doneBy = 'Manager'; t.doneAt = new Date().toISOString(); }
     else { delete t.doneBy; delete t.doneAt; }
+  }
+  // Skipped (2027-01-02, the user: 'an option … to skip task … and have a badge that task was skipped'): closed on its own day
+  // without being done. Saved as status 'done' + skip:{at, by}, so it's never past due, also not on a device that still
+  // runs an older version; everything that counts finished work asks wasDone().
+  const SKIP_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7zM19 5v14"/></svg>';
+  const SKIP_TIP = 'Not doing it this time. It stays on its day with a Skipped badge, and the next one comes as planned';
+  const wasDone = t=> t.status === 'done' && !t.skip;
+  // not for a shed prep card (it has its own skip), a repair from a report or the maintenance check (they close real problems)
+  const canSkip = t=> !!t && t.status !== 'done' && !!t.date && !t.prep && !t.linkedReportId && !isMaintCheckTask(t);
+  function setSkipped(t){ t.status = 'done'; delete t.doneBy; delete t.doneAt; t.skip = { at: new Date().toISOString(), by: managerName() || 'Manager' }; }
+  function skipText(t){
+    const d = t.skip && t.skip.at ? new Date(t.skip.at) : null;
+    return `Skipped${t.skip && t.skip.by ? ' by ' + t.skip.by : ''}${d && !isNaN(d) ? ' · ' + formatShort(dateKey(d)) + ', ' + fmt12(d) : ''}`;
+  }
+  const skipItemHtml = t=> canSkip(t) ? `<button class="task-menu-item btn-skip" type="button" title="${SKIP_TIP}"><span class="tmi-ic">${SKIP_ICON_SVG}</span>Skip</button>` : '';
+  function skipTask(id){
+    const t = tasks.find(x=> x.id === id); if(!canSkip(t)) return;
+    const snap = captureUndo();
+    setSkipped(t); addHistory('Skipped', `${taskLabel(t)} on ${formatFull(t.date)}`);
+    persist(); renderAll();
+    offerUndo(`Skipped ${taskLabel(t)}`, snap);
+  }
+  // The same job already on that day: the next day of the same repeat, or a Routine job planned there
+  function sameJobOn(t, day){
+    const n = mlogNorm(t.name), routine = maintenance.some(m=> mlogNorm(m.name) === n);
+    return tasks.find(x=> x !== t && x.date === day && !x.skip && !x.prep && ((t.seriesId && x.seriesId === t.seriesId) || ((t.seriesId || x.seriesId || routine) && mlogNorm(x.name) === n && String(x.shedNum || '') === String(t.shedNum || ''))));
   }
   function doneByText(t, short){
     if(!t || t.status !== 'done' || !t.doneBy) return '';
@@ -7648,6 +7690,14 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const newDate = newDateKey==='backlog' ? null : newDateKey;
     if(t.date===newDate && !opts.dropEvt) return;
     const undoSnap = captureUndo();
+    // moved on to a day that already has this job (a repeating one): no second copy, the day it was missed is skipped
+    if(newDate && t.date && newDate > t.date && canSkip(t) && sameJobOn(t, newDate)){
+      const from = formatShort(t.date);
+      setSkipped(t); addHistory('Skipped', `${taskLabel(t)} on ${formatFull(t.date)}: it is already on ${formatFull(newDate)}`);
+      persist(); if(opts.deferRender) requestAnimationFrame(renderAll); else renderAll();
+      offerUndo(`Already on ${formatShort(newDate)}, so ${from} is marked Skipped`, undoSnap);
+      return;
+    }
     const dateChanged = t.date!==newDate;
     if(t.date!==newDate){
       const from = formatShort(t.date), to = formatShort(newDate);
@@ -8704,10 +8754,10 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       if(subtitleText) body(subtitleText, 10.5, '#B97A1D');
       body(`Generated ${new Date().toLocaleString()}`, 10, '#6E6E6E');
       y += 4; rule();
-      const completed = scopedTasks.filter(t=>t.status==='done').length;
-      const open = scopedTasks.length - completed;
+      const completed = scopedTasks.filter(wasDone).length, skippedN = scopedTasks.filter(t=> t.skip).length;
+      const open = scopedTasks.length - completed - skippedN;
       heading('Summary', 13);
-      body(`Total tasks: ${scopedTasks.length}   •   Completed: ${completed}   •   Open/Scheduled: ${open}`);
+      body(`Total tasks: ${scopedTasks.length}   •   Completed: ${completed}   •   Open/Scheduled: ${open}${skippedN ? `   •   Skipped: ${skippedN}` : ''}`);
       if(!rangeStart) body(`Active batches: ${batches.length}   •   Events/Audits: ${events.length}`);
       y += 4; rule();
       heading('Completed Tasks', 13);
@@ -8717,7 +8767,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         let last=null;
         doneTasks.forEach(t=>{
           if(t.date!==last){ dateSubheading(formatFull(t.date)); last=t.date; }
-          body(`• ${t.name}`, 10.5);
+          body(`• ${t.name}${t.skip ? ' (skipped)' : ''}`, 10.5);
         });
       }
       y += 4; rule();
@@ -8799,7 +8849,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       return [
         t.date ? formatFull(t.date) : 'Backlog',
         t.name,
-        t.status==='done' ? 'Done' : 'Open',
+        t.skip ? 'Skipped' : t.status==='done' ? 'Done' : 'Open',
         t.priority==='high' ? 'High' : 'Normal',
         (t.assignees||[]).join('; '),
         t.notes || '',
@@ -8838,6 +8888,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       label.textContent = formatFull(t.date);
       wrap.appendChild(label);
       wrap.appendChild(buildTaskCard(t));
+      if(canSkip(t)){
+        const row = document.createElement('div'); row.className = 'od-acts';
+        const has = sameJobOn(t, todayKey);
+        row.innerHTML = `${has ? '<span class="od-has">Already on today</span>' : '<button type="button" data-od="move" title="Do it today instead">Move to today</button>'}<button type="button" data-od="skip" title="${SKIP_TIP}">${SKIP_ICON_SVG}Skip</button>`;
+        row.addEventListener('click', (e)=>{ const b = e.target.closest('[data-od]'); if(!b) return; e.stopPropagation(); if(b.dataset.od === 'skip') skipTask(t.id); else moveTask(t.id, todayKey); if(overdueModalOpen) refreshOverdueList(); });
+        wrap.appendChild(row);
+      }
       list.appendChild(wrap);
     });
   }
@@ -8846,10 +8903,13 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const overdue = tasks.filter(t=> t.status!=='done' && t.date && t.date < todayKey);
     if(overdue.length===0) return 0;
     const undoSnap = captureUndo();
-    overdue.forEach(t=>{ t.date = todayKey; });
-    addHistory('Overdue tasks transferred', `${overdue.length} overdue task(s) moved to today (${formatFull(todayKey)})`);
+    // the newest first: a repeating job comes to today once, its older days and any it already has today are skipped
+    let moved = 0, skipped = 0;
+    overdue.sort((a, b)=> b.date.localeCompare(a.date)).forEach(t=>{ if(canSkip(t) && sameJobOn(t, todayKey)){ setSkipped(t); skipped++; } else { t.date = todayKey; moved++; } });
+    const said = [moved ? `${moved} task${moved === 1 ? '' : 's'} moved to today` : '', skipped ? `${skipped} skipped (already on today)` : ''].filter(Boolean).join(', ');
+    addHistory('Overdue tasks transferred', `${said} (${formatFull(todayKey)})`);
     persist(); renderAll();
-    offerUndo(`Moved ${overdue.length} overdue task(s) to today`, undoSnap);
+    offerUndo(said, undoSnap);
     return overdue.length;
   }
   function issueCounts(){
@@ -9054,7 +9114,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const clickSelect = selectable === true;
     const checkboxSelect = selectable !== null && typeof selectable === 'object';
     const inAnySelectMode = clickSelect || checkboxSelect;
-    card.className = 'task-card' + (task.status==='done' ? ' done' : '') + (isOverdue ? ' overdue' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '');
+    card.className = 'task-card' + (task.status==='done' ? ' done' : '') + (task.skip ? ' skipped' : '') + (isOverdue ? ' overdue' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '');
     if(clickSelect) card.classList.add('select-mode');
     card.dataset.id = task.id;
     const selectedIds = inAnySelectMode ? (checkboxSelect ? selectable.ids : bulkSelectedIds) : null;
@@ -9086,6 +9146,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         <button class="task-menu-item btn-copy" type="button"><span class="tmi-ic">📄</span>Copy</button>
         <button class="task-menu-item btn-duplicate" type="button" title="Make a twin just below — drag it anywhere"><span class="tmi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></span>Duplicate</button>
         <button class="task-menu-item btn-done" type="button"><span class="tmi-ic">${task.status==='done'?UNDO_ICON_SVG:CHECK_ICON_SVG}</span>${task.status==='done'?'Reopen':'Mark done'}</button>
+        ${skipItemHtml(task)}
         <div class="task-menu-sep"></div>
         <button class="task-menu-item btn-delete danger" type="button"><span class="tmi-ic">🗑️</span>Delete</button>
       </div>` : ''}`;
@@ -9097,7 +9158,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       completeBtn.addEventListener('click', (e)=>{ e.stopPropagation(); e.preventDefault(); toggleDone(task.id); });
     }
     card.querySelector('.task-name').textContent = task.name;
-    if(task.status === 'done' && task.doneBy){
+    if(task.skip){ const sk = document.createElement('span'); sk.className = 'skip-badge'; sk.innerHTML = SKIP_ICON_SVG + 'Skipped'; sk.title = skipText(task); card.querySelector('.task-body').appendChild(sk); }
+    else if(task.status === 'done' && task.doneBy){
       const db = document.createElement('span'); db.className = 'task-doneby'; db.textContent = '✓ ' + doneByText(task, true);
       db.title = 'Completed by ' + doneByText(task, false);
       card.querySelector('.task-body').appendChild(db);
@@ -9992,9 +10054,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     repeatSeriesMap().forEach(g=>{
       const open = g.filter(t=> t.status !== 'done'); if(!open.length) return;
       const late = open.filter(t=> t.date < today), next = open.find(t=> t.date >= today) || open[open.length - 1];
-      const done = g.length - open.length, last = g[g.length - 1];
+      const done = g.filter(wasDone).length, skips = g.filter(t=> t.skip).length, last = g[g.length - 1];
       if(!sbFindMatch(next.name)) return;
-      out.push({ next, late: late.length, done, total: g.length, rule: g.rule, until: last.date, sortKey: late.length ? '0' + late[0].date : '1' + next.date });
+      out.push({ next, late: late.length, done, skips, total: g.length - skips, rule: g.rule, until: last.date, sortKey: late.length ? '0' + late[0].date : '1' + next.date });
     });
     out.sort((a, b)=> a.sortKey.localeCompare(b.sortKey));
     $('#repeatCount').textContent = out.length || '';
@@ -10008,7 +10070,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       return `<div class="rp-row"><button type="button" class="rp-main" data-rp-open="${escapeHtmlAttr(r.next.id)}" title="Open the next one">
         <span class="rp-top"><b>${escapeHtml(r.next.name)}</b>${when}</span>
         <span class="rp-sub">${escapeHtml(r.rule)}${r.next.rep && r.next.rep.age != null ? ' from day ' + escapeHtml(String(r.next.rep.age)) : ''} · until ${r.next.rep && r.next.rep.batch ? 'batch ' + escapeHtml(r.next.rep.batch) + ' ends' : escapeHtml(formatShort(r.until))} · ${escapeHtml(who)}</span>
-        <span class="rp-meta">${batchChipsHtml(r.next.date)}<span>${r.done} of ${r.total} done</span></span></button>
+        <span class="rp-meta">${batchChipsHtml(r.next.date)}<span>${r.done} of ${r.total} done${r.skips ? ` · ${r.skips} skipped` : ''}</span></span></button>
         <span class="rp-acts"><button type="button" data-rp-edit="${escapeHtmlAttr(r.next.id)}" title="Edit this repeating task (name, people, notes) for every day still to come">Edit</button><button type="button" data-rp-extend="${escapeHtmlAttr(r.next.seriesId)}" title="Add more days to this repeating task">Extend</button></span></div>`; }).join('');
   }
   document.addEventListener('click', (e)=>{ const b = e.target.closest && e.target.closest('[data-rp-open]'); if(b) openTaskDetailModal(b.dataset.rpOpen); });
@@ -10518,7 +10580,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     wrap.className = 'day-count';
     const dayTasks = tasks.filter(t=>t.date===key).sort(taskSortCompare);
     if(dayTasks.length===0) return wrap;
-    const done = dayTasks.filter(t=>t.status==='done').length;
+    const done = dayTasks.filter(t=>t.status==='done').length;   // skipped ones are closed too
     const iconsWrap = document.createElement('div');
     iconsWrap.className = 'day-count-icons';
     dayTasks.slice(0,4).forEach(t=>{
@@ -10668,8 +10730,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       cell.setAttribute('role', 'button');
       const ariaParts = [formatFullWithWeekday(key)];
       if(dayTasks.length){
-        const done = dayTasks.filter(t=> t.status === 'done').length;
-        ariaParts.push(`${done} of ${dayTasks.length} done`);
+        const done = dayTasks.filter(wasDone).length, sk = dayTasks.filter(t=> t.skip).length;
+        ariaParts.push(`${done} of ${dayTasks.length - sk} done${sk ? `, ${sk} skipped` : ''}`);
       }
       if(exactEvent) ariaParts.push(`audit: ${eventsOnDate(key).map(e=>e.name).join(', ')}`);
       cell.setAttribute('aria-label', ariaParts.join(', '));
@@ -11014,8 +11076,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function buildAgendaDayNav(){
     const key = agendaDayKey();
     const today = dateKey(new Date());
-    const dayTasks = tasks.filter(t=> t.date === key);
-    const done = dayTasks.filter(t=> t.status === 'done').length;
+    const dayTasks = tasks.filter(t=> t.date === key && !t.skip);
+    const done = dayTasks.filter(wasDone).length;
     const nav = document.createElement('div');
     nav.className = 'agenda-daynav';
     const prev = document.createElement('button');
@@ -11153,7 +11215,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     Object.keys(groups).sort().forEach(key=>{
       const groupEl = document.createElement('div');
       groupEl.className = 'list-group';
-      const doneCount = groups[key].filter(t=>t.status==='done').length;
+      const doneCount = groups[key].filter(wasDone).length;
       const isPastGroup = key < todayKeyForGroups;
       groupEl.innerHTML = `<div class="list-date"><span class="list-date-main"></span><span class="list-date-sub"></span></div>`;
       groupEl.querySelector('.list-date-main').textContent = (isPastGroup ? '⚠ Overdue — ' : '') + formatFullWithWeekday(key);
@@ -11345,7 +11407,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     'trash-2':'Waste', lightbulb:'Lights', zap:'Power', tractor:'Tractor', truck:'Pickup', fence:'Fences', paintbrush:'Painting', wrench:'Repairs',
     package:'Supplies', warehouse:'Sheds', 'notebook-pen':'Records', 'clipboard-check':'Checks', 'circle-check-big':'General' };
   const KST_SVG = d=> `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-  const KST_ICON = { done: KST_SVG('M5 12.5l4.5 4.5L19 7'), late: KST_SVG('M12 8v5M12 16h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'),
+  const KST_ICON = { skip: KST_SVG('M5 5l9 7-9 7zM19 5v14'), done: KST_SVG('M5 12.5l4.5 4.5L19 7'), late: KST_SVG('M12 8v5M12 16h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'),
     photo: KST_SVG('M4 7h3l2-3h6l2 3h3v12H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'), rep: KST_SVG('M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3'),
     day: KST_SVG('M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z') };
   // the shed: from its maintenance report, the weigh-day plan, a routine job for one shed, or "shed 3" in the name
@@ -11417,7 +11479,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const todayKey = dateKey(new Date());
     const isOverdue = task.status!=='done' && task.date && task.date < todayKey;
     const isHighPriority = task.priority === 'high' && task.status!=='done';
-    card.className = 'kcard' + (task.status==='done' ? ' done' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '') + (isOverdue ? ' late' : '') + (!task.prep && isWeighCard(task) ? ' kweigh' : '');
+    card.className = 'kcard' + (task.status==='done' ? ' done' : '') + (task.skip ? ' skipped' : '') + (isHighPriority && !isOverdue ? ' high-priority' : '') + (isOverdue ? ' late' : '') + (!task.prep && isWeighCard(task) ? ' kweigh' : '');
     const kPrep = PrepCard.isCard(task); if(kPrep) card.classList.add('pk', task.status === 'done' ? 'kprec' : 'kprep');
     card.dataset.id = task.id;
     const activeBatch = taskBatch(task);
@@ -11439,7 +11501,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     { const bc = taskBatchChipHtml(task); if(bc) pills.push(bc.replace('class="bchip"', 'class="kp bchip"')); }
     const kPhotos = kReport ? Math.max((kReport.photoUrls || []).length, kPhoto ? 1 : 0) : 0;
     let kSt;
-    if(task.status === 'done'){ const d = task.doneAt ? new Date(task.doneAt) : null;
+    if(task.skip) kSt = ['skip', 'Skipped', skipText(task)];
+    else if(task.status === 'done'){ const d = task.doneAt ? new Date(task.doneAt) : null;
       kSt = ['done', d && !isNaN(d) ? 'Done ' + (dateKey(d) === todayKey ? fmt12(d) : formatShort(dateKey(d))) : 'Done', doneByText(task, false) ? 'Done by ' + doneByText(task, false) : 'Done']; }
     else if(isOverdue){ const n = Math.round((toDateObj(todayKey) - toDateObj(task.date)) / 86400000); kSt = ['late', `Late · ${n} d`, `Was due ${formatShort(task.date)}`]; }
     else if(kPhotos) kSt = ['photo', kPhotos + (kPhotos === 1 ? ' photo' : ' photos'), 'Photos from the maintenance report'];
@@ -11455,6 +11518,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         ${kPrep ? '' : `<button class="task-menu-item btn-copy" type="button"><span class="tmi-ic">📄</span>Copy</button>
         <button class="task-menu-item btn-duplicate" type="button" title="Make a twin just below — drag it anywhere"><span class="tmi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></span>Duplicate</button>`}
         <button class="task-menu-item btn-done" type="button"><span class="tmi-ic">${task.status==='done'?UNDO_ICON_SVG:CHECK_ICON_SVG}</span>${task.status==='done'?'Reopen':'Mark done'}</button>
+        ${skipItemHtml(task)}
         <div class="task-menu-sep"></div>
         <button class="task-menu-item btn-delete danger" type="button"><span class="tmi-ic">🗑️</span>Delete</button>
       </div>`;
@@ -11519,12 +11583,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       const isWeekend = i>=5;
       const col = document.createElement('div');
       const dayTasks = tasks.filter(t=>t.date===key).sort(taskSortCompare);
-      const doneCount = dayTasks.filter(t=>t.status==='done').length;
-      const openCount = dayTasks.length - doneCount;
+      const doneCount = dayTasks.filter(wasDone).length, skipCount = dayTasks.filter(t=> t.skip).length, toDo = dayTasks.length - skipCount;
+      const openCount = toDo - doneCount;
       const allDone = dayTasks.length>0 && openCount===0;
       const isCollapsed = !kbPhone && collapsedKanbanCols.has(key);
       col.className = 'kanban-column ' + dayClasses[i] + (isToday?' today':'') + (isWeekend?' weekend':'') + (allDone?' all-done':'') + (isCollapsed?' collapsed':'');
-      const pct = dayTasks.length ? Math.round((doneCount/dayTasks.length)*100) : 0;
+      const pct = toDo ? Math.round((doneCount/toDo)*100) : 0;
       const showOverdueFlag = isPast && openCount>0;
       const head = document.createElement('div');
       head.className = 'col-head';
@@ -11538,7 +11602,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
             <span class="dtitles"><span class="dtitle" title="${formatFullWithWeekday(key)}">${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][i]}${isToday ? ' <span class="dtoday">Today</span>' : ''}${showOverdueFlag ? ` <span class="dlate" title="${openCount} task${openCount===1?'':'s'} still open from this day">${openCount} open</span>` : ''}</span><span class="dsub">${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></span>
             <span class="dicons"><button type="button" class="col-open-btn" data-day-open="${key}" title="Open this day as big cards" aria-label="Open ${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][i]}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button class="col-toggle-btn" title="Fold this day" aria-label="Fold this day"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></button></span>
           </div>
-          <div class="dprogress"><div class="dbar"><span style="width:${pct}%;"></span></div><span class="dfraction">${doneCount}/${dayTasks.length}</span></div>
+          <div class="dprogress"><div class="dbar"><span style="width:${pct}%;"></span></div><span class="dfraction" title="${doneCount} of ${toDo} done${skipCount ? `, ${skipCount} skipped` : ''}">${doneCount}/${toDo}</span></div>
           ${batchesForDate(key).length ? `<div class="col-batch-age">${batchesForDate(key).map(b=>`<span style="background:${colorForBatchNumber(b.number)}">#${escapeHtml(b.number)} · Day ${batchAgeOn(b, key)}</span>`).join('')}</div>` : ''}`;
       }
       if(!isCollapsed){
@@ -12156,6 +12220,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       <button class="task-menu-item btn-copy" type="button"><span class="tmi-ic">📄</span>Copy</button>
       <button class="task-menu-item btn-duplicate" type="button"><span class="tmi-ic">⧉</span>Duplicate</button>
       <button class="task-menu-item btn-done" type="button"><span class="tmi-ic">${t.status === 'done' ? UNDO_ICON_SVG : CHECK_ICON_SVG}</span>${t.status === 'done' ? 'Reopen' : 'Mark done'}</button>
+      ${skipItemHtml(t)}
       <div class="task-menu-sep"></div>
       <button class="task-menu-item btn-delete danger" type="button"><span class="tmi-ic">🗑️</span>Delete</button>`;
     pop.querySelector('.dm-open').addEventListener('click', (e)=>{ e.stopPropagation(); closeAllTaskMenus(); openTaskDetailModal(id); });
@@ -12167,23 +12232,23 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const key = dayViewKey; if(!key) return;
     const today = dateKey(new Date()), d = toDateObj(key);
     const all = tasks.filter(t=> t.date === key).sort(taskSortCompare);
-    const done = all.filter(t=> t.status === 'done').length;
+    const skips = all.filter(t=> t.skip).length, toDo = all.length - skips, done = all.filter(wasDone).length;
     const isHi = t=> t.priority === 'high' && t.status !== 'done';
-    const F = [['all', 'All', all.length], ['todo', 'To do', all.length - done], ['done', 'Done', done], ['high', 'High', all.filter(isHi).length], ['prep', 'Shed prep', all.filter(t=> t.prep).length]];
+    const F = [['all', 'All', all.length], ['todo', 'To do', toDo - done], ['done', 'Done', done], ['skip', 'Skipped', skips], ['high', 'High', all.filter(isHi).length], ['prep', 'Shed prep', all.filter(t=> t.prep).length]];
     if(!F.some(f=> f[0] === dayViewFilter && (f[0] === 'all' || f[2]))) dayViewFilter = 'all';
-    const list = all.filter(t=> dayViewFilter === 'all' || (dayViewFilter === 'todo' ? t.status !== 'done' : dayViewFilter === 'done' ? t.status === 'done' : dayViewFilter === 'high' ? isHi(t) : !!t.prep));
+    const list = all.filter(t=> dayViewFilter === 'all' || (dayViewFilter === 'todo' ? t.status !== 'done' : dayViewFilter === 'done' ? wasDone(t) : dayViewFilter === 'skip' ? !!t.skip : dayViewFilter === 'high' ? isHi(t) : !!t.prep));
     // Day view in look C (2026-10-25): colour bar per card (amber open, red overdue, green done);
     // open tasks first as big cards, finished ones in a smaller Done row underneath.
-    const pct = all.length ? done / all.length : 0;
+    const pct = toDo ? done / toDo : 0;
     $('#dmCal').innerHTML = `<i>${escapeHtml(d.toLocaleDateString('en-GB', { weekday:'short' }))}</i><b>${d.getDate()}</b>`;
     $('#dmTitle').innerHTML = `${escapeHtml(d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }))}${key === today ? ' <span class="dtoday">Today</span>' : ''}`;
-    const late = key < today ? all.length - done : 0, w = typeof wxForDate === 'function' ? wxForDate(key) : null;
+    const late = key < today ? toDo - done : 0, w = typeof wxForDate === 'function' ? wxForDate(key) : null;
     const crew = [...new Set(all.flatMap(t=> t.assignees || []))];
     $('#dmSub').innerHTML = [w && w.max != null ? `<span class="dm-pill" title="Weather">${escapeHtml(w.code != null ? wxIconLabel(w.code, 1)[0] : '🌤')} ${escapeHtml(wxT(w.max))} / ${escapeHtml(wxT(w.min))}</span>` : '',
       crew.length ? `<span class="dm-pill" title="Who has tasks this day">👥 ${escapeHtml(crew.join(', '))}</span>` : '',
       late ? `<span class="dm-pill late">${late} still open</span>` : '',
       !all.length ? '<span class="dm-pill">Nothing planned yet</span>' : ''].join('');
-    $('#dmProg').innerHTML = all.length ? `<span class="dm-pbar${pct === 1 ? ' full' : ''}"><i style="width:${(pct * 100).toFixed(1)}%"></i></span><small>${done} of ${all.length} done</small>` : '';
+    $('#dmProg').innerHTML = all.length ? `<span class="dm-pbar${pct === 1 ? ' full' : ''}"><i style="width:${(pct * 100).toFixed(1)}%"></i></span><small>${done} of ${toDo} done${skips ? ` · ${skips} skipped` : ''}</small>` : '';
     $('#dmFilters').innerHTML = F.filter(f=> f[0] === 'all' || f[2]).map(([k, l, n])=> `<button type="button" role="tab" class="dm-tab${dayViewFilter === k ? ' on' : ''}" aria-selected="${dayViewFilter === k}" data-dm-f="${k}">${l}<b>${n}</b></button>`).join('');
     const grid = $('#dmGrid'); grid.classList.toggle('anim', !!animate);
     const dayShort = d.toLocaleDateString('en-GB', { weekday:'short' });
@@ -12196,7 +12261,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       const open = `data-dm-task="${escapeHtmlAttr(t.id)}" style="--i:${n++}" tabindex="0" role="button" aria-label="${escapeHtmlAttr('Open ' + t.name)}"`;
       if(isDone){
         const by = doneByText(t, true) || 'Done';
-        return `<div class="dm-card done compact" ${open}><span class="dm-sb"></span><div class="dm-in">${icon}<div class="dm-nmw"><div class="dm-nm">${escapeHtml(t.name)}</div><span class="dm-meta by">✓ ${escapeHtml(by)}${sp.total ? ' · ' + sp.done + '/' + sp.total + ' steps' : ''}</span></div>${tick}</div></div>`;
+        return `<div class="dm-card done compact${t.skip ? ' skipped' : ''}" ${open}><span class="dm-sb"></span><div class="dm-in">${icon}<div class="dm-nmw"><div class="dm-nm">${escapeHtml(t.name)}</div>${t.skip ? `<span class="skip-badge" title="${escapeHtmlAttr(skipText(t))}">${SKIP_ICON_SVG}Skipped</span>` : `<span class="dm-meta by">✓ ${escapeHtml(by)}${sp.total ? ' · ' + sp.done + '/' + sp.total + ' steps' : ''}</span>`}</div>${tick}</div></div>`;
       }
       const who = (t.assignees || []).join(', ');
       const meta = [isLate ? 'Overdue since ' + toDateObj(t.date).toLocaleDateString('en-GB', { weekday:'short' }) : who, t.seriesId ? 'repeats' : ''].filter(Boolean).join(' · ');
@@ -12209,11 +12274,12 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         ${sp.total ? `<div class="dm-steps"><span class="dm-bar"><i style="width:${Math.round(sp.done / sp.total * 100)}%"></i></span><small>${sp.done} of ${sp.total} steps</small></div>` : ''}
         <div class="dm-foot"><span>${who ? 'For ' + escapeHtml(who) : 'Anyone'}</span><span class="dm-ppl">${buildAssigneeAvatarsHtml(t.assignees)}</span></div>
       </div></div>`; };
-    const todo = list.filter(t=> t.status !== 'done'), fin = list.filter(t=> t.status === 'done');
+    const todo = list.filter(t=> t.status !== 'done'), fin = [...list.filter(wasDone), ...list.filter(t=> t.skip)];   // one order for the cards and their icons
     const addCard = `<button type="button" class="dm-card dm-addc" id="dmAddCard" title="Add a task to this day"><span>＋</span>Add a task to ${escapeHtml(d.toLocaleDateString('en-GB', { weekday:'long' }))}</button>`;
     let idx = 0; const cards = arr=> arr.map(t=> card(t, idx++)).join('');
-    const todoHtml = dayViewFilter === 'done' ? '' : `${fin.length || todo.length ? `<div class="dm-grp">To do · ${todo.length}</div>` : ''}<div class="dm-grid">${cards(todo)}${addCard}</div>`;
-    const doneHtml = fin.length ? `<div class="dm-grp">Done · ${fin.length}</div><div class="dm-grid compact">${cards(fin)}</div>` : '';
+    const todoHtml = dayViewFilter === 'done' || dayViewFilter === 'skip' ? '' : `${fin.length || todo.length ? `<div class="dm-grp">To do · ${todo.length}</div>` : ''}<div class="dm-grid">${cards(todo)}${addCard}</div>`;
+    const grp = (l, a)=> a.length ? `<div class="dm-grp">${l} · ${a.length}</div><div class="dm-grid compact">${cards(a)}</div>` : '';
+    const doneHtml = grp('Done', fin.filter(wasDone)) + grp('Skipped', fin.filter(t=> t.skip));
     grid.innerHTML = todoHtml + doneHtml;
     const ordered = dayViewFilter === 'done' ? fin : [...todo, ...fin];
     ordered.forEach((t, i)=>{ const el = grid.querySelector(`[data-dm-ic="${i}"]`); if(el) renderTaskIcon(el, t.name, t.icon); });
@@ -12468,7 +12534,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         return (a.date || '9999-99-99').localeCompare(b.date || '9999-99-99');
       });
     group('Tasks', taskHits, 25, t=>{
-      const parts = [t.date ? formatFull(t.date) : 'Backlog', t.status==='done' ? 'Done' : (t.date && t.date < todayKey ? 'Overdue' : 'Open')];
+      const parts = [t.date ? formatFull(t.date) : 'Backlog', t.skip ? 'Skipped' : t.status==='done' ? 'Done' : (t.date && t.date < todayKey ? 'Overdue' : 'Open')];
       if((t.assignees||[]).length) parts.push(t.assignees.join(', '));
       if(t.notes && has(t.notes)) parts.push(t.notes.replace(/\s+/g, ' '));
       const res = buildSearchResult(t.icon, t.name, parts.join(' · '), q, ()=>{ closeOverlays(); openTaskDetailModal(t.id); });
@@ -12767,7 +12833,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     renderTaskIcon($('#detailIcon'), t.name, t.icon);
     $('#detailName').textContent = t.name;
     const pill = $('#detailStatusPill');
-    pill.textContent = t.status==='done' ? 'Done' : 'Open';
+    pill.textContent = t.skip ? 'Skipped' : t.status==='done' ? 'Done' : 'Open';
     pill.className = 'status-pill-lg ' + (t.status==='done' ? 'done' : 'open');
     { const db = doneByText(t, false); $('#detailDoneByRow').style.display = db ? 'flex' : 'none'; $('#detailDoneBy').textContent = db ? '✓ ' + db : ''; }
     $('#detailDate').textContent = t.date ? toDateObj(t.date).toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric', year:'numeric'}) : 'Backlog (unscheduled)';
@@ -12811,17 +12877,19 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       seriesNote.textContent = `🔁 Part of a repeating series — through ${formatFull(lastDate)}`;
     } else { seriesNote.style.display = 'none'; }
     $('#detailDoneBtn').innerHTML = t.status==='done' ? UNDO_ICON_SVG+' Reopen' : CHECK_ICON_SVG+' Mark Done';
-    $('#detailDoneBtn').hidden = !!(t.subs || []).length;   // steps tick the task (2026-10-28): no Mark Done of its own
+    $('#detailSkipBtn').hidden = !canSkip(t);
+    $('#detailDoneBtn').hidden = !!(t.subs || []).length && !t.skip;   // steps tick the task (2026-10-28): no Mark Done of its own
     // look C (2026-10-25): colour bar by state, the day under the name, status / who / batch as chips
-    { const today = dateKey(new Date()), st = t.status==='done' ? 'done' : (t.date && t.date < today ? 'late' : 'open');
-      const m = $('#taskDetailModal'); m.classList.remove('st-open','st-late','st-done'); m.classList.add('st-' + st);
+    { const today = dateKey(new Date()), st = t.skip ? 'skip' : t.status==='done' ? 'done' : (t.date && t.date < today ? 'late' : 'open');
+      const m = $('#taskDetailModal'); m.classList.remove('st-open','st-late','st-done','st-skip'); m.classList.add('st-' + st);
       const rel = !t.date ? '' : t.date === today ? 'Today · ' : t.date === addDaysStr(today, 1) ? 'Tomorrow · ' : t.date === addDaysStr(today, -1) ? 'Yesterday · ' : '';
       $('#detailWhen').textContent = t.date ? rel + toDateObj(t.date).toLocaleDateString(undefined,{weekday:'long', day:'numeric', month:'long'}) : 'Backlog — no day yet';
       const db = doneByText(t, false);
       $('#detailChips').innerHTML = [
-        `<span class="dchip st">${st==='done' ? '✓ Done' : st==='late' ? 'Overdue' : 'Open'}</span>`,
+        `<span class="dchip st">${st==='skip' ? SKIP_ICON_SVG + 'Skipped' : st==='done' ? '✓ Done' : st==='late' ? 'Overdue' : 'Open'}</span>`,
+        t.skip ? `<span class="dchip">${escapeHtml(skipText(t).replace(/^Skipped /, ''))}</span>` : '',
         db ? `<span class="dchip by">✓ ${escapeHtml(db)}</span>` : '',
-        t.priority==='high' && st!=='done' ? '<span class="dchip hi">🔥 High</span>' : '',
+        t.priority==='high' && t.status!=='done' ? '<span class="dchip hi">🔥 High</span>' : '',
         ...(t.assignees||[]).map(n=> `<span class="dchip who"><span class="task-avatar" style="background:${colorForAssignee(n)}">${escapeHtml(initialsForAssignee(n))}</span>${escapeHtml(n)}</span>`),
         activeBatch ? `<span class="dchip"><span class="batch-chip" style="background:${colorForBatchNumber(activeBatch.number)}">#${escapeHtml(activeBatch.number)}</span>Day ${escapeHtml(String(batchAgeOn(activeBatch, t.date)))}</span>` : '<span class="dchip">No batch</span>',
         t.prep ? prepLabelHtml(t) + prepLateHtml(t) : '',
@@ -13053,6 +13121,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     if(moveBtn){ const id = taskIdFromEl(moveBtn), r = moveBtn.getBoundingClientRect(); closeAllTaskMenus(); if(id) openMoveDayMenu(id, r); return; }
     if(dupBtn){ const id = taskIdFromEl(dupBtn); closeAllTaskMenus(); if(id) duplicateTask(id); return; }
     if(doneBtn){ toggleDone(taskIdFromEl(doneBtn)); return; }
+    const skipBtn = e.target.closest('.btn-skip');
+    if(skipBtn){ const id = taskIdFromEl(skipBtn); closeAllTaskMenus(); skipTask(id); return; }
     if(delBtn){
       const id = taskIdFromEl(delBtn);
       if(!id) return;
@@ -14966,7 +15036,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function mlogAgo(n){ return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`; }
   function mlogDoneDates(m){
     const n = mlogNorm(m.name), today = dateKey(new Date()), set = new Set();
-    tasks.concat(archivedTasks).forEach(t=>{ if(t.status === 'done' && t.date && t.date <= today && mlogNorm(t.name) === n) set.add(t.date); });
+    tasks.concat(archivedTasks).forEach(t=>{ if(wasDone(t) && t.date && t.date <= today && mlogNorm(t.name) === n) set.add(t.date); });
     return [...set].sort();
   }
   function mlogStatus(m, dates){
@@ -14997,7 +15067,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   function mlogPastFloor(){
     const today = dateKey(new Date()), n = new Set(maintenance.map(m=> mlogNorm(m.name)));
     let min = today;
-    tasks.concat(archivedTasks).forEach(t=>{ if(t.status === 'done' && t.date && t.date < min && n.has(mlogNorm(t.name))) min = t.date; });
+    tasks.concat(archivedTasks).forEach(t=>{ if(wasDone(t) && t.date && t.date < min && n.has(mlogNorm(t.name))) min = t.date; });
     const cap = addDaysStr(today, -365);
     return min < cap ? cap : min;
   }
@@ -15022,7 +15092,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const tracked = new Set(maintenance.map(m=> mlogNorm(m.name)));
     const today = dateKey(new Date()), by = new Map();
     tasks.forEach(t=>{
-      if(t.status !== 'done' || !t.date || t.date > today || t.source === 'auto-weight') return;
+      if(!wasDone(t) || !t.date || t.date > today || t.source === 'auto-weight') return;
       const n = mlogNorm(t.name);
       if(!n || tracked.has(n)) return;
       if(!by.has(n)) by.set(n, { name: t.name.trim().replace(/\s+/g, ' '), dates: new Set() });
@@ -15272,23 +15342,24 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       // Ahead of today: days already scheduled in the calendar, and the day it next falls due.
       const nm = mlogNorm(m.name);
       const shedNums = mlogShedNums(m);
-      const planned = new Set(), doneAny = new Set();
-      tasks.forEach(t=>{ if(t.date && mlogNorm(t.name) === nm) (t.status === 'done' ? doneAny : planned).add(t.date); });
+      const planned = new Set(), doneAny = new Set(), skipAny = new Set();
+      tasks.forEach(t=>{ if(t.date && mlogNorm(t.name) === nm) (t.skip ? skipAny : t.status === 'done' ? doneAny : planned).add(t.date); });
       keys.forEach(k=>{
         const wd = toDateObj(k).getDay();
         while(p + 1 < dates.length && dates[p + 1] <= k) p++;
         const done = doneAny.has(k), future = k > today;
-        const plan = !done && planned.has(k);
+        const plan = !done && planned.has(k), skip = !done && !plan && skipAny.has(k);
         // reset (shed empty): nothing is due until the placement day; after it, gaps count from that day
         const off = !!(m.resetAt && k > m.resetAt && (!m.resumeOn || k < m.resumeOn));
         const resume = !!(m.resetAt && m.resumeOn && k === m.resumeOn);
         let gap = !done && !future && !plan && p >= 0 && mlogDaysBetween(dates[p], k) > every;
         if(m.resetAt && k > m.resetAt){ if(off) gap = false; else if(m.resumeOn){ const base = p >= 0 && dates[p] >= m.resumeOn ? dates[p] : m.resumeOn; gap = !done && !future && !plan && mlogDaysBetween(base, k) > every; } }
-        const state = done ? 'done · tap to remove' : plan ? 'planned · tap to mark done' : (gap ? 'overdue · ' : '') + 'tap to plan';
+        const state = done ? 'done · tap to remove' : skip ? 'skipped · tap to mark done' : plan ? 'planned · tap to mark done' : (gap ? 'overdue · ' : '') + 'tap to plan';
         const cat = shedNums.length ? mlogCatchesOn(shedNums, k) : [];
         const catTxt = cat.map(c=> `Shed ${c.shed} catch ${c.birds.toLocaleString()} birds${c.final ? ' (final)' : ''}${c.est ? ' · weight to come' : ''}`).join('; ');
+        if(skip) gap = false;
         const label = `${m.name}, ${formatFull(k)}: ${state}${catTxt ? ' · ' + catTxt : ''}`;
-        body += `<td class="mlog-cell${wd === 0 || wd === 6 ? ' wkend' : ''}${wd === 6 ? ' wk-sat' : wd === 0 ? ' wk-sun' : ''}${k === today ? ' is-today' : ''}"><button type="button" class="mlog-box${done ? ' done' : ''}${gap ? ' gap' : ''}${plan ? ' planned' : ''}${future ? ' future' : ''}${off ? ' off' : ''}${resume ? ' resume' : ''}" data-mid="${escapeHtmlAttr(m.id)}" data-date="${k}" aria-pressed="${done ? 'true' : plan ? 'mixed' : 'false'}" aria-label="${escapeHtmlAttr(label)}" title="${escapeHtmlAttr(label)}">${done ? '✓' : ''}</button>${cat.length ? `<span class="mlog-catch${cat.some(c=> c.final) ? ' final' : ''}" aria-hidden="true">${MLOG_CATCH_SVG}</span>` : ''}</td>`;
+        body += `<td class="mlog-cell${wd === 0 || wd === 6 ? ' wkend' : ''}${wd === 6 ? ' wk-sat' : wd === 0 ? ' wk-sun' : ''}${k === today ? ' is-today' : ''}"><button type="button" class="mlog-box${done ? ' done' : ''}${skip ? ' skip' : ''}${gap ? ' gap' : ''}${plan ? ' planned' : ''}${future ? ' future' : ''}${off ? ' off' : ''}${resume ? ' resume' : ''}" data-mid="${escapeHtmlAttr(m.id)}" data-date="${k}" aria-pressed="${done ? 'true' : plan ? 'mixed' : 'false'}" aria-label="${escapeHtmlAttr(label)}" title="${escapeHtmlAttr(label)}">${done ? '✓' : skip ? '–' : ''}</button>${cat.length ? `<span class="mlog-catch${cat.some(c=> c.final) ? ' final' : ''}" aria-hidden="true">${MLOG_CATCH_SVG}</span>` : ''}</td>`;
       });
       body += '</tr>';
     });
@@ -15302,6 +15373,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
         <span><i class="mlog-box gap"></i>Overdue gap</span>
         <span><i class="mlog-box"></i>Not done</span>
         <span><i class="mlog-box planned"></i>Planned</span>
+        <span><i class="mlog-box skip">–</i>Skipped</span>
         <span><i class="mlog-wk-swatch"></i>Weekend</span>
         ${Object.keys(mlogCatch).length ? `<span><i class="mlog-catch mlog-catch-lg">${MLOG_CATCH_SVG}</i>Catch (pickup from the kill sheet)</span>` : ''}
         <span>Tap a day once to plan · twice to mark done · three times to remove · swipe or drag sideways for more days · tap a task for its history</span>
@@ -15435,7 +15507,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   }
   function mlogTopHtml(rows, today){
     // Today: jobs done today, planned for today, or due / late by today (not paused sheds)
-    const n = new Map(); tasks.forEach(t=>{ if(t.date === today){ const k = mlogNorm(t.name); const v = n.get(k) || { done:false, plan:false }; if(t.status === 'done') v.done = true; else v.plan = true; n.set(k, v); } });
+    const n = new Map(); tasks.forEach(t=>{ if(t.date === today){ const k = mlogNorm(t.name); const v = n.get(k) || { done:false, plan:false }; if(t.skip) return; if(t.status === 'done') v.done = true; else v.plan = true; n.set(k, v); } });
     let due = 0, done = 0;
     rows.forEach(({ m, st })=>{ if(st.key === 'reset') return; const v = n.get(mlogNorm(m.name)) || {};
       const isDue = v.done || v.plan || st.key === 'over' || (st.since != null && st.since >= mlogEvery(m));
@@ -15463,18 +15535,18 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     rows.forEach(({ m, dates, st })=>{
       if(grouped){ const g = grpOf(st); if(g !== lastGrp){ lastGrp = g; const n = rows.filter(r=> g.keys.includes(r.st.key)).length; h += `<h3 class="mlog-grp-h mg-${g.id}"><span class="mlog-grp-dot"></span>${g.label}<span class="mlog-grp-n">${n} job${n === 1 ? '' : 's'}</span></h3>`; } }
       const every = mlogEvery(m), n = mlogNorm(m.name);
-      const planned = new Set(), doneAny = new Set();
-      tasks.forEach(t=>{ if(t.date && mlogNorm(t.name) === n) (t.status === 'done' ? doneAny : planned).add(t.date); });
+      const planned = new Set(), doneAny = new Set(), skipAny = new Set();
+      tasks.forEach(t=>{ if(t.date && mlogNorm(t.name) === n) (t.skip ? skipAny : t.status === 'done' ? doneAny : planned).add(t.date); });
       const meta = [m.shed, m.category].filter(Boolean).map(escapeHtml).join(' · ');
       const lastTxt = st.last ? `last ${formatShort(st.last)}` : 'never logged';
       const strip = days.map(k=>{
-        const done = doneAny.has(k), plan = !done && planned.has(k);
+        const done = doneAny.has(k), plan = !done && planned.has(k), skip = !done && !plan && skipAny.has(k);
         const prev = dates.filter(d=> d <= k).pop();
         const off = !!(m.resetAt && k > m.resetAt && (!m.resumeOn || k < m.resumeOn));
-        const gap = !done && !plan && !off && !!prev && mlogDaysBetween(prev, k) > every;
+        const gap = !done && !plan && !skip && !off && !!prev && mlogDaysBetween(prev, k) > every;
         const d = toDateObj(k), wd = d.toLocaleDateString(undefined, { weekday:'narrow' }), we = d.getDay() === 0 || d.getDay() === 6;
-        const state = done ? 'done · tap to remove' : plan ? 'planned · tap to mark done' : (gap ? 'overdue · ' : '') + 'tap to plan';
-        return `<span class="mlog-sday${k === today ? ' is-today' : ''}${we ? ' wkend' : ''}"><span class="mlog-swd">${escapeHtml(wd)} ${d.getDate()}</span><button type="button" class="mlog-box${done ? ' done' : ''}${gap ? ' gap' : ''}${plan ? ' planned' : ''}${off ? ' off' : ''}" data-mid="${escapeHtmlAttr(m.id)}" data-date="${k}" title="${escapeHtmlAttr(m.name + ', ' + formatFull(k) + ': ' + state)}" aria-label="${escapeHtmlAttr(m.name + ', ' + formatFull(k) + ': ' + state)}" aria-pressed="${done}">${done ? '✓' : ''}</button></span>`;
+        const state = done ? 'done · tap to remove' : skip ? 'skipped · tap to mark done' : plan ? 'planned · tap to mark done' : (gap ? 'overdue · ' : '') + 'tap to plan';
+        return `<span class="mlog-sday${k === today ? ' is-today' : ''}${we ? ' wkend' : ''}"><span class="mlog-swd">${escapeHtml(wd)} ${d.getDate()}</span><button type="button" class="mlog-box${done ? ' done' : ''}${skip ? ' skip' : ''}${gap ? ' gap' : ''}${plan ? ' planned' : ''}${off ? ' off' : ''}" data-mid="${escapeHtmlAttr(m.id)}" data-date="${k}" title="${escapeHtmlAttr(m.name + ', ' + formatFull(k) + ': ' + state)}" aria-label="${escapeHtmlAttr(m.name + ', ' + formatFull(k) + ': ' + state)}" aria-pressed="${done}">${done ? '✓' : skip ? '–' : ''}</button></span>`;
       }).join('');
       const doneToday = doneAny.has(today), g = grpOf(st).id;
       h += `<div class="mlog-jcard mg-${g}"><div class="mlog-jtop"><button type="button" class="mlog-open" data-mid="${escapeHtmlAttr(m.id)}" title="Show history">${mlogRingHtml(m, st)}<span class="mlog-tx"><span class="mlog-name"><span class="mlog-nm">${escapeHtml(m.name)}</span></span><span class="mlog-meta2">${meta ? meta + ' · ' : ''}every ${every} day${every === 1 ? '' : 's'} · ${lastTxt}</span></span></button><span class="mlog-pill st-${st.key}" title="${escapeHtmlAttr('Expected every ' + every + ' day' + (every === 1 ? '' : 's'))}"><span class="mlog-dot"></span>${escapeHtml(mlogPillText(m, st))}</span></div>
@@ -15502,6 +15574,9 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
       tasks.push({ id: uid(), name: m.name, icon: mlogIcon(m), date: key, status: 'open', createdAt: Date.now(), order: nextOrder(), assignees: who, source: 'maint-log' });
       addHistory('Added', `"${m.name}" planned for ${formatFull(key)} (Routine Tracker)${who.length ? ' — ' + who.join(', ') : ''}`);
       showToast(`${m.name}: planned for ${formatShort(key)}${who.length ? ' · ' + who.join(', ') : ''}`);
+    } else if(!open.length && same.every(t=> t.skip)){   // skipped, done after all
+      same.slice(0, 1).forEach(t=>{ delete t.skip; t.status = 'open'; toggleDone(t.id); });
+      showToast(`${m.name}: done on ${formatShort(key)}`);
     } else if(open.length){
       // toggleDone keeps any linked report in step.
       open.forEach(t=> toggleDone(t.id));
@@ -15564,7 +15639,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
 
   function mlogMatchCount(name){
     const n = mlogNorm(name);
-    return n ? tasks.filter(t=> t.status === 'done' && t.date && mlogNorm(t.name) === n).length : 0;
+    return n ? tasks.filter(t=> wasDone(t) && t.date && mlogNorm(t.name) === n).length : 0;
   }
   function mlogUpdateModalHints(){
     const name = $('#mlogNameInput').value;
@@ -15624,7 +15699,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   }
   function mlogPrefillFromName(name){
     const n = mlogNorm(name);
-    const dates = [...new Set(tasks.filter(t=> t.status === 'done' && t.date && mlogNorm(t.name) === n).map(t=> t.date))].sort();
+    const dates = [...new Set(tasks.filter(t=> wasDone(t) && t.date && mlogNorm(t.name) === n).map(t=> t.date))].sort();
     const med = mlogMedianGap(dates);
     const sm = name.match(/\bshed\s*#?\s*(\w+)/i);
     return { name, shed: sm ? `Shed ${sm[1]}` : '', every: med ? Math.min(365, Math.max(1, med)) : '' };
@@ -16910,7 +16985,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   window.__cwWxMax = key=>{ try{ const w = wxForDate(key); return w && w.max != null ? { max: w.max, f: settings.weatherUnit === 'fahrenheit' } : null; }catch(e){ return null; } };
   window.__cwBrief = ()=>{
     const today = dateKey(new Date());
-    const day = tasks.filter(t=> t.date === today), over = tasks.filter(t=> t.status !== 'done' && t.date && t.date < today);
+    const day = tasks.filter(t=> t.date === today && !t.skip), over = tasks.filter(t=> t.status !== 'done' && t.date && t.date < today);
     let pd = 0, pt = 0; const live = prepLiveLists();
     live.forEach(c=>{ const p = prepProgress(c); pd += p.done; pt += p.total; });
     const chicks = live.map(c=> c.nextPlacement).filter(Boolean).sort()[0] || null;
@@ -16941,8 +17016,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
   window.__cwRoss = ()=>{
     const today = dateKey(new Date()), yd = addDaysStr(today, -1), now = Date.now();
     const lite = t=> ({ name: t.name, who: (t.assignees || []).slice(), done: t.status === 'done', date: t.date || null, high: t.priority === 'high' });
-    const todayT = tasks.filter(t=> t.date === today), over = tasks.filter(t=> t.status !== 'done' && t.date && t.date < today);
-    const yt = tasks.filter(t=> t.date === yd);
+    const todayT = tasks.filter(t=> t.date === today && !t.skip), over = tasks.filter(t=> t.status !== 'done' && t.date && t.date < today);
+    const yt = tasks.filter(t=> t.date === yd && !t.skip);
     const perDay = {}; for(let i = 0; i < 7; i++){ const d = addDaysStr(today, i); perDay[d] = tasks.filter(t=> t.date === d).length; }
     const openR = reports.filter(r=> r.status !== 'Resolved');
     const newR = reports.filter(r=> now - new Date(r.createdAt).getTime() < 26 * 3600e3).map(r=> ({ label: rpLabel(r), by: r.createdBy || '', urgent: !!r.urgent }));
@@ -16961,8 +17036,8 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     const r = window.__cwRoss(), today = dateKey(new Date()), end = addDaysStr(today, 14), wk = addDaysStr(today, -7);
     const lite = t=> ({ name: t.name, who: (t.assignees || []).slice(), done: t.status === 'done', date: t.date || null, high: t.priority === 'high', time: t.time || '' });
     const byDate = (a, b)=> String(a.date).localeCompare(String(b.date));
-    const next = tasks.filter(t=> t.date && t.date > today && t.date <= end).sort(byDate).map(lite);
-    const past = tasks.filter(t=> t.date && t.date >= wk && t.date < today);
+    const next = tasks.filter(t=> t.date && t.date > today && t.date <= end && !t.skip).sort(byDate).map(lite);
+    const past = tasks.filter(t=> t.date && t.date >= wk && t.date < today && !t.skip);
     const rep = reports.filter(x=> x.status !== 'Resolved' || (x.resolvedAt && Date.now() - new Date(x.resolvedAt).getTime() < 7 * 864e5))
       .sort((a, b)=> String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 40)
       .map(x=> ({ label: rpLabel(x), by: x.createdBy || '', status: x.status, urgent: !!x.urgent, created: x.createdAt ? new Date(x.createdAt) : null,
@@ -17246,6 +17321,7 @@ try{ if(window.parent !== window && /[?&]embed=1\b/.test(location.search) && win
     toggleDone(detailTaskId);
     openTaskDetailModal(detailTaskId);
   });
+  $('#detailSkipBtn').addEventListener('click', ()=>{ if(!detailTaskId) return; skipTask(detailTaskId); openTaskDetailModal(detailTaskId); });
   $('#detailReportRow').addEventListener('click', ()=>{
     if(!detailTaskId) return;
     const t = tasks.find(x => x.id === detailTaskId);
